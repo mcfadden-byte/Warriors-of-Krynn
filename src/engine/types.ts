@@ -32,8 +32,8 @@ export interface RuleSet {
 /** here = acting hero's tile (or the source commander's tile); active = active flank; choose = player picks a battle tile */
 export type Where = "here" | "active" | "choose" | { tile: string };
 export type LineRef = Line | "choose" | "all";
-/** self = acting hero; here = heroes on the source tile; choose = player picks a hero */
-export type Who = "self" | "here" | "all" | "choose";
+/** self = acting hero; here = all heroes on the source tile; choose = pick any hero; chooseHere = pick a hero on the tile */
+export type Who = "self" | "here" | "all" | "choose" | "chooseHere";
 
 /** strengthDifference = how much stronger the attacking line was; unit cards only */
 export type Amount = number | "strengthDifference";
@@ -42,6 +42,8 @@ export type Effect =
   | { do: "hit"; side: Side; line: LineRef; amount: Amount; where: Where }
   | { do: "roll"; dice: Amount; side: Side; line: LineRef; where: Where } // side/line = who receives the hits
   | { do: "addUnits"; side: Side; line: LineRef; amount: number; where: Where }
+  | { do: "removeUnits"; side: Side; line: LineRef; amount: number; where: Where } // shaken units first, ignoring barricades
+  | { do: "ignoreShaken"; side: Side; line: LineRef; where: Where } // shaken units there add no combat strength this battle
   | { do: "refreshUnits"; side: Side; line: LineRef; amount: number; where: Where }
   | { do: "shakeUnits"; side: Side; line: LineRef; amount: number; where: Where }
   | { do: "token"; token: "tactic" | "barricade" | "fire"; side: Side; line: LineRef; amount: number; where: Where } // negative removes
@@ -49,12 +51,16 @@ export type Effect =
   | { do: "stress"; who: Who; amount: number } // negative heals
   | { do: "returnCards"; who: Who; amount: number }
   | { do: "drawEquipment"; who: Who; amount: number }
+  | { do: "pickEquipment"; who: Who; from: number } // draw several, keep one
   | { do: "gainActions"; amount: number }
   | { do: "moveHero"; who: Who; tile: string }
   | { do: "step"; who: Who } // the hero moves to an adjacent tile of their choice without spending an action
   | { do: "addDice"; amount: number } // afterDice only
   | { do: "rerollDice"; amount: number } // afterDice only
   | { do: "addHits"; amount: number } // afterDice only
+  | { do: "ignoreDice"; amount: number } // afterDice only: remove chosen dice from the roll
+  | { do: "moveSilently" } // this turn the hero passes stop tiles and leaves champions freely
+  | { do: "defeatChampion" } // the champion on the hero's tile
   | { do: "activeFlank"; tile: string }
   | { do: "champion"; tile: string; champion: string | null }
   | { do: "stopToken"; tile: string; on: boolean }
@@ -109,8 +115,14 @@ export interface Objective {
   effects: Effect[]; repeatable?: boolean; requires?: Cond;
 }
 export type UnitSetup = Partial<Record<Line, { ready?: number; shaken?: number; barricade?: number; tactic?: number; fire?: number }>>;
+export const TERRAINS = ["field", "forest", "rock", "water", "road", "ruin"] as const;
+export type Terrain = (typeof TERRAINS)[number];
 export interface TileDef {
-  id: string; name: string; x: number; y: number; kind: "battle" | "adventure";
+  id: string; name: string; kind: "battle" | "adventure";
+  x: number; y: number; // position of the tile's center; decimals are fine
+  rotate?: number; // degrees, clockwise
+  shape?: "trapezoid" | "hexagon"; // adventure tiles only; battle tiles are always long hexagons
+  terrain?: Terrain;
   stop?: boolean; wilderness?: boolean; tags?: string[]; power?: TilePower; objectives?: Objective[]; champion?: string;
   battle?: { alliance: UnitSetup; enemy: UnitSetup; commanders: string[]; neighbors: string[] };
 }
@@ -155,6 +167,7 @@ export type Task =
   | { t: "effect"; effect: Effect; ctx: Ctx }
   | { t: "hit"; target: HitTarget; n: number; asked?: boolean }
   | { t: "stress"; hero: string; n: number }
+  | { t: "gain"; hero: string; card: string }
   | { t: "roll"; n: number; label: string; tile: string; use: RollUse }
   | { t: "rollDone" }
   | { t: "window"; timing: ResponseTiming; tile: string }
@@ -170,7 +183,7 @@ export type Prompt =
   | { kind: "response"; timing: ResponseTiming; tile: string; heroes: string[] }
   | { kind: "absorb"; target: HitTarget; n: number; heroes: string[] }
   | { kind: "overflow"; heroes: string[]; n: number }
-  | { kind: "dice"; heroes: string[]; max: number }
+  | { kind: "dice"; heroes: string[]; max: number; ignore?: boolean }
   | { kind: "returnCards"; heroes: string[]; max: number }
   | { kind: "choose"; heroes: string[]; text: string; options: { label: string; tasks: Task[] }[] };
 
@@ -179,8 +192,8 @@ export interface PublicState {
   scenario: string; rules: RuleSet; heroes: Hero[]; tiles: TileState[];
   activeFlank: string; keyMoment: number; flags: Record<string, number>; fired: number[];
   round: number;
-  turn: { index: number; phase: Phase; actions: number; encounterUsed: boolean; event: string | null };
-  battle: { kind: "skirmish" | "all-out"; lines: Line[]; commanders: boolean; keep: Side[]; card: { id: string; difference: number } | null } | null;
+  turn: { index: number; phase: Phase; actions: number; encounterUsed: boolean; event: string | null; silent?: boolean };
+  battle: { kind: "skirmish" | "all-out"; lines: Line[]; commanders: boolean; keep: Side[]; ignoreShaken?: HitTarget[]; card: { id: string; difference: number } | null } | null;
   roll: { faces: Face[]; bonus: number; label: string; use: RollUse; open: boolean } | null;
   stack: Task[]; prompt: Prompt | null;
   log: string[];

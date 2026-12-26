@@ -28,7 +28,11 @@ Add it to `commanders`, then name it in a battle tile's `commanders` list:
 
 Each scenario has `tiles` and `paths`.
 
-- `x` and `y` are grid positions from 0. The board draws itself from them.
+- `x` and `y` place the center of the tile, and decimals are fine. One `x` is 360 board pixels and one `y` is 230. Battle tiles are 340 by 262; adventure tiles are about 200 by 128.
+- `rotate` turns a tile clockwise, in degrees. Use it to fan pieces out; words stay upright past 90.
+- `shape` is `trapezoid` (default) or `hexagon`, for adventure tiles. Battle tiles are always long hexagons.
+- `terrain` sets the color: `field`, `forest`, `rock`, `water`, `road` or `ruin`.
+- Touching pieces are not connected automatically. Only `paths` decide where heroes can move, and the board marks each one: chevrons for roads, dots for the rest.
 - `kind` is `battle` or `adventure`.
 - A battle tile's `battle` section holds each side's starting units, its commanders, and `neighbors`: the flanks its victors can move to.
 - Adventure tiles can have a `power`, `objectives` and a `champion`. `"stop": true` ends movement there.
@@ -67,21 +71,24 @@ Each scenario has `tiles` and `paths`.
 ## Effects
 
 `where`: `here` (the hero's or commander's tile), `active`, `choose`, or `{ "tile": "ford" }`.
-`line`: a line, `choose` or `all`. `who`: `self`, `here`, `all` or `choose`.
+`line`: a line, `choose` or `all`. `who`: `self`, `here` (every hero on the tile), `all`, `choose` (any hero) or `chooseHere` (one hero on the tile).
 
 | `do` | Fields |
 | --- | --- |
 | `hit` | side, line, amount, where |
 | `roll` | side and line that take the hits, dice, where |
-| `addUnits`, `refreshUnits`, `shakeUnits` | side, line, amount, where |
+| `addUnits`, `refreshUnits`, `shakeUnits`, `removeUnits` | side, line, amount, where |
 | `token` | token (`tactic`, `barricade`, `fire`), side, line, amount (negative removes), where |
 | `commander` | side, set (`ready`, `shaken`), where |
 | `stress` | who, amount (negative heals) |
 | `returnCards`, `drawEquipment` | who, amount |
 | `gainActions` | amount |
+| `pickEquipment` | who, from: draw that many and keep one |
+| `ignoreShaken` | side, line, where: shaken units add no strength this battle; use it on `battleStart` cards |
+| `moveSilently`, `defeatChampion` | none |
 | `moveHero` | who, tile |
 | `step` | who; that hero moves one tile of their choice without an action |
-| `addDice`, `rerollDice`, `addHits` | amount; `afterDice` cards only |
+| `addDice`, `rerollDice`, `addHits`, `ignoreDice` | amount; `afterDice` cards only |
 | `activeFlank` | tile |
 | `champion` | tile, champion (`null` removes) |
 | `stopToken`, `wilderness` | tile, on |

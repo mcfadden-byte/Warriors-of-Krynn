@@ -1,6 +1,6 @@
 // Checks an untrusted pack and reports every problem with its location, e.g. "events[2].now[0].side: must be ...".
-import { ABILITIES, FACES, LINES, SIDES, TIERS, type Pack } from "./types";
-import { DEFAULT_RULES, unitDeck } from "./rules";
+import { ABILITIES, FACES, LINES, SIDES, TERRAINS, TIERS, type Pack } from "./types";
+import { rulesFor, unitDeck } from "./rules";
 
 type Check = (v: unknown, at: string, c: Run) => void;
 interface Run { errors: string[]; refs: { kind: string; id: string; at: string }[] }
@@ -11,6 +11,7 @@ const bool: Check = (v, at, c) => { if (typeof v !== "boolean") err(c, at, "must
 const ID = /^[a-z][a-z0-9-]{0,49}$/;
 const id: Check = (v, at, c) => { if (typeof v !== "string" || !ID.test(v) || v === "constructor") err(c, at, "must be an id: lowercase letters, digits and dashes, starting with a letter"); };
 const int = (lo: number, hi: number): Check => (v, at, c) => { if (!Number.isInteger(v) || (v as number) < lo || (v as number) > hi) err(c, at, `must be a whole number from ${lo} to ${hi}`); };
+const num = (lo: number, hi: number): Check => (v, at, c) => { if (typeof v !== "number" || !(v >= lo && v <= hi)) err(c, at, `must be a number from ${lo} to ${hi}`); };
 const one = (xs: readonly unknown[]): Check => (v, at, c) => { if (!xs.includes(v)) err(c, at, `must be one of: ${xs.join(", ")}`); };
 const ref = (kind: string): Check => (v, at, c) => { const n = c.errors.length; id(v, at, c); if (c.errors.length === n) c.refs.push({ kind, id: v as string, at }); };
 const list = (item: Check, min = 0, max = 200): Check => (v, at, c) => {
@@ -33,7 +34,7 @@ const obj = (shape: Record<string, Check>): Check => (v, at, c) => {
 const later = (f: () => Check): Check => (v, at, c) => (at.length > 600 ? err(c, at.slice(0, 80), "is nested too deeply") : f()(v, at, c));
 
 const ability = one(ABILITIES), side = one(SIDES), line = one(LINES), lineRef = one([...LINES, "choose", "all"]);
-const who = one(["self", "here", "all", "choose"]), result = one(["win", "hold", "loss"]), tile = ref("tile");
+const who = one(["self", "here", "all", "choose", "chooseHere"]), result = one(["win", "hold", "loss"]), tile = ref("tile");
 const where: Check = (v, at, c) => (isObj(v) ? obj({ tile: ref("battle tile") })(v, at, c) : one(["here", "active", "choose"])(v, at, c));
 
 const cond: Check = later(() => (v, at, c) => {
@@ -51,12 +52,12 @@ const amount = int(1, 20), delta = int(-20, 20), lineTarget = { side, line: line
 const amountOrDiff: Check = (v, at, c) => { if (v !== "strengthDifference") amount(v, at, c); };
 const EFFECTS: Record<string, Record<string, Check>> = {
   hit: { ...lineTarget, amount: amountOrDiff }, roll: { ...lineTarget, dice: amountOrDiff },
-  addUnits: { ...lineTarget, amount }, refreshUnits: { ...lineTarget, amount }, shakeUnits: { ...lineTarget, amount },
+  addUnits: { ...lineTarget, amount }, refreshUnits: { ...lineTarget, amount }, removeUnits: { ...lineTarget, amount }, ignoreShaken: lineTarget, shakeUnits: { ...lineTarget, amount },
   token: { ...lineTarget, token: one(["tactic", "barricade", "fire"]), amount: delta },
   commander: { side, set: one(["ready", "shaken"]), where },
   stress: { who, amount: delta }, returnCards: { who, amount }, drawEquipment: { who, amount: int(1, 5) },
   gainActions: { amount: int(-10, 10) }, moveHero: { who, tile }, step: { who },
-  addDice: { amount }, rerollDice: { amount }, addHits: { amount },
+  addDice: { amount }, rerollDice: { amount }, addHits: { amount }, ignoreDice: { amount }, moveSilently: {}, defeatChampion: {}, pickEquipment: { who, from: int(2, 6) },
   activeFlank: { tile: ref("battle tile") },
   champion: { tile, champion: (v, at, c) => { if (v !== null) ref("champion")(v, at, c); } },
   stopToken: { tile, on: bool }, wilderness: { tile, on: bool }, keepTactics: { side }, special: { id }, flag: { flag: id, "add?": int(-999, 999), "set?": int(-999, 999) },
@@ -86,7 +87,7 @@ const setup: Check = (v, at, c) => {
 const scenario = obj({
   id, name: str, intro: str, "tier?": one(TIERS), "rules?": rules, start: tile, activeFlank: ref("battle tile"),
   tiles: list(obj({
-    id, name: str, x: int(0, 20), y: int(0, 20), kind: one(["battle", "adventure"]), "stop?": bool, "wilderness?": bool, "tags?": list(str), "champion?": ref("champion"),
+    id, name: str, x: num(0, 20), y: num(0, 20), "rotate?": num(-180, 180), "shape?": one(["trapezoid", "hexagon"]), "terrain?": one(TERRAINS), kind: one(["battle", "adventure"]), "stop?": bool, "wilderness?": bool, "tags?": list(str), "champion?": ref("champion"),
     "power?": obj({ name: str, text: str, ability, cost: int(1, 10), effects }),
     "objectives?": list(obj({ id, name: str, text: str, ability, kind: one(["conflict", "examine"]), difficulty: int(1, 20), effects, "repeatable?": bool, "requires?": cond })),
     "battle?": obj({ alliance: setup, enemy: setup, commanders: list(ref("commander")), neighbors: list(ref("battle tile")) }),
@@ -149,7 +150,7 @@ export function validatePack(input: unknown): string[] {
   const eachEffect = (at: string, v: unknown, inDice: boolean) => {
     if (Array.isArray(v)) return v.forEach((x) => eachEffect(at, x, inDice));
     if (!isObj(v)) return;
-    const diceOnly = v.do === "addDice" || v.do === "rerollDice" || v.do === "addHits";
+    const diceOnly = v.do === "addDice" || v.do === "rerollDice" || v.do === "addHits" || v.do === "ignoreDice";
     if (diceOnly && !inDice) err(c, at, `"${v.do}" only works on afterDice cards and powers`);
     if (v.do === "roll" && inDice) err(c, at, '"roll" can\'t be used while other dice are being resolved');
     if ((v.amount === "strengthDifference" || v.dice === "strengthDifference") && at !== "unitCards" && !at.endsWith("special")) err(c, at, '"strengthDifference" only works on unit cards');
@@ -160,13 +161,12 @@ export function validatePack(input: unknown): string[] {
   for (const [name, v] of Object.entries({ commanders: p.commanders, champions: p.champions, unitCards: p.unitCards, events: p.events, scenarios: p.scenarios.map(({ special: _, ...rest }) => rest), "scenario special": p.scenarios.map((s) => s.special ?? []) })) eachEffect(name, v, false);
 
   p.scenarios.forEach((s, i) => {
-    const at = `scenarios[${i}]`, r = { ...DEFAULT_RULES, ...p.rules, ...s.rules };
+    const at = `scenarios[${i}]`, r = rulesFor(p, s);
     ids(`${at}.tiles`, s.tiles);
     if (s.tiles.length > 1 && !s.paths.length) err(c, at, "needs paths between its tiles");
     ids(`${at}.special`, s.special ?? []);
     for (const sd of SIDES) for (const l of LINES) if (!unitDeck(p, s, sd, l).length) err(c, at, `there are no ${sd} ${l} unit cards for this scenario's tier`);
     if (r.minHeroes > r.maxHeroes) err(c, at, "minHeroes is larger than maxHeroes");
-    if (p.classes.length < r.minHeroes) err(c, at, `needs at least ${r.minHeroes} classes`);
     if (!s.tiles.some((t) => t.id === s.activeFlank)) return;
     for (const t of s.tiles) {
       const here = `${at} tile "${t.id}"`;

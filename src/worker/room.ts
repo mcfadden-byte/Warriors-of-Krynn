@@ -18,6 +18,13 @@ const IDLE_MS = 30 * 24 * 60 * 60 * 1000; // rooms unused for 30 days delete the
 const MAX_PLAYERS = 12;
 const clean = (v: unknown, fallback: string) => (typeof v === "string" && v.trim().slice(0, 24)) || fallback;
 
+/** A second unnamed Fighter becomes "Fighter 2". */
+function unusedName(base: string, taken: string[]): string {
+  let name = base;
+  for (let i = 2; taken.includes(name); i++) name = `${base} ${i}`;
+  return name;
+}
+
 export class Room extends DurableObject<Env> {
   private meta?: Meta;
   private pack!: Pack;
@@ -112,9 +119,8 @@ export class Room extends DurableObject<Env> {
         need(!this.game, "The game has already started.");
         if (msg.t === "addHero") {
           const cls = byId(this.pack.classes, msg.classId);
-          need(!m.seats.some((x) => x.classId === cls.id), "That class is taken.");
           need(m.seats.length < 8, "There are enough heroes.");
-          m.seats.push({ id: `h${m.nextId++}`, name: clean(msg.name, cls.name), classId: cls.id, player: me });
+          m.seats.push({ id: `h${m.nextId++}`, name: clean(msg.name, unusedName(cls.name, m.seats.map((x) => x.name))), classId: cls.id, player: me });
         } else if (msg.t === "removeHero") {
           need(seat && (seat.player === me || isHost), "You can't remove that hero.");
           m.seats = m.seats.filter((x) => x !== seat);

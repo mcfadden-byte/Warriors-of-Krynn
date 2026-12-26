@@ -17,11 +17,9 @@ To try multiplayer alone, add three heroes yourself, or open a private window as
     npx wrangler login
     npm run deploy
 
-This creates its own Worker, separate from your website, so it can't break the existing site. It prints a `workers.dev` URL. To use a subdomain once your domain is active on Cloudflare, add this to `wrangler.jsonc` and deploy again:
+This creates its own Worker, separate from your website. `wrangler.jsonc` sets two addresses: the `workers.dev` one and `krynn.jonahmcfadden.com`. Cloudflare creates the DNS record for the second when a deploy succeeds.
 
-    "routes": [{ "pattern": "battle.jonahmcfadden.com", "custom_domain": true }]
-
-Anyone with the URL can create a room. Rooms delete themselves after 30 idle days.
+Anyone with the URL can create a room. A room deletes itself after 30 days without activity; every move or visit restarts the count. To change that, edit `IDLE_MS` in `src/worker/room.ts`.
 
 ## Where things are
 
@@ -42,7 +40,8 @@ I worked from public summaries, not the full rulebook. These points were missing
 | Rule | Current behavior | Change it in |
 | --- | --- | --- |
 | Unit cards | `known-1`, `known-2` and `known-3` are real; which deck each belongs to is a guess. The rest are placeholders | Pack: `unitCards` |
-| Constitution and Charisma timing | Free, like Dexterity and Intelligence | Pack: `abilityCards` |
+| Constitution card | Recovers 1 stress for a hero on your tile. The number was blurry in the photo | Pack: `abilityCards` |
+| Charisma timing | Free, like the other ability cards | Pack: `abilityCards` |
 | Dexterity off a champion's tile | Still costs the usual stress | `step` effect |
 | Setup tactic tokens | The first hero places 2 on allied lines | Pack: `startingTactics` |
 | Keeping tactic tokens | No official ability found. The War Banner demo card shows how one works | Pack: `keepTactics` effect |
@@ -54,4 +53,14 @@ I worked from public summaries, not the full rulebook. These points were missing
 | Victors with two possible flanks | The current player chooses | `control()` |
 | Fire on occupied spaces | Displaces units, shaken first | `token` effect |
 | Barricades | Assumed to be on ready units first | `shakeUnits` effect |
-| Veteran and Legendary tiers | Set `maxStress`, `championLeaveStress` and class cards yourself | Pack |
+| Veteran and Legendary tiers | The stress limit rises to 5 and 6. Extra class cards and the 2-stress champion rule are not automatic | Pack |
+
+## Classes
+
+| Class | Source |
+| --- | --- |
+| Cleric, Rogue, Sorcerer | Real powers, read from a photo. Guessed: the Rogue's Dirty Fighting stress (2), the Cleric's STR card and the Sorcerer's DEX card |
+| Barbarian | Real hand, Awake and Rage. Shrug It Off is a placeholder |
+| Fighter | Real hand. Powers and mastered abilities are placeholders |
+| Ranger, Druid | Camouflage and Wild Strike follow a news article. The rest are placeholders |
+| Bard, Monk, Paladin, Warlock, Wizard | Placeholders |

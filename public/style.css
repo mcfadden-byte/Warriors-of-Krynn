@@ -28,28 +28,31 @@ input, select { background: var(--table); border: 1px solid var(--edge); border-
 .top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 20px; }
 .side { display: flex; flex-direction: column; gap: 12px; }
 .scroll { overflow-x: auto; padding-bottom: 6px; }
-.board { position: relative; display: grid; gap: 34px 26px; width: max-content; min-width: 100%; padding: 4px; }
-.board svg.paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.tile { position: relative; width: 300px; justify-self: center; align-self: center; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 8px; }
-.tile.adventure { width: 210px; }
-.tile.active { border: 2px solid var(--accent); }
-.tile.reach { box-shadow: 0 0 0 3px #e6bd5744; }
-.tile.selected { outline: 2px solid var(--text); outline-offset: 2px; }
-.tile header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.tag { font-size: 12px; color: var(--accent); white-space: nowrap; }
-.line { display: grid; grid-template-columns: 1fr 76px 1fr; align-items: center; gap: 4px; font-size: 12px; text-align: center; }
-.line .mid { color: var(--muted); white-space: nowrap; }
-.slots { display: flex; gap: 2px; align-items: center; flex-wrap: wrap; min-height: 14px; }
-.slots.alliance { justify-content: flex-end; color: var(--alliance); }
-.slots.enemy { color: var(--enemy); }
-.slots svg { width: 12px; height: 14px; display: block; }
-.slots b { font-size: 11px; font-weight: 600; }
-.cmd { font-size: 13px; } .cmd.alliance { color: var(--alliance); } .cmd.enemy { color: var(--enemy); } .cmd.off { opacity: .65; text-decoration: line-through; }
-.held { font-size: 14px; font-weight: 600; }
+.board { display: block; width: 100%; height: auto; margin: 0 auto; font-family: system-ui, sans-serif; }
+.board text { text-anchor: middle; fill: var(--text); font-size: 12px; pointer-events: none; }
+.tile { cursor: pointer; outline: none; }
+.piece { stroke: #0d1513; stroke-width: 2; stroke-linejoin: round; }
+.tile:hover .piece { stroke: var(--muted); }
+.tile.reach .piece { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 8 5; }
+.tile.active .piece { stroke: var(--accent); stroke-width: 4; stroke-dasharray: none; }
+.tile.selected .piece, .tile:focus-visible .piece { stroke: var(--text); stroke-width: 4; stroke-dasharray: none; }
+.board .title { font: 600 15px var(--serif); } .board .title.big { font-size: 20px; }
+.board .mark { fill: var(--accent); font-size: 11px; } .board .note { fill: #cbd6ce; font-size: 11.5px; }
+.board .held { font-size: 15px; font-weight: 600; }
+.board .commander { font-size: 12.5px; font-weight: 600; } .board .commander.off { text-decoration: line-through; opacity: .65; }
+.board .alliance { fill: var(--alliance); } .board .enemy { fill: var(--enemy); }
+.board .count { font-weight: 600; } .board .tactic { fill: var(--accent); font-weight: 700; }
+.unit path { stroke-width: 1.8; stroke-linejoin: round; }
+.unit.alliance path { stroke: var(--alliance); } .unit.enemy path { stroke: var(--enemy); }
+.unit.shaken path { fill: #0d1513; } .unit.empty path { fill: none; stroke: #ffffff38; stroke-width: 1; }
+.unit path.barricade { stroke: var(--accent); stroke-width: 3; }
+.fire { fill: var(--fire); } .board .fire-label { fill: #2a1400; font-size: 11px; font-weight: 600; }
+.champion { fill: var(--enemy); } .board .champion-label { fill: #2b0f08; font-size: 11.5px; font-weight: 600; }
+.pawn { pointer-events: none; } .pawn rect { fill: var(--text); stroke: #0d1513; stroke-width: 1.5; } .pawn.now rect { fill: var(--accent); }
+.board .pawn text { fill: #14201d; font-size: 11.5px; font-weight: 600; }
+.link { stroke: #5a736b; stroke-width: 3; stroke-dasharray: 6 6; } .link.road { stroke: #8d7f58; stroke-width: 7; stroke-dasharray: none; }
+.crossing { pointer-events: none; } .crossing path { fill: none; stroke: #ffd166; stroke-width: 3.5; } .crossing circle { fill: #dfe8e1; stroke: #0d1513; stroke-width: .8; }
 .alliance-text { color: var(--alliance); } .enemy-text { color: var(--enemy); }
-.pawns { display: flex; flex-wrap: wrap; gap: 4px; }
-.pawn { background: var(--text); color: var(--table); border-radius: 10px; padding: 0 8px; font-size: 12px; font-weight: 600; }
-.pawn.now { background: var(--accent); }
 
 .hero { display: flex; flex-direction: column; gap: 6px; }
 .hero + .hero { border-top: 1px solid var(--edge); padding-top: 10px; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import demo from "../packs/demo.json";
 import { createGame, publicView, reduce } from "../src/engine/engine";
-import { attackerOf, byId, reachable, tileOf, unitDeck } from "../src/engine/rules";
+import { attackerOf, byId, reachable, tileOf, unitDeck, units } from "../src/engine/rules";
 import type { Action, Effect, Face, GameState, Line, Pack, Side, UnitCardDef } from "../src/engine/types";
 import { validatePack } from "../src/engine/validate";
 
@@ -79,10 +79,10 @@ describe("conflicts and encounters", () => {
   it("rejects the wrong ability and uses each power once", () => {
     const s = acting(p, (g) => { g.heroes[0].tile = "ford"; });
     expect(() => reduce(p, s, "f", { type: "usePower", power: "cleave", uid: uid(s, "f", "dexterity") })).toThrow(/STR/);
-    let t = reduce(p, s, "f", { type: "usePower", power: "second-breath", uid: uid(s, "f", "dexterity") });
-    t = reduce(p, t, "f", { type: "playCard", uid: uid(t, "f", "constitution") });
-    expect(t.heroes[0].usedPowers).toEqual(["second-breath"]);
-    expect(t.turn.actions).toBe(4);
+    const w = acting(p, (g) => { g.turn.index = 1; });
+    const t = run(p, w, ["w", { type: "usePower", power: "blink", uid: uid(w, "w", "intelligence") }], ["w", { type: "choose", option: 0 }]);
+    expect(t.heroes[1].usedPowers).toEqual(["blink"]);
+    expect(() => reduce(p, t, "w", { type: "usePower", power: "blink", uid: uid(t, "w", "intelligence") })).toThrow(/already been used/);
   });
 });
 
@@ -95,16 +95,86 @@ describe("ability cards", () => {
     expect(t.heroes[0]).toMatchObject({ tile: "crossroads", stress: 1 });
     expect(t.turn.actions).toBe(4);
   });
-  it("Constitution recovers 1 of your own stress", () => {
+  it("Constitution recovers 1 stress for a hero on your tile", () => {
     const s = acting(base, (g) => { g.heroes.forEach((h) => { h.stress = 2; }); });
-    expect(reduce(base, s, "f", { type: "playCard", uid: uid(s, "f", "constitution") }).heroes.map((h) => h.stress)).toEqual([1, 2, 2]);
+    const t = run(base, s, ["f", { type: "playCard", uid: uid(s, "f", "constitution") }], ["f", { type: "choose", option: 1 }]);
+    expect(t.heroes.map((h) => h.stress)).toEqual([2, 1, 2]);
+    s.heroes[0].tile = "mill"; // alone, so there is nothing to choose
+    expect(reduce(base, s, "f", { type: "playCard", uid: uid(s, "f", "constitution") }).heroes[0].stress).toBe(1);
   });
   it("Charisma refreshes 2 units, which may be in different lines", () => {
-    const s = acting(base, (g) => { g.turn.index = 2; g.heroes[2].tile = "ford"; for (const l of ["foot", "missile"] as Line[]) Object.assign(line(g, "ford", "alliance", l), { ready: 1, shaken: 2 }); });
+    const s = acting(base, (g) => { g.turn.index = 2; g.heroes[2].tile = "ford"; g.heroes[2].hand = [{ uid: "cha", card: "charisma" }]; for (const l of ["foot", "missile"] as Line[]) Object.assign(line(g, "ford", "alliance", l), { ready: 1, shaken: 2 }); });
     const t = run(base, s, ["c", { type: "playCard", uid: uid(s, "c", "charisma") }], ["c", { type: "choose", option: 0 }], ["c", { type: "choose", option: 1 }]);
     expect(line(t, "ford", "alliance", "foot")).toMatchObject({ ready: 2, shaken: 1 });
     expect(line(t, "ford", "alliance", "missile")).toMatchObject({ ready: 2, shaken: 1 });
     expect(t.turn.actions).toBe(4);
+  });
+});
+
+describe("classes", () => {
+  /** One hero of the given class on a tile, holding every ability card. */
+  const solo = (p: Pack, classId: string, tile: string, edit?: (s: GameState) => void) => acting(p, (g) => {
+    Object.assign(g.heroes[0], { classId, tile, hand: ["str", "dex", "con", "int", "wis", "cha"].map((a) => ({ uid: a, card: p.abilityCards.find((c) => c.ability === a)!.id })) });
+    edit?.(g);
+  });
+  const use = (power: string, card: string): [string, Action] => ["f", { type: "usePower", power, uid: card }];
+
+  it("offers all 12, and lets heroes share one", () => {
+    expect(base.classes.map((c) => c.id)).toHaveLength(12);
+    const twins = createGame(base, "three-crossings", ["a", "b", "c"].map((id) => ({ id, name: id, classId: "fighter" })), [1, 2, 3, 4]);
+    expect(new Set(twins.heroes.flatMap((h) => h.hand.map((c) => c.uid))).size).toBe(12); // separate cards
+  });
+  it("raises the stress limit with the tier", () => {
+    const p = structuredClone(base);
+    const max = (tier: "recruit" | "veteran" | "legendary") => { p.scenarios[0].tier = tier; return createGame(p, "three-crossings", party, [1, 2, 3, 4]).rules.maxStress; };
+    expect([max("recruit"), max("veteran"), max("legendary")]).toEqual([4, 5, 6]);
+  });
+  it("Rogue: moves silently and defeats a champion outright", () => {
+    let s = solo(base, "rogue", "shrine", (g) => { tileOf(g, "crossroads").stop = true; });
+    s = reduce(base, s, "f", { type: "usePower", power: "move-silently", uid: "dex" });
+    expect(reachable(base, s, "shrine").get("crossroads")).toBe(0);
+    expect(reachable(base, { ...s, heroes: s.heroes }, "camp").has("mill")).toBe(true); // passes the stop tile by road
+    s = run(base, s, use("dirty-fighting", "int"));
+    expect(tileOf(s, "shrine").champion).toBeNull();
+    expect(s.heroes[0].stress).toBe(2);
+  });
+  it("Sorcerer: keeps one of three equipment cards, and Fear discounts shaken units", () => {
+    let s = solo(base, "sorcerer", "camp");
+    const before = s.secret.equipment.length;
+    s = run(base, s, use("tides-of-chaos", "con"), ["f", { type: "choose", option: 1 }]);
+    expect(s.heroes[0].equipment).toHaveLength(1);
+    expect(s.secret.equipment).toHaveLength(before - 3);
+
+    const p = rigged("miss");
+    s = solo(p, "sorcerer", "ford", (g) => { g.heroes[0].hand = [{ uid: "cha", card: "charisma" }]; Object.assign(line(g, "ford", "enemy", "foot"), { ready: 3, shaken: 3 }); g.secret.units.alliance.foot = ["alliance-foot-c"]; });
+    s = run(p, s, ["f", { type: "endActions" }], use("fear", "cha"), ["f", { type: "choose", option: 0 }]);
+    expect(s.secret.unitDiscard.alliance.foot).toEqual(["alliance-foot-c"]); // 5 vs 3, so the Alliance attacks
+  });
+  it("Cleric: removes a unit and clears a hero's stress", () => {
+    const p = rigged("miss");
+    let s = solo(p, "cleric", "ford", (g) => { g.heroes[0].stress = 4; });
+    s = run(p, s, use("field-medicine", "con"));
+    expect(s.heroes[0].stress).toBe(0);
+    s.heroes[0].hand = s.heroes[0].hand.filter((c) => c.uid === "wis");
+    s = run(p, s, ["f", { type: "endActions" }], use("spiritual-hammer", "wis"), ["f", { type: "choose", option: 1 }]);
+    expect(units(line(s, "ford", "enemy", "missile"))).toBe(2);
+  });
+  it("Barbarian: Rage places more tokens in the wilderness", () => {
+    const p = rigged("miss");
+    const rage = (tile: string) => {
+      let s = solo(p, "barbarian", tile, (g) => { g.activeFlank = tile; g.heroes[0].hand = [{ uid: "str", card: "strength" }]; });
+      s = run(p, s, ["f", { type: "endActions" }], use("rage", "str"));
+      let n = 0;
+      while (s.prompt?.kind === "choose") { n++; s = run(p, s, ["f", { type: "choose", option: 0 }], ["f", { type: "choose", option: 1 }]); }
+      return n;
+    };
+    expect([rage("ford"), rage("east-ridge")]).toEqual([1, 2]);
+  });
+  it("Ranger: ignores dice after a roll", () => {
+    const p = rigged("woe");
+    let s = solo(p, "ranger", "shrine", (g) => { g.heroes[0].hand = [{ uid: "wis", card: "wisdom" }]; });
+    s = run(p, s, ["f", { type: "conflict", actions: 2, cards: [] }], use("camouflage", "wis"), ["f", { type: "pickDice", dice: [0] }]);
+    expect(s.heroes[0].stress).toBe(2); // 3 woe, 1 ignored
   });
 });
 
@@ -124,10 +194,10 @@ describe("stress", () => {
 describe("battle", () => {
   it("lets the bigger line attack and gives ties to the enemy", () => {
     const s = start(base), t = tileOf(s, "west-bank");
-    expect(attackerOf(t, "foot")).toBe("enemy"); // 4 vs 4
-    expect(attackerOf(t, "missile")).toBe("alliance"); // 3 vs 2
+    expect(attackerOf(s, t, "foot")).toBe("enemy"); // 4 vs 4
+    expect(attackerOf(s, t, "missile")).toBe("alliance"); // 3 vs 2
     line(s, "west-bank", "alliance", "foot").tactic = 1;
-    expect(attackerOf(t, "foot")).toBe("alliance");
+    expect(attackerOf(s, t, "foot")).toBe("alliance");
   });
   const fightWith = (dice: number) => (p: Pack) => {
     p.unitCards = [card("alliance", [{ do: "roll", dice, side: "enemy", line: "foot", where: "here" }]), card("enemy", [{ do: "roll", dice, side: "alliance", line: "foot", where: "here" }])];

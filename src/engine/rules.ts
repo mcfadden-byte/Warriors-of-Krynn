@@ -20,6 +20,10 @@ export const DEFAULT_RULES: RuleSet = {
   startingTactics: 2,
 };
 
+/** The hero boards allow 4 stress at Recruit, 5 at Veteran and 6 at Legendary. */
+export const rulesFor = (p: Pack, sc: ScenarioDef): RuleSet =>
+  ({ ...DEFAULT_RULES, maxStress: 4 + TIERS.indexOf(sc.tier ?? "recruit"), ...p.rules, ...sc.rules });
+
 export class RuleError extends Error {}
 export function need(ok: unknown, message: string): asserts ok { if (!ok) throw new RuleError(message); }
 
@@ -40,8 +44,13 @@ export const cardDef = (p: Pack, id: string): CardDef & { ability?: Ability } =>
   p.abilityCards.find((c) => c.id === id) ?? byId(p.equipment, id);
 
 /** The bigger line attacks; the enemy wins ties. */
-export function attackerOf(t: TileState, line: Line): Side | null {
-  const a = strength(t.lines!.alliance[line]), e = strength(t.lines!.enemy[line]);
+export function battleStrength(s: PublicState, t: TileState, side: Side, line: Line): number {
+  const l = t.lines![side][line];
+  const ignore = s.battle?.ignoreShaken?.some((x) => x.tile === t.id && x.side === side && x.line === line);
+  return strength(ignore ? { ...l, shaken: 0 } : l);
+}
+export function attackerOf(s: PublicState, t: TileState, line: Line): Side | null {
+  const a = battleStrength(s, t, "alliance", line), e = battleStrength(s, t, "enemy", line);
   return a === 0 && e === 0 ? null : a > e ? "alliance" : "enemy";
 }
 
@@ -58,12 +67,12 @@ export function reduced(p: Pack, h: Hero, ability: Ability, base: number, discar
 export function reachable(p: Pack, s: PublicState, from: string): Map<string, number> {
   const paths = scenarioOf(p, s).paths;
   const steps = (id: string) => paths.flatMap((e) => e.a === id ? [{ to: e.b, road: !!e.road }] : e.b === id ? [{ to: e.a, road: !!e.road }] : []);
-  const leave = (id: string) => (tileOf(s, id).champion ? s.rules.championLeaveStress : 0);
+  const leave = (id: string) => leaveStress(s, id);
   const best = new Map<string, number>([[from, 0]]);
   const queue = [from];
   while (queue.length) {
     const at = queue.shift()!;
-    if (at !== from && tileOf(s, at).stop) continue;
+    if (at !== from && tileOf(s, at).stop && !s.turn.silent) continue;
     for (const e of steps(at)) {
       if (!e.road) continue;
       const cost = best.get(at)! + leave(at);
@@ -74,6 +83,8 @@ export function reachable(p: Pack, s: PublicState, from: string): Map<string, nu
   best.delete(from);
   return best;
 }
+
+export const leaveStress = (s: PublicState, tile: string): number => (tileOf(s, tile).champion && !s.turn.silent ? s.rules.championLeaveStress : 0);
 
 /** Tiles one step away along any path. */
 export const adjacent = (p: Pack, s: PublicState, from: string): string[] =>

@@ -1,11 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "warriors-of-krynn",
+  "name": "battle-lines",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-11-01",
+  "workers_dev": true, // keep the workers.dev address as well as the custom domain
+  "routes": [{ "pattern": "krynn.jonahmcfadden.com", "custom_domain": true }],
   // The client is static; only /api/* runs Worker code.
   "assets": { "directory": "public", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  "routes": [{ "pattern": "krynn.jonahmcfadden.com", "custom_domain": true }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
 }

@@ -1,6 +1,6 @@
 import type { Action, CardInst, Hero, Pack, PublicState } from "../engine/types";
 import { LINES, SIDES } from "../engine/types";
-import { DEFAULT_RULES, byId, canRespite, cardDef, currentHero, playable, reachable, reduced, test, tileDef, tileOf } from "../engine/rules";
+import { byId, canRespite, cardDef, currentHero, playable, reachable, reduced, rulesFor, test, tileDef, tileOf } from "../engine/rules";
 import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 import { board } from "./board";
 import { h } from "./dom";
@@ -72,7 +72,7 @@ function render() {
   const box = document.querySelector<HTMLElement>(".scroll");
   if (box) {
     if (scroll !== null) box.scrollLeft = scroll;
-    else { const t = box.querySelector<HTMLElement>(".tile.active"); if (t) box.scrollLeft = t.offsetLeft - (box.clientWidth - t.offsetWidth) / 2; }
+    else { const t = box.querySelector<HTMLElement>(".tile.active"); if (t) { const a = t.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2); } }
   }
   const log = document.querySelector(".log"); if (log) log.scrollTop = log.scrollHeight;
   if (focusKey) {
@@ -100,9 +100,9 @@ function home() {
 
 function lobbyView(p: Pack, l: Lobby) {
   const host = l.host === you, sc = byId(p.scenarios, l.scenario);
-  const rules = { ...DEFAULT_RULES, ...p.rules, ...sc.rules };
-  const free = p.classes.filter((c) => !l.seats.some((s) => s.classId === c.id));
-  if (!free.some((c) => c.id === ui.classId)) ui.classId = free[0]?.id ?? "";
+  const rules = rulesFor(p, sc);
+  if (!p.classes.some((c) => c.id === ui.classId)) ui.classId = p.classes[0].id;
+  const picked = byId(p.classes, ui.classId);
   const playerName = (id: string) => l.players.find((x) => x.id === id)?.name ?? "";
   const upload = async (e: Event) => {
     const input = e.target as HTMLInputElement, file = input.files?.[0];
@@ -119,9 +119,11 @@ function lobbyView(p: Pack, l: Lobby) {
       host && h("label", { class: "stack small" }, "Load a custom pack (JSON)", h("input", { type: "file", accept: ".json,application/json", onchange: upload }))),
     h("div", { class: "panel stack" }, h("h2", {}, `Heroes (${l.seats.length} of ${rules.minHeroes} to ${rules.maxHeroes})`),
       l.seats.map((s) => h("div", { class: "seat" }, h("span", {}, `${s.name}, ${byId(p.classes, s.classId).name} `, h("span", { class: "muted small" }, `(${playerName(s.player)})`)), (s.player === you || host) && btn("Remove", () => send({ t: "removeHero", id: s.id })))),
-      free.length > 0 && h("div", { class: "row" }, field("heroName", "Hero name (optional)", 24),
-        selectBox("classId", "Class", free, ui.classId, (id) => { ui.classId = id; }),
-        btn("Add hero", () => { send({ t: "addHero", name: ui.heroName, classId: ui.classId }); ui.heroName = ""; }))),
+      h("div", { class: "row" }, field("heroName", "Hero name (optional)", 24),
+        selectBox("classId", "Class", p.classes, ui.classId, (id) => { ui.classId = id; render(); }),
+        btn("Add hero", () => { send({ t: "addHero", name: ui.heroName, classId: ui.classId }); ui.heroName = ""; })),
+      h("div", { class: "small stack" }, h("p", {}, `${picked.name}: mastered ${picked.mastered.map((a) => a.toUpperCase()).join(" and ")}. Starts with ${picked.hand.map((c) => cardDef(p, c).name).join(", ")}.`),
+        picked.powers.map((w) => h("p", { class: "muted" }, `${w.name} (${w.ability.toUpperCase()}): ${w.text}`)))),
     h("p", { class: "small muted" }, `In the room: ${l.players.filter((x) => x.online).map((x) => x.name).join(", ")}`),
     host ? btn("Start the battle", () => send({ t: "start" }), { class: "main", disabled: l.seats.length < rules.minHeroes || l.seats.length > rules.maxHeroes }) : h("p", { class: "muted" }, "Waiting for the host to start."));
 }
@@ -201,7 +203,7 @@ function promptPanel(p: Pack, s: PublicState, mine: Set<string>, act: (h: string
       case "absorb": return [h("p", {}, `${q.n} hit(s) on the allied ${q.target.line} line. Each hit you absorb costs 1 stress.`),
         h("div", { class: "row" }, Array.from({ length: Math.min(q.n, 12) + 1 }, (_, n) => btn(n ? `Absorb ${n}` : "Absorb none", () => act(x.id, { type: "absorb", n }))))];
       case "overflow": return [h("p", {}, `Stress is at its limit. Discard ${q.n} card(s).`), [...x.hand, ...x.equipment].map((c) => cardButton(p, c, () => act(x.id, { type: "discard", uid: c.uid })))];
-      case "dice": return [h("p", {}, `Select up to ${q.max} dice above.`), btn(`Reroll ${ui.dice.size}`, () => act(x.id, { type: "pickDice", dice: [...ui.dice] }), { class: "main", disabled: ui.dice.size > q.max })];
+      case "dice": return [h("p", {}, `Select up to ${q.max} dice above.`), btn(`${q.ignore ? "Ignore" : "Reroll"} ${ui.dice.size}`, () => act(x.id, { type: "pickDice", dice: [...ui.dice] }), { class: "main", disabled: ui.dice.size > q.max })];
       case "returnCards": return [h("p", {}, `Return up to ${q.max} card(s) to hand.`), x.discard.map((c) => cardButton(p, c, () => toggle(ui.cards, c.uid), ui.cards.has(c.uid))),
         btn("Return selected", () => act(x.id, { type: "pickCards", cards: [...ui.cards] }), { class: "main", disabled: ui.cards.size > q.max })];
       case "choose": return [h("p", {}, q.text), q.options.map((o, i) => btn(o.label, () => act(x.id, { type: "choose", option: i })))];
