@@ -51,9 +51,19 @@ I worked from public summaries, not the full rulebook. These points were missing
 | Both sides out of ready units | The enemy takes the flank | `control()` |
 | Units left on a controlled flank | The loser's are removed; the rest of the victor's stay behind | `control()`, `advance()` |
 | Victors with two possible flanks | The current player chooses | `control()` |
-| Fire on occupied spaces | Displaces units, shaken first | `token` effect |
+| Where units stand | Spread evenly over both halves of a line. Fire removes the units on the half it burns | `lines.ts` |
 | Barricades | Assumed to be on ready units first | `shakeUnits` effect |
 | Veteran and Legendary tiers | The stress limit rises to 5 and 6. Extra class cards and the 2-stress champion rule are not automatic | Pack |
+
+## The enemy player
+
+One player can take the enemy side, in the lobby or during a game. The enemy decides:
+
+- every choice on enemy unit cards and enemy commanders
+- on event cards, the choices that favor the enemy: where fire goes on an allied line, which enemy line gets units or barricades, which allied line is hit
+- where enemy victors go after taking a flank
+
+If nobody holds the role, or that player is offline, whoever's turn it is decides. The published game is fully cooperative, so I found no official list for this role. To change who decides, edit `enemyDecides()` in `src/engine/engine.ts`, or set `by` on a `choose` effect.
 
 ## Classes
 

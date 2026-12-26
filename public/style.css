@@ -24,9 +24,9 @@ input, select { background: var(--table); border: 1px solid var(--edge); border-
 .code { font: 600 1.6rem ui-monospace, monospace; letter-spacing: .12em; }
 .seat { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
-.game { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; padding: 14px; align-items: start; }
+.game { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; padding: 14px; align-items: start; grid-template-rows: auto auto 1fr; }
 .top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 20px; }
-.side { display: flex; flex-direction: column; gap: 12px; }
+.side { grid-column: 2; grid-row: 2 / span 2; display: flex; flex-direction: column; gap: 12px; }
 .scroll { overflow-x: auto; padding-bottom: 6px; }
 .board { display: block; width: 100%; height: auto; margin: 0 auto; font-family: system-ui, sans-serif; }
 .board text { text-anchor: middle; fill: var(--text); font-size: 12px; pointer-events: none; }
@@ -97,7 +97,7 @@ input, select { background: var(--table); border: 1px solid var(--edge); border-
 .choice.on { background: #4a4226; border-color: var(--accent); }
 
 /* Your heroes */
-.mine { grid-column: 1 / -1; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); align-items: start; }
+.mine { grid-column: 1; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); align-items: start; }
 .hero-panel { background: var(--panel); border: 2px solid transparent; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .hero-panel.turn { border-color: var(--accent); }
 .hero-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; align-items: center; }
@@ -115,13 +115,16 @@ input, select { background: var(--table); border: 1px solid var(--edge); border-
 .detail { background: var(--tile); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .actions { border-top: 1px solid var(--edge); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ally { display: flex; flex-direction: column; gap: 6px; } .tight { gap: 3px; } .gap { width: 8px; }
+.request { border: 1px solid var(--accent); }
+.ally + .ally { border-top: 1px solid var(--edge); padding-top: 10px; } .ally button { align-self: flex-start; min-height: 34px; padding: 4px 10px; font-size: 13px; }
 .chip { background: var(--c); color: #14201d; border-radius: 4px; padding: 3px; }
-summary { cursor: pointer; font: 600 1.15rem var(--serif); }
+summary { cursor: pointer; font: 600 1.15rem var(--serif); } summary.plain { font: inherit; color: var(--muted); }
+.role { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .role select { min-width: 0; }
 .log { max-height: 220px; overflow-y: auto; font-size: 13px; }
 .log p { padding: 2px 0; color: var(--muted); } .log p:last-child { color: var(--text); }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: max-content; max-width: min(92vw, 560px); background: var(--enemy); color: #1c0d09; padding: 10px 16px; border-radius: 8px; white-space: pre-line; z-index: 5; }
 @media (max-width: 860px) {
   .game { grid-template-columns: minmax(0, 1fr); padding: 10px; }
-  .side { order: 3; } .moments { align-items: flex-start; } .track { gap: 4px; padding: 8px; } .spot { width: 26px; height: 26px; }
+  .side { grid-column: 1; grid-row: auto; order: 3; } .moments { align-items: flex-start; } .track { gap: 4px; padding: 8px; } .spot { width: 26px; height: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .tile.changed .piece { animation: none; } }

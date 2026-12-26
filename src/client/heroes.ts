@@ -103,11 +103,11 @@ function turnActions(v: View, x: Hero): Child {
 
 /** A short summary of a hero someone else plays. */
 export function allyRow(v: View, x: Hero) {
-  const { p, s, lobby } = v, c = byId(p.classes, x.classId), seat = lobby.seats.find((k) => k.id === x.id);
-  const away = !!seat && !lobby.players.find((k) => k.id === seat.player)?.online;
-  return h("div", { class: "ally" }, h("div", {}, h("strong", {}, x.name), h("span", { class: "small muted" }, `${x.name === c.name ? " " : ` ${c.name}, `}at ${tileDef(p, s, x.tile).name}`)),
+  const { p, s, lobby } = v, c = byId(p.classes, x.classId), seat = lobby.seats.find((k) => k.id === x.id)!;
+  const owner = lobby.players.find((k) => k.id === seat.player), asked = seat.request === v.you;
+  return h("div", { class: "ally" }, h("div", {}, h("strong", {}, x.name), h("span", { class: "small muted" }, `${x.name === c.name ? " " : ` ${c.name}, `}at ${tileDef(p, s, x.tile).name}. Played by ${owner?.name ?? "nobody"}${owner?.online ? "" : " (offline)"}.`)),
     h("div", { class: "row tight", role: "img", "aria-label": `Stress ${x.stress} of ${s.rules.maxStress}. Hand: ${x.hand.map((k) => cardDef(p, k.card).name).join(", ") || "empty"}` },
       Array.from({ length: s.rules.maxStress }, (_, i) => icon("stress", 16, i < x.stress ? "full" : "empty")), h("span", { class: "gap" }),
       [...x.hand, ...x.equipment].map((k) => { const d = cardDef(p, k.card); return h("span", { class: `chip ${abilityClass(d.ability)}`, title: d.name }, icon(d.ability ?? "equipment", 14)); })),
-    away && btn("Player offline: take over", () => v.send({ t: "takeHero", id: x.id })));
+    btn(asked ? "Asked. Cancel" : owner?.online ? `Ask to play ${x.name}` : `Take over ${x.name}`, () => v.send({ t: asked ? "declineHero" : "requestHero", id: x.id })));
 }

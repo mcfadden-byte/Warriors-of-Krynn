@@ -62,7 +62,7 @@ const EFFECTS: Record<string, Record<string, Check>> = {
   champion: { tile, champion: (v, at, c) => { if (v !== null) ref("champion")(v, at, c); } },
   stopToken: { tile, on: bool }, wilderness: { tile, on: bool }, keepTactics: { side }, special: { id }, flag: { flag: id, "add?": int(-999, 999), "set?": int(-999, 999) },
   addEvent: { event: ref("event") }, keyMoment: {},
-  choose: { prompt: str, options: list(obj({ label: str, effects: later(() => effects) }), 1, 10) },
+  choose: { "by?": one(["enemy", "heroes"]), prompt: str, options: list(obj({ label: str, effects: later(() => effects) }), 1, 10) },
   if: { when: cond, then: later(() => effects), "else?": later(() => effects) },
   log: { text: str }, end: { "result?": result, "text?": str },
 };

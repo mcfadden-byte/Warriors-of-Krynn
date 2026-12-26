@@ -2,6 +2,9 @@
 import { TIERS } from "./types";
 import type { Ability, CardDef, Cond, Hero, Line, LineState, Pack, PublicState, RuleSet, ScenarioDef, Side, TileDef, TileState, Timing, UnitCardDef } from "./types";
 
+/** Stands for the enemy side wherever a hero id is expected in a question. */
+export const ENEMY = "enemy";
+
 /** The key moment tracker runs from 0 to this in every scenario. */
 export const MAX_KEY_MOMENT = 7;
 

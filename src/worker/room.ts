@@ -1,8 +1,8 @@
 // One Room per game. It owns the only authoritative state: clients send intentions, and the engine decides.
 import { DurableObject } from "cloudflare:workers";
 import demo from "../../packs/demo.json";
-import { createGame, publicView, reduce } from "../engine/engine";
-import { RuleError, byId, need } from "../engine/rules";
+import { addHero, createGame, publicView, reduce } from "../engine/engine";
+import { ENEMY, RuleError, byId, currentHero, need, rulesFor } from "../engine/rules";
 import type { Rng } from "../engine/rng";
 import type { GameState, Pack } from "../engine/types";
 import { validatePack } from "../engine/validate";
@@ -11,7 +11,7 @@ import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } fr
 export interface Env { ROOMS: DurableObjectNamespace<Room> }
 
 interface Player { id: string; name: string; token: string }
-interface Meta { code: string; host: string; scenario: string; packVersion: number; seats: Lobby["seats"]; players: Player[]; nextId: number }
+interface Meta { enemy?: string | null; code: string; host: string; scenario: string; packVersion: number; seats: Lobby["seats"]; players: Player[]; nextId: number }
 interface Attachment { player: string }
 
 const IDLE_MS = 30 * 24 * 60 * 60 * 1000; // rooms unused for 30 days delete themselves
@@ -95,33 +95,57 @@ export class Room extends DurableObject<Env> {
 
     const me = (ws.deserializeAttachment() as Attachment | null)?.player;
     need(me, "Say hello first.");
-    const isHost = m.host === me;
+    const online = this.online(), isHost = this.host(online) === me;
+    const known = (id: unknown) => m.players.some((x) => x.id === id);
     const seat = "id" in msg ? m.seats.find((x) => x.id === msg.id) : undefined;
 
     switch (msg.t) {
       case "act": {
         need(this.game, "The game hasn't started.");
-        need(m.seats.some((x) => x.id === msg.hero && x.player === me), "You don't control that hero.");
+        const holds = (hero: string) => m.seats.some((x) => x.id === hero && x.player === me);
+        if (msg.hero === ENEMY) need(m.enemy && online.has(m.enemy) ? m.enemy === me : holds(currentHero(this.game).id), "You don't control the enemy.");
+        else need(holds(msg.hero), "You don't control that hero.");
         need(msg.action && typeof msg.action === "object", "Malformed action.");
         this.game = reduce(this.pack, this.game, msg.hero, msg.action);
         break;
       }
-      case "takeHero":
-        need(seat, "No such hero.");
-        need(!this.online().has(seat.player), "That hero's player is still connected.");
-        seat.player = me;
+      case "addHero": {
+        const cls = byId(this.pack.classes, msg.classId), max = this.game?.rules.maxHeroes ?? rulesFor(this.pack, byId(this.pack.scenarios, m.scenario)).maxHeroes;
+        need(m.seats.length < max, `This scenario allows at most ${max} heroes. You can ask to play an existing one.`);
+        const s = { id: `h${m.nextId++}`, name: clean(msg.name, unusedName(cls.name, m.seats.map((x) => x.name))), classId: cls.id, player: me };
+        if (this.game) this.game = addHero(this.pack, this.game, { id: s.id, name: s.name, classId: s.classId });
+        m.seats.push(s);
         break;
+      }
+      case "requestHero":
+        need(seat && seat.player !== me, "You can't ask for that hero.");
+        if (online.has(seat.player)) seat.request = me;
+        else { seat.player = me; delete seat.request; }
+        break;
+      case "giveHero":
+        need(seat && (seat.player === me || isHost), "Only that hero's player or the host can hand it over.");
+        need(known(msg.to), "No such player.");
+        seat.player = msg.to;
+        delete seat.request;
+        break;
+      case "declineHero":
+        need(seat && (seat.player === me || seat.request === me), "You can't do that.");
+        delete seat.request;
+        break;
+      case "enemy": {
+        const free = !m.enemy || !online.has(m.enemy);
+        need(msg.player === null || known(msg.player), "No such player.");
+        need(isHost || m.enemy === me || (free && msg.player === me), "Someone else is playing the enemy.");
+        m.enemy = msg.player;
+        break;
+      }
       case "backToLobby":
         need(isHost, "Only the host can do that.");
         this.game = null;
         break;
       default: {
         need(!this.game, "The game has already started.");
-        if (msg.t === "addHero") {
-          const cls = byId(this.pack.classes, msg.classId);
-          need(m.seats.length < 8, "There are enough heroes.");
-          m.seats.push({ id: `h${m.nextId++}`, name: clean(msg.name, unusedName(cls.name, m.seats.map((x) => x.name))), classId: cls.id, player: me });
-        } else if (msg.t === "removeHero") {
+        if (msg.t === "removeHero") {
           need(seat && (seat.player === me || isHost), "You can't remove that hero.");
           m.seats = m.seats.filter((x) => x !== seat);
         } else {
@@ -150,6 +174,11 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.put({ meta: this.meta, game: this.game });
     await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
   }
+  /** The host's powers pass to someone present while the host is away. */
+  private host(online: Set<string>): string {
+    const m = this.meta!;
+    return online.has(m.host) ? m.host : m.players.find((x) => online.has(x.id))?.id ?? m.host;
+  }
   private online(): Set<string> {
     return new Set(this.ctx.getWebSockets().filter((w) => w.readyState === WebSocket.OPEN).map((w) => (w.deserializeAttachment() as Attachment | null)?.player ?? ""));
   }
@@ -159,7 +188,7 @@ export class Room extends DurableObject<Env> {
     if (!m) return;
     const online = this.online();
     const lobby: Lobby = {
-      code: m.code, host: m.host, scenario: m.scenario, packVersion: m.packVersion, seats: m.seats,
+      enemy: m.enemy ?? null, code: m.code, host: this.host(online), scenario: m.scenario, packVersion: m.packVersion, seats: m.seats,
       players: m.players.map(({ id, name }) => ({ id, name, online: online.has(id) })), // tokens never leave the server
     };
     const state = this.game && publicView(this.game);

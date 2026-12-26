@@ -70,7 +70,7 @@ export type Effect =
   | { do: "flag"; flag: string; add?: number; set?: number }
   | { do: "addEvent"; event: string }
   | { do: "keyMoment" }
-  | { do: "choose"; prompt: string; options: { label: string; effects: Effect[] }[] }
+  | { do: "choose"; by?: "enemy" | "heroes"; prompt: string; options: { label: string; effects: Effect[] }[] }
   | { do: "if"; when: Cond; then: Effect[]; else?: Effect[] }
   | { do: "log"; text: string }
   | { do: "end"; result?: Result; text?: string };
@@ -145,7 +145,9 @@ export interface Pack {
 
 // ---------- Game state (plain JSON) ----------
 export interface CardInst { uid: string; card: string }
-export interface LineState { ready: number; shaken: number; tactic: number; barricade: number; fire: number }
+/** One space: empty, ready or shaken (capital = on a barricade), or on fire. */
+export type Slot = "" | "r" | "s" | "R" | "S" | "f";
+export interface LineState { slots?: Slot[]; ready: number; shaken: number; tactic: number; barricade: number; fire: number }
 export interface TileState {
   id: string; stop: boolean; wilderness: boolean; champion: string | null; done: string[];
   controlled: Side | null;
@@ -156,7 +158,8 @@ export interface Hero {
   id: string; name: string; classId: string; tile: string; stress: number;
   hand: CardInst[]; discard: CardInst[]; equipment: CardInst[]; usedPowers: string[];
 }
-export interface Ctx { hero?: string; tile?: string; fight?: { side: Side; line: Line; difference: number } }
+/** by = whose card or power this is. Events have no owner, so whoever a choice favors makes it. */
+export interface Ctx { by?: "enemy" | "event"; hero?: string; tile?: string; fight?: { side: Side; line: Line; difference: number } }
 export interface HitTarget { tile: string; side: Side; line: Line }
 export type RollUse =
   | { kind: "conflict"; hero: string; difficulty: number; tile: string; champion?: string; objective?: string }
@@ -167,6 +170,7 @@ export type Task =
   | { t: "effect"; effect: Effect; ctx: Ctx }
   | { t: "hit"; target: HitTarget; n: number; asked?: boolean }
   | { t: "stress"; hero: string; n: number }
+  | { t: "burn"; target: HitTarget; block: number }
   | { t: "gain"; hero: string; card: string }
   | { t: "roll"; n: number; label: string; tile: string; use: RollUse }
   | { t: "rollDone" }
@@ -181,6 +185,7 @@ export type Task =
   | { t: "endTurn" };
 
 export interface Option { label: string; tasks: Task[]; tile?: string } // with a tile, players can also click it on the board
+/** `heroes` lists who must answer. It can also hold ENEMY, for the player who runs the enemy side. */
 export type Prompt =
   | { kind: "response"; timing: ResponseTiming; tile: string; heroes: string[] }
   | { kind: "absorb"; target: HitTarget; n: number; heroes: string[] }

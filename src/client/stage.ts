@@ -1,10 +1,10 @@
 // The stage sits over the board. It plays what just happened, one step at a time, then asks the next question.
 import type { Beat, Hero, PublicState } from "../engine/types";
-import { byId, playable, tileDef } from "../engine/rules";
+import { ENEMY, byId, playable, tileDef } from "../engine/rules";
 import { btn, cardButton, powerButton, selected, toggle } from "./cards";
 import { h } from "./dom";
 import { FACE_TEXT, LINE_ICON, abilityClass, faceIcons, icon, type IconName } from "./icons";
-import { ui, type View } from "./view";
+import { nameOf, ui, type View } from "./view";
 
 type Card = Extract<Beat, { kind: "card" }>;
 type Dice = Extract<Beat, { kind: "dice" }>;
@@ -13,6 +13,8 @@ interface Scene { top: Exclude<Beat, { kind: "dice" | "line" }> | null; dice: Di
 const stage = h("div", { class: "stage", hidden: true });
 const live = h("p", { class: "sr-only", "aria-live": "polite" });
 let scene: Scene | null = null;
+/** How long steps stay up. Raise it to slow everything down. */
+const PACE = 2.5;
 let queue: Beat[] = [], timer = 0, done: (() => void) | null = null;
 let view: View | null = null;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -46,7 +48,7 @@ function step() {
   draw();
   if (!calm.matches) animate(b);
   const reading = Math.min(5200, 1300 + 32 * say(b).length);
-  timer = window.setTimeout(step, b.kind === "line" ? Math.min(2600, 900 + 22 * b.text.length) : b.kind === "dice" ? 2100 : reading);
+  timer = window.setTimeout(step, PACE * (b.kind === "line" ? Math.min(2600, 900 + 22 * b.text.length) : b.kind === "dice" ? 2100 : reading));
 }
 function finish() {
   clearTimeout(timer);
@@ -81,10 +83,10 @@ function animate(b: Beat) {
   if (b.kind === "dice") {
     stage.querySelectorAll(".die").forEach((d, i) => {
       d.animate([{ transform: `translateY(-46px) rotate(${i % 2 ? 300 : -300}deg) scale(.6)`, opacity: 0 }, { transform: "translateY(5px) rotate(0)", opacity: 1, offset: 0.75 }, { transform: "none" }],
-        { duration: 620, delay: i * 70, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" });
+        { duration: 1300, delay: i * 140, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" });
     });
   } else if (b.kind === "line") stage.querySelector(".results")?.lastElementChild?.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 220);
-  else stage.querySelector(".drawn")?.animate([{ opacity: 0, transform: "perspective(700px) rotateY(88deg)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "ease-out" });
+  else stage.querySelector(".drawn")?.animate([{ opacity: 0, transform: "perspective(700px) rotateY(88deg)" }, { opacity: 1, transform: "none" }], { duration: 850, easing: "ease-out" });
 }
 
 // ---------- Drawing ----------
@@ -142,7 +144,10 @@ export const stageNodes = () => [stage, live];
 function promptView(v: View) {
   const { p, s, act } = v, q = s.prompt!;
   const heroes = v.mine.filter((x) => q.heroes.includes(x.id));
-  if (!heroes.length) return h("p", { class: "muted" }, `Waiting for ${q.heroes.map((id) => byId(s.heroes, id).name).join(", ")}.`);
+  const enemy = v.enemy && q.heroes.includes(ENEMY);
+  if (!heroes.length && !enemy) return h("p", { class: "muted" }, `Waiting for ${q.heroes.map((id) => nameOf(v, id)).join(", ")}.`);
+  const pick = (who: string) => q.kind === "choose" && [h("p", {}, q.text + (q.options.some((o) => o.tile) ? " (or click it on the board)" : "")), h("div", { class: "row" }, q.options.map((o, i) => btn(o.label, () => act(who, { type: "choose", option: i }))))];
+  if (enemy) return h("div", { class: "stack" }, h("h3", { class: "enemy-text" }, `${nameOf(v, ENEMY)}: you decide`), pick(ENEMY));
   const body = (x: Hero) => {
     switch (q.kind) {
       case "response": {
@@ -159,7 +164,7 @@ function promptView(v: View) {
       case "dice": return [h("p", {}, `Select up to ${q.max} dice.`), btn(`${q.ignore ? "Ignore" : "Reroll"} ${ui.dice.size}`, () => act(x.id, { type: "pickDice", dice: [...ui.dice] }), { class: "main", disabled: ui.dice.size > q.max })];
       case "returnCards": return [h("p", {}, `Return up to ${q.max} card(s) to your hand.`), h("div", { class: "choices" }, x.discard.map((c) => cardButton(p, c, () => toggle(v, ui.cards, c.uid), selected(c.uid)))),
         btn(`Return ${ui.cards.size}`, () => act(x.id, { type: "pickCards", cards: [...ui.cards] }), { class: "main", disabled: ui.cards.size > q.max })];
-      case "choose": return [h("p", {}, q.text + (q.options.some((o) => o.tile) ? " (or click it on the board)" : "")), h("div", { class: "row" }, q.options.map((o, i) => btn(o.label, () => act(x.id, { type: "choose", option: i }))))];
+      case "choose": return pick(x.id);
     }
   };
   return heroes.map((x) => h("div", { class: "stack" }, h("h3", {}, x.name), body(x)));

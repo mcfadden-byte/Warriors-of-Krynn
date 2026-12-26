@@ -1,12 +1,12 @@
 import type { Pack, PublicState } from "../engine/types";
-import { MAX_KEY_MOMENT, byId, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
+import { ENEMY, MAX_KEY_MOMENT, byId, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
 import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 import { board } from "./board";
 import { btn } from "./cards";
 import { h } from "./dom";
 import { allyRow, heroPanel, isActing } from "./heroes";
 import { draw, hasScene, isVisual, play, playing, resetStage, stageNodes } from "./stage";
-import { clearSelection, ui, type View } from "./view";
+import { clearSelection, enemyName, nameOf, ui, type View } from "./view";
 
 const app = document.getElementById("app")!, toastEl = document.getElementById("toast")!;
 const store = {
@@ -122,8 +122,6 @@ function home() {
 function lobbyView(p: Pack, l: Lobby) {
   const host = l.host === you, sc = byId(p.scenarios, l.scenario);
   const rules = rulesFor(p, sc);
-  if (!p.classes.some((c) => c.id === ui.classId)) ui.classId = p.classes[0].id;
-  const picked = byId(p.classes, ui.classId);
   const playerName = (id: string) => l.players.find((x) => x.id === id)?.name ?? "";
   const upload = async (e: Event) => {
     const input = e.target as HTMLInputElement, file = input.files?.[0];
@@ -138,15 +136,40 @@ function lobbyView(p: Pack, l: Lobby) {
     h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), h("p", { class: "small muted" }, `Pack: ${p.name}`),
       host && p.scenarios.length > 1 && selectBox("scenario", "Scenario", p.scenarios, l.scenario, (id) => send({ t: "scenario", id })),
       host && h("label", { class: "stack small" }, "Load a custom pack (JSON)", h("input", { type: "file", accept: ".json,application/json", onchange: upload }))),
+    requests(p, l),
     h("div", { class: "panel stack" }, h("h2", {}, `Heroes (${l.seats.length} of ${rules.minHeroes} to ${rules.maxHeroes})`),
       l.seats.map((s) => h("div", { class: "seat" }, h("span", {}, `${s.name}, ${byId(p.classes, s.classId).name} `, h("span", { class: "muted small" }, `(${playerName(s.player)})`)), (s.player === you || host) && btn("Remove", () => send({ t: "removeHero", id: s.id })))),
-      h("div", { class: "row" }, field("heroName", "Hero name (optional)", 24),
-        selectBox("classId", "Class", p.classes, ui.classId, (id) => { ui.classId = id; render(); }),
-        btn("Add hero", () => { send({ t: "addHero", name: ui.heroName, classId: ui.classId }); ui.heroName = ""; })),
-      h("div", { class: "small stack" }, h("p", {}, `${picked.name}: mastered ${picked.mastered.map((a) => a.toUpperCase()).join(" and ")}. Starts with ${picked.hand.map((c) => cardDef(p, c).name).join(", ")}.`),
-        picked.powers.map((w) => h("p", { class: "muted" }, `${w.name} (${w.ability.toUpperCase()}): ${w.text}`)))),
-    h("p", { class: "small muted" }, `In the room: ${l.players.filter((x) => x.online).map((x) => x.name).join(", ")}`),
+      l.seats.length < rules.maxHeroes && heroForm(p)),
+    h("div", { class: "panel stack" }, h("h2", {}, "Players"), roles(p, l)),
     host ? btn("Start the battle", () => send({ t: "start" }), { class: "main", disabled: l.seats.length < rules.minHeroes || l.seats.length > rules.maxHeroes }) : h("p", { class: "muted" }, "Waiting for the host to start."));
+}
+/** Picks a class and adds a hero, in the lobby or during a game. */
+function heroForm(p: Pack) {
+  if (!p.classes.some((c) => c.id === ui.classId)) ui.classId = p.classes[0].id;
+  const picked = byId(p.classes, ui.classId);
+  return h("div", { class: "stack" },
+    h("div", { class: "row" }, field("heroName", "Hero name (optional)", 24), selectBox("classId", "Class", p.classes, ui.classId, (id) => { ui.classId = id; render(); }),
+      btn("Add hero", () => { send({ t: "addHero", name: ui.heroName, classId: ui.classId }); ui.heroName = ""; })),
+    h("details", { class: "small", open: ui.classOpen, ontoggle: (e: Event) => { ui.classOpen = (e.target as HTMLDetailsElement).open; } }, h("summary", { class: "plain" }, `About the ${picked.name}`),
+      h("p", {}, `Mastered ${picked.mastered.map((a) => a.toUpperCase()).join(" and ")}. Starts with ${picked.hand.map((c) => cardDef(p, c).name).join(", ")}.`),
+      picked.powers.map((w) => h("p", { class: "muted" }, `${w.name} (${w.ability.toUpperCase()}): ${w.text}`))));
+}
+/** Who plays each hero and the enemy. Heroes you hold, or all of them if you host, can be handed over. */
+function roles(p: Pack, l: Lobby) {
+  const host = l.host === you, name = (x: { id: string; name: string; online: boolean }) => `${x.name}${x.id === you ? " (you)" : ""}${x.online ? "" : " (offline)"}`;
+  const foe = l.players.find((x) => x.id === l.enemy), people = l.players.map((x) => ({ id: x.id, name: name(x) })), nobody = { id: "", name: "Current player" };
+  return [
+    h("p", { class: "small muted" }, `Here now: ${l.players.filter((x) => x.online).map(name).join(", ")}`),
+    h("div", { class: "role" }, h("span", { class: "enemy-text" }, enemyName(p)), host || foe?.id === you ? selectBox("role-enemy", `Who plays the ${enemyName(p)}`, [nobody, ...people], l.enemy ?? "", (id) => send({ t: "enemy", player: id || null }))
+      : foe?.online ? h("span", {}, foe.name) : btn("Play the enemy", () => send({ t: "enemy", player: you }))),
+    h("p", { class: "small muted" }, "The enemy player makes the enemy's choices, such as where fire goes. With no enemy player, whoever's turn it is chooses."),
+    l.seats.filter((x) => x.player === you || host).map((x) => h("label", { class: "role" }, h("span", {}, x.name), selectBox(`role-${x.id}`, `Who plays ${x.name}`, people, x.player, (to) => send({ t: "giveHero", id: x.id, to })))),
+  ];
+}
+function requests(p: Pack, l: Lobby) {
+  return l.seats.filter((x) => x.request && x.player === you).map((x) => h("div", { class: "panel stack request", role: "status" },
+    h("p", {}, `${l.players.find((k) => k.id === x.request)?.name} wants to play ${x.name}, your ${byId(p.classes, x.classId).name}.`),
+    h("div", { class: "row" }, btn("Hand over", () => send({ t: "giveHero", id: x.id, to: x.request! }), { class: "main" }), btn("Keep", () => send({ t: "declineHero", id: x.id })))));
 }
 function selectBox(key: string, label: string, xs: { id: string; name: string }[], value: string, on: (id: string) => void) {
   return h("select", { "data-key": key, "aria-label": label, onchange: (e: Event) => on((e.target as HTMLSelectElement).value) }, xs.map((x) => h("option", { value: x.id, selected: x.id === value }, x.name)));
@@ -154,33 +177,37 @@ function selectBox(key: string, label: string, xs: { id: string; name: string }[
 
 function game(p: Pack, s: PublicState) {
   const seats = new Set(lobby!.seats.filter((x) => x.player === you).map((x) => x.id)), mine = s.heroes.filter((x) => seats.has(x.id));
-  const v: View = { p, s, lobby: lobby!, you, mine, busy: playing(), send, render, act: (hero, action) => { if (!playing()) send({ t: "act", hero, action }); } };
-  const cur = currentHero(s), acting = isActing(v, cur), q = v.busy ? null : s.prompt;
+  const cur = currentHero(s), foe = lobby!.players.find((x) => x.id === lobby!.enemy && x.online);
+  const v: View = { p, s, lobby: lobby!, you, mine, enemy: foe ? foe.id === you : seats.has(cur.id), busy: playing(), send, render, act: (hero, action) => { if (!playing()) send({ t: "act", hero, action }); } };
+  const acting = isActing(v, cur), q = v.busy ? null : s.prompt;
   const reach = acting && s.turn.phase === "action" && s.turn.actions > 0 ? new Set(reachable(p, s, cur.tile).keys()) : new Set<string>();
   // When a question is about tiles, the board answers it too.
-  const asked = q?.kind === "choose" ? mine.find((x) => q.heroes.includes(x.id)) : undefined;
+  const asked = q?.kind === "choose" ? q.heroes.find((id) => (id === ENEMY ? v.enemy : seats.has(id))) : undefined;
   const options = asked && q?.kind === "choose" ? q.options : [];
   for (const o of options) if (o.tile) reach.add(o.tile);
   const click = (id: string) => {
     const option = options.findIndex((o) => o.tile === id);
-    if (asked && option >= 0) return v.act(asked.id, { type: "choose", option });
+    if (asked && option >= 0) return v.act(asked, { type: "choose", option });
     ui.tile = ui.tile === id ? null : id;
     render();
   };
   const event = s.turn.event && byId(p.events, s.turn.event), sc = byId(p.scenarios, s.scenario), others = s.heroes.filter((x) => !seats.has(x.id));
-  const status = s.over ? "The scenario is over." : v.busy ? "" : q ? `Waiting for ${q.heroes.map((id) => byId(s.heroes, id).name).join(", ")}` : `${cur.name}: ${{ event: "draw an event card", action: "take actions", respite: "take a respite", battle: "battle" }[s.turn.phase]}`;
+  const status = s.over ? "The scenario is over." : v.busy ? "" : q ? `Waiting for ${q.heroes.map((id) => nameOf(v, id)).join(", ")}` : `${cur.name}: ${{ event: "draw an event card", action: "take actions", respite: "take a respite", battle: "battle" }[s.turn.phase]}`;
   const panels = [...mine].sort((a, b) => Number(b === cur) - Number(a === cur)); // the acting hero comes first
   draw(v);
   return h("div", { class: "game" },
     h("div", { class: "top" }, h("div", {}, h("h1", {}, sc.name), h("p", { class: "muted" }, `Round ${s.round}. ${status}`)), keyMoments(p, s)),
     h("div", { class: "table" }, h("div", { class: "scroll" }, board(p, s, ui.tile, reach, click, changed)), stageNodes()),
     h("div", { class: "side" },
+      requests(p, lobby!),
       ui.tile && tileInfo(p, s, ui.tile),
       event && h("div", { class: "panel" }, h("h2", {}, event.name), h("p", {}, event.text), h("p", { class: "small muted" }, event.battle === "none" ? "No battle this turn." : `Ends with ${event.battle === "all-out" ? "an all-out battle" : "a skirmish"}.`)),
       Object.keys(s.flags).length > 0 && h("div", { class: "panel" }, h("h2", {}, "Scenario"), Object.entries(s.flags).map(([k, n]) => h("p", {}, `${k}: ${n}`))),
       others.length > 0 && h("div", { class: "panel stack" }, h("h2", {}, "Other heroes"), others.map((x) => allyRow(v, x))),
+      h("div", { class: "panel stack" }, h("h2", {}, "Players"), roles(p, lobby!),
+        s.heroes.length < s.rules.maxHeroes && !s.over && [h("h3", {}, "Add a hero"), heroForm(p)]),
       h("details", { class: "panel", open: ui.logOpen, ontoggle: (e: Event) => { ui.logOpen = (e.target as HTMLDetailsElement).open; } }, h("summary", {}, "Full log"), h("div", { class: "log", tabindex: 0, role: "log" }, s.log.map((x) => h("p", {}, x))))),
-    h("div", { class: "mine" }, panels.map((x) => heroPanel(v, x))));
+    h("div", { class: "mine" }, !mine.length && h("p", { class: "panel" }, foe?.id === you ? `You are playing the ${enemyName(p)}. Your choices appear over the board.` : "You don't have a hero yet. Add one, ask to play an existing one, or play the enemy, using the panels beside the board."), panels.map((x) => heroPanel(v, x))));
 }
 
 function keyMoments(p: Pack, s: PublicState) {

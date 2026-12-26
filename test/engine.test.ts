@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import demo from "../packs/demo.json";
-import { createGame, publicView, reduce } from "../src/engine/engine";
+import { addHero, createGame, publicView, reduce } from "../src/engine/engine";
 import { attackerOf, byId, reachable, tileOf, unitDeck, units } from "../src/engine/rules";
 import type { Action, Effect, Face, GameState, Line, Pack, Side, UnitCardDef } from "../src/engine/types";
 import { validatePack } from "../src/engine/validate";
@@ -329,6 +329,67 @@ describe("tokens", () => {
   it("limits barricades to one per unit, and they block shaking", () => {
     const token = allied([{ do: "token", token: "barricade", side: "enemy", line: "foot", amount: 9, where: "here" }, { do: "shakeUnits", side: "enemy", line: "foot", amount: 2, where: "here" }]);
     expect(line(run(token, stronger(token), ...endTurn), "ford", "enemy", "foot")).toMatchObject({ ready: 3, shaken: 0, barricade: 3 });
+  });
+});
+
+describe("the enemy player", () => {
+  const event = (now: Effect[]) => { const p = structuredClone(base); p.events.push({ id: "test", name: "Test", text: "", now, battle: "none" }); return p; };
+  const drawn = (now: Effect[], edit?: (s: GameState) => void): [Pack, GameState] => {
+    const p = event(now);
+    return [p, reduce(p, start(p, (g) => { g.secret.events = ["test"]; edit?.(g); }), "f", { type: "drawEvent" })];
+  };
+  const fire = (side: Side): Effect => ({ do: "token", token: "fire", side, line: "foot", amount: 1, where: "active" });
+
+  it("chooses which half of an allied line burns, removing the units there", () => {
+    const [p, s] = drawn([fire("alliance")]);
+    // 5 units spread over two halves: 3 and 2.
+    expect(s.prompt).toMatchObject({ heroes: ["enemy"], options: [{ label: "The left half: 3 units there" }, { label: "The right half: 2 units there" }] });
+    expect(() => reduce(p, s, "f", { type: "choose", option: 0 })).toThrow(/nothing to answer/);
+    const l = line(reduce(p, s, "enemy", { type: "choose", option: 0 }), "ford", "alliance", "foot");
+    expect(l).toMatchObject({ ready: 2, fire: 1, barricade: 0 }); // the barricade stood on the left
+    expect(l.slots).toEqual(["f", "f", "f", "r", "r", ""]);
+  });
+  it("decides only what favors the enemy on event cards", () => {
+    const who = (e: Effect) => (drawn([e])[1].prompt as { heroes: string[] }).heroes[0];
+    const on = (side: Side, token: "tactic" | "barricade", amount: number): Effect => ({ do: "token", token, side, line: "choose", amount, where: "active" });
+    expect(who(on("enemy", "barricade", 1))).toBe("enemy");
+    expect(who(on("alliance", "barricade", 1))).toBe("f");
+    expect(who(fire("enemy"))).toBe("f");
+    expect(who({ do: "shakeUnits", side: "alliance", line: "choose", amount: 1, where: "active" })).toBe("enemy");
+    expect(who({ do: "refreshUnits", side: "alliance", line: "choose", amount: 1, where: "choose" }) ).toBe("f");
+  });
+  it("makes the choices on enemy commander cards, but not on allied ones", () => {
+    const ask: Effect[] = [{ do: "hit", side: "alliance", line: "choose", amount: 1, where: "here" }];
+    const p = rigged("miss", (x) => { x.rules!.skirmishDie = [{ line: "foot", commander: true }]; for (const c of x.commanders) c.effects = c.id === "gate-breaker" || c.id === "marshal-tove" ? ask : []; });
+    let s = run(p, acting(p), ...endTurn);
+    expect(s.prompt).toMatchObject({ heroes: ["enemy"] });
+    s = reduce(p, s, "enemy", { type: "choose", option: 0 });
+    expect(s.prompt).toMatchObject({ heroes: ["f"] });
+    expect(() => reduce(p, s, "enemy", { type: "choose", option: 0 })).toThrow(/nothing to decide/);
+  });
+  it("lets a pack say who makes a choice", () => {
+    const by = (who: "enemy" | "heroes") => (drawn([{ do: "choose", by: who, prompt: "?", options: [{ label: "a", effects: [] }] }])[1].prompt as { heroes: string[] }).heroes[0];
+    expect([by("enemy"), by("heroes")]).toEqual(["enemy", "f"]);
+  });
+  it("can't add units to burning spaces, and putting the fire out frees them", () => {
+    let [p, s] = drawn([fire("alliance"), { do: "addUnits", side: "alliance", line: "foot", amount: 6, where: "active" }]);
+    s = reduce(p, s, "enemy", { type: "choose", option: 1 });
+    expect(units(line(s, "ford", "alliance", "foot"))).toBe(3);
+    s.heroes[0].tile = "ford";
+    s = reduce(p, s, "f", { type: "putOutFire", side: "alliance", line: "foot" });
+    expect(line(s, "ford", "alliance", "foot")).toMatchObject({ fire: 0, slots: ["R", "r", "r", "", "", ""] });
+  });
+});
+
+describe("joining a game in progress", () => {
+  it("adds a hero with a full hand, up to the limit", () => {
+    let s = acting(base);
+    s = addHero(base, s, { id: "x", name: "Xan", classId: "fighter" });
+    expect(s.heroes[3]).toMatchObject({ name: "Xan", tile: "camp", stress: 0 });
+    expect(new Set(s.heroes.flatMap((h) => h.hand.map((c) => c.uid))).size).toBe(16);
+    expect(s.turn.index).toBe(0); // the current turn carries on
+    s = addHero(base, s, { id: "y", name: "Yve", classId: "fighter" });
+    expect(() => addHero(base, s, { id: "z", name: "Zed", classId: "bard" })).toThrow(/at most 5/);
   });
 });
 

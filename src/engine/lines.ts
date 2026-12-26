@@ -1,0 +1,86 @@
+// The spaces of one battle line. Position matters for fire, which burns one block (half a line) and everything on it.
+// The counts on LineState (ready, shaken, barricade, fire) are kept in step with the spaces.
+import type { LineState, RuleSet, Slot } from "./types";
+
+const isUnit = (s: Slot) => s === "r" || s === "s" || s === "R" || s === "S";
+export const blocks = (r: RuleSet): number => Math.max(1, Math.floor(r.lineCapacity / r.fireSpaces));
+const blockOf = (r: RuleSet, i: number) => Math.min(blocks(r) - 1, Math.floor(i / r.fireSpaces));
+/** The spaces of a block. The last block also takes any left over. */
+const spaces = (r: RuleSet, b: number) => Array.from({ length: r.lineCapacity }, (_, i) => i).filter((i) => blockOf(r, i) === b);
+
+function count(r: RuleSet, a: Slot[]) {
+  const n = (...k: Slot[]) => a.filter((s) => k.includes(s)).length;
+  return { ready: n("r", "R"), shaken: n("s", "S"), barricade: n("R", "S"), fire: Array.from({ length: blocks(r) }, (_, b) => spaces(r, b).every((i) => a[i] === "f")).filter(Boolean).length };
+}
+/** The empty space for the next unit: in the emptier half, so one fire can't catch everything. */
+function nextSpace(r: RuleSet, a: Slot[]): number {
+  let best = -1, fewest = Infinity;
+  for (let b = 0; b < blocks(r); b++) {
+    const at = spaces(r, b), free = at.find((i) => a[i] === ""), n = at.filter((i) => isUnit(a[i])).length;
+    if (free !== undefined && n < fewest) { best = free; fewest = n; }
+  }
+  return best;
+}
+export function slotsOf(r: RuleSet, l: LineState): Slot[] {
+  if (l.slots?.length === r.lineCapacity) {
+    const c = count(r, l.slots);
+    if (c.ready === l.ready && c.shaken === l.shaken && c.barricade === l.barricade && c.fire === l.fire) return [...l.slots];
+  }
+  // No layout yet (setup, or a game saved before spaces existed): spread the units out.
+  const a = Array<Slot>(r.lineCapacity).fill("");
+  for (let b = blocks(r) - 1, n = l.fire; n > 0 && b >= 0; b--, n--) for (const i of spaces(r, b)) a[i] = "f";
+  for (let k = 0; k < l.ready + l.shaken; k++) {
+    const i = nextSpace(r, a);
+    if (i < 0) break;
+    a[i] = k < l.ready ? (k < l.barricade ? "R" : "r") : k < l.barricade ? "S" : "s";
+  }
+  return a;
+}
+function edit<T>(r: RuleSet, l: LineState, f: (a: Slot[]) => T): T {
+  const a = slotsOf(r, l), out = f(a);
+  l.slots = a;
+  Object.assign(l, count(r, a));
+  if (!l.ready && !l.shaken) l.tactic = 0;
+  return out;
+}
+/** Changes up to n spaces holding `from` (tried in order) and returns how many changed. */
+const change = (a: Slot[], n: number, map: [Slot, Slot][]): number => {
+  let done = 0;
+  for (const [from, to] of map) for (let i = 0; i < a.length && done < n; i++) if (a[i] === from) { a[i] = to; done++; }
+  return done;
+};
+
+export const settle = (r: RuleSet, l: LineState): LineState => { l.barricade = Math.min(l.barricade, l.ready + l.shaken); edit(r, l, () => 0); return l; };
+export const addUnits = (r: RuleSet, l: LineState, n: number, kind: "r" | "s" = "r") => edit(r, l, (a) => {
+  let done = 0;
+  for (let i = nextSpace(r, a); done < n && i >= 0; i = nextSpace(r, a)) { a[i] = kind; done++; }
+  return done;
+});
+export const refresh = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => change(a, n, [["s", "r"], ["S", "R"]]));
+/** Cards can't shake a unit on a barricade. */
+export const shake = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => change(a, n, [["r", "s"]]));
+/** Direct removal ignores the barricade, which goes too. */
+export const remove = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => change(a, n, [["s", ""], ["S", ""], ["r", ""], ["R", ""]]));
+export const barricade = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => (n < 0 ? -change(a, -n, [["S", "s"], ["R", "r"]]) : change(a, n, [["r", "R"], ["s", "S"]])));
+/** Barricades fall first, then ready units are shaken, then shaken units are removed. */
+export const takeHits = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => {
+  const fell = change(a, n, [["R", "r"], ["S", "s"]]);
+  const wasShaken = a.filter((s) => s === "s").length;
+  const shaken = change(a, n - fell, [["r", "s"]]);
+  const removed = change(a, Math.min(n - fell - shaken, wasShaken + shaken), [["s", ""]]);
+  return { fell, shaken, removed };
+});
+export const freeBlocks = (r: RuleSet, l: LineState): { block: number; units: number }[] => {
+  const a = slotsOf(r, l);
+  return Array.from({ length: blocks(r) }, (_, block) => ({ block, at: spaces(r, block) })).filter((b) => b.at.some((i) => a[i] !== "f"))
+    .map((b) => ({ block: b.block, units: b.at.filter((i) => isUnit(a[i])).length }));
+};
+export const burn = (r: RuleSet, l: LineState, block: number) => edit(r, l, (a) => {
+  const at = spaces(r, block), lost = at.filter((i) => isUnit(a[i])).length;
+  for (const i of at) a[i] = "f";
+  return lost;
+});
+export const douse = (r: RuleSet, l: LineState) => edit(r, l, (a) => {
+  const b = Array.from({ length: blocks(r) }, (_, k) => k).find((k) => spaces(r, k).every((i) => a[i] === "f"));
+  if (b !== undefined) for (const i of spaces(r, b)) a[i] = "";
+});

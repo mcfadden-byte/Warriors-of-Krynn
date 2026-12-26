@@ -1,5 +1,6 @@
 import { LINES, type Line, type Pack, type PublicState, type Side, type Terrain, type TileDef } from "../engine/types";
-import { byId, currentHero, scenarioOf, battleStrength, units } from "../engine/rules";
+import { byId, currentHero, scenarioOf, battleStrength } from "../engine/rules";
+import { slotsOf } from "../engine/lines";
 import { h, svg } from "./dom";
 
 // The board is one SVG. Tiles are polygons placed by their center and turned freely, like the pieces on a table.
@@ -36,6 +37,8 @@ const text = (s: string, x: number, y: number, cls = "", props: Record<string, s
   return el;
 };
 const upright = (deg: number) => (deg > 90 ? deg - 180 : deg < -90 ? deg + 180 : deg);
+/** Shortens a hero's name but keeps a trailing number, so "Barbarian 2" and "Barbarian 3" stay different. */
+const tag = (s: string, n: number) => { const m = /^(.*) (\d+)$/.exec(s); return s.length > n && m ? `${m[1].slice(0, Math.max(1, n - m[2].length - 1))} ${m[2]}` : short(s, n); };
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 export function board(p: Pack, s: PublicState, selected: string | null, reach: Set<string>, onSelect: (id: string) => void, changed: Set<string>): HTMLElement {
@@ -46,13 +49,17 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
     const st = byId(s.tiles, t.id), l = st.lines![side][line], cap = s.rules.lineCapacity;
     const step = Math.min(38, 226 / cap), gap = cap > 3 ? 12 : 0, size = Math.min(1, step / 24);
     const at = (i: number) => (i - (cap - 1) / 2) * step + (i < cap / 2 ? -gap / 2 : gap / 2);
-    const burnt = l.fire * s.rules.fireSpaces;
-    const slots = Array.from({ length: Math.max(0, cap - burnt) }, (_, i) =>
-      svg("g", { transform: `translate(${at(i)} ${y}) scale(${size})`, class: `unit ${side} ${i < l.ready ? "ready" : i < units(l) ? "shaken" : "empty"}` },
-        svg("path", { d: ICON[line] }), ...(i < l.barricade ? [svg("path", { d: "M-12 11H12", class: "barricade" })] : [])));
-    const x0 = at(Math.max(0, cap - burnt)) - step / 2;
-    return [...slots,
-      ...(burnt ? [svg("rect", { x: x0, y: y - 8, width: at(cap - 1) + step / 2 - x0, height: 16, rx: 8, class: "fire" }), text("fire", (x0 + at(cap - 1) + step / 2) / 2, y + 4, "fire-label")] : []),
+    const spaces = slotsOf(s.rules, l), kind = { "": "empty", r: "ready", R: "ready", s: "shaken", S: "shaken", f: "" };
+    const slots = spaces.flatMap((k, i) => k === "f" ? [] : [
+      svg("g", { transform: `translate(${at(i)} ${y}) scale(${size})`, class: `unit ${side} ${kind[k]}` },
+        svg("path", { d: ICON[line] }), ...(k === "R" || k === "S" ? [svg("path", { d: "M-12 11H12", class: "barricade" })] : []))]);
+    // Draw each burning stretch as one token.
+    const fires: SVGElement[] = [], n = s.rules.fireSpaces;
+    for (let i = 0; i < cap; i += n) if (spaces[i] === "f") {
+      const x0 = at(i) - step / 2 + 2, x1 = at(Math.min(cap, i + n) - 1) + step / 2 - 2;
+      fires.push(svg("rect", { x: x0, y: y - 8, width: x1 - x0, height: 16, rx: 8, class: "fire" }), text("fire", (x0 + x1) / 2, y + 4, "fire-label"));
+    }
+    return [...slots, ...fires,
       text(String(battleStrength(s, st, side, line)), -138, y + 4, `count ${side}`),
       ...(l.tactic ? [text(`+${l.tactic}`, 139, y + 4, "tactic")] : [])];
   };
@@ -100,7 +107,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
     // Heroes stand on the tile, slightly over its lower edge.
     const here = s.heroes.filter((x) => x.tile === t.id), wide = Math.min(battle ? 74 : 54, 230 / Math.max(1, here.length));
     here.forEach((x, i) => pawns.push(svg("g", { transform: `translate(${center(t).join(" ")}) rotate(${upright(t.rotate ?? 0)}) translate(${(i - (here.length - 1) / 2) * wide} ${battle ? 128 : 52})`, class: `pawn${x === currentHero(s) ? " now" : ""}` },
-      svg("rect", { x: -wide / 2 + 2, y: -10, width: wide - 4, height: 20, rx: 10 }), text(short(x.name, Math.floor(wide / 7)), 0, 4))));
+      svg("rect", { x: -wide / 2 + 2, y: -10, width: wide - 4, height: 20, rx: 10 }), text(tag(x.name, Math.floor(wide / 7)), 0, 4))));
 
     const turned = t.rotate ?? 0;
     const g = svg("g", {

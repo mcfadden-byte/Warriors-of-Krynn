@@ -98,7 +98,7 @@ Each scenario has `tiles` and `paths`.
 | `flag` | flag, add or set. Flags are your own counters |
 | `addEvent` | event; shuffles it into the deck |
 | `keyMoment` | none |
-| `choose` | prompt, options: a list of `{ label, effects }` |
+| `choose` | prompt, options: a list of `{ label, effects }`, and optionally `by` (`enemy` or `heroes`) for who decides |
 | `if` | when, then, else |
 | `log` | text |
 | `end` | result (`win`, `hold`, `loss`) and text, both optional |

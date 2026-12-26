@@ -1,7 +1,8 @@
 import type { Action, Pack, PublicState } from "./engine/types";
 
-export interface Seat { id: string; name: string; classId: string; player: string } // one hero; a player may hold several
+export interface Seat { id: string; name: string; classId: string; player: string; request?: string } // one hero; a player may hold several. request = a player asking for it
 export interface Lobby {
+  enemy: string | null; // who makes the enemy's decisions; with nobody there, the current hero's player does
   code: string; host: string; scenario: string; packVersion: number; seats: Seat[];
   players: { id: string; name: string; online: boolean }[];
 }
@@ -9,7 +10,10 @@ export type ClientMessage =
   | { t: "hello"; token: string; name: string }
   | { t: "addHero"; name: string; classId: string }
   | { t: "removeHero"; id: string }
-  | { t: "takeHero"; id: string } // adopt a hero whose player is offline
+  | { t: "requestHero"; id: string } // ask for a hero; granted at once if its player is offline
+  | { t: "giveHero"; id: string; to: string }
+  | { t: "declineHero"; id: string }
+  | { t: "enemy"; player: string | null }
   | { t: "scenario"; id: string }
   | { t: "pack"; pack: unknown }
   | { t: "start" }
