@@ -1,9 +1,9 @@
 // The rules engine: reduce(pack, state, action) => new state. No network, no DOM, no hidden globals.
 // Work waits on `state.stack`. run() pops tasks until the stack is empty or a player must answer a prompt.
 import { LINES, SIDES } from "./types";
-import type { Action, Amount, CardInst, Ctx, Effect, GameState, Hero, HitTarget, Line, LineRef, LineState, Pack, PublicState, Result, Side, Task, TileState, UnitSetup, Where, Who } from "./types";
+import type { Action, Amount, Beat, Option, CardInst, Ctx, Effect, GameState, Hero, HitTarget, Line, LineRef, LineState, Pack, PublicState, Result, Side, Task, TileState, UnitSetup, Where, Who } from "./types";
 import { pick, shuffle, type Rng } from "./rng";
-import { adjacent, attackerOf, battleStrength, byId, canRespite, capacity, cardDef, currentHero, leaveStress, need, playable, reachable, reduced, rulesFor, scenarioOf, test, tileDef, tileOf, unitDeck, units } from "./rules";
+import { MAX_KEY_MOMENT, adjacent, attackerOf, battleStrength, byId, canRespite, capacity, cardDef, currentHero, leaveStress, need, playable, reachable, reduced, rulesFor, scenarioOf, test, tileDef, tileOf, unitDeck, units } from "./rules";
 
 export interface HeroSetup { id: string; name: string; classId: string }
 
@@ -72,7 +72,20 @@ export function reduce(pack: Pack, state: GameState, heroId: string, action: Act
 class Engine {
   constructor(private p: Pack, private s: GameState) {}
 
-  private log(text: string) { this.s.log.push(text); if (this.s.log.length > 200) this.s.log.shift(); }
+  private write(text: string) { this.s.log.push(text); if (this.s.log.length > 200) this.s.log.shift(); }
+  private beat(beat: Beat) {
+    const b = (this.s.beats ??= []);
+    b.push({ n: (b[b.length - 1]?.n ?? 0) + 1, beat });
+    if (b.length > 80) b.shift();
+  }
+  /** Logs a result and shows it under whatever caused it. */
+  private log(text: string) { this.write(text); this.beat({ kind: "line", text }); }
+  /** Logs something that gets its own card or dice over the board. */
+  private show(beat: Beat, text: string) { this.write(text); this.beat(beat); }
+  private showDice(text: string, note?: string) {
+    const r = this.s.roll!;
+    this.show({ kind: "dice", label: r.label, faces: [...r.faces], bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}), ...(note ? { note } : {}) }, text);
+  }
   /** Queues tasks to run next, in the order given. */
   private push(...tasks: Task[]) { this.s.stack.push(...tasks.reverse()); }
   private effects(effects: Effect[], ctx: Ctx): Task[] { return effects.map((effect) => ({ t: "effect", effect, ctx })); }
@@ -80,6 +93,7 @@ class Engine {
   private heroesOn(tile: string): Hero[] { return this.s.heroes.filter((h) => h.tile === tile); }
   private side(side: Side) { return this.p.sideNames?.[side] ?? (side === "alliance" ? "Alliance" : "Enemy"); }
   private tileName(id: string) { return tileDef(this.p, this.s, id).name; }
+  private lineName(t: HitTarget) { return `${this.side(t.side)} ${t.line}, ${this.tileName(t.tile)}`; }
   private line(t: HitTarget): LineState { return tileOf(this.s, t.tile).lines![t.side][t.line]; }
   private inPlay(id: string) { const t = tileOf(this.s, id); return !!t.lines && !t.controlled; }
 
@@ -187,7 +201,7 @@ class Engine {
       const w = tileDef(this.p, this.s, h.tile).power;
       need(w, "This tile has no power.");
       pay(w.ability, w.cost);
-      this.log(`${h.name} uses ${w.name}.`);
+      this.show({ kind: "card", deck: "tile", title: w.name, text: w.text, sub: `${h.name} at ${this.tileName(h.tile)}`, ability: w.ability }, `${h.name} uses ${w.name}.`);
       this.push(...this.effects(w.effects, ctx));
     } else if (a.target === "commander") {
       const c = tile.commanders.find((x) => x.id === a.id);
@@ -195,12 +209,12 @@ class Engine {
       need(c && def?.side === "alliance" && def.refresh && !c.ready, "There is no shaken allied commander to refresh.");
       pay(def.refresh.ability, def.refresh.cost);
       c.ready = true;
-      this.log(`${h.name} rallies ${def.name}.`);
+      this.show({ kind: "card", deck: "commander", title: def.name, text: "Ready to fight again.", sub: `Rallied by ${h.name}`, side: "alliance" }, `${h.name} rallies ${def.name}.`);
     } else {
       const o = this.objective(h, a.id ?? "", "examine");
       pay(o.ability, o.difficulty);
       if (!o.repeatable) tile.done.push(o.id);
-      this.log(`${h.name} completes ${o.name}.`);
+      this.show({ kind: "card", deck: "tile", title: o.name, text: o.text, sub: `Completed by ${h.name}`, ability: o.ability }, `${h.name} completes ${o.name}.`);
       this.push(...this.effects(o.effects, ctx));
     }
   }
@@ -212,7 +226,7 @@ class Engine {
     need(timings.includes(def.timing), `${def.name} can't be played right now.`);
     if (def.timing === "action") this.spend(1);
     if (fromHand) h.discard.push(c); // equipment is used up
-    this.log(`${h.name} plays ${def.name}.`);
+    this.show({ kind: "card", deck: fromHand ? "ability" : "equipment", title: def.name, text: def.text, sub: `Played by ${h.name}`, ...(def.ability ? { ability: def.ability } : {}) }, `${h.name} plays ${def.name}.`);
     this.push(...this.effects(def.effects, { hero: h.id, tile: h.tile }));
   }
 
@@ -234,7 +248,7 @@ class Engine {
     k.eventDiscard.push(id);
     const ev = byId(this.p.events, id);
     turn.event = id;
-    this.log(`Event: ${ev.name}.`);
+    this.show({ kind: "card", deck: "event", title: ev.name, text: ev.text, sub: ev.battle === "none" ? "No battle this turn" : ev.battle === "all-out" ? "Ends with an all-out battle" : "Ends with a skirmish" }, `Event: ${ev.name}.`);
     this.push(
       ...(ev.keyMoment ? this.effects([{ do: "keyMoment" }], { hero: h.id }) : []),
       ...this.effects(ev.now, { hero: h.id }),
@@ -295,11 +309,11 @@ class Engine {
         if (q.ignore) {
           s.roll.faces = s.roll.faces.filter((_, i) => !dice.includes(i));
           s.prompt = null;
-          return this.log(`${h.name} ignores ${dice.length} dice: ${s.roll.faces.join(", ") || "none left"}.`);
+          return this.showDice(`${h.name} ignores ${dice.length} dice: ${s.roll.faces.join(", ") || "none left"}.`, `${h.name} ignores ${dice.length}`);
         }
         for (const i of dice) s.roll.faces[i] = pick(s.secret.rng, s.rules.battleDie);
         s.prompt = null;
-        this.log(`${h.name} rerolls ${dice.length} dice: ${s.roll.faces.join(", ")}.`);
+        this.showDice(`${h.name} rerolls ${dice.length} dice: ${s.roll.faces.join(", ")}.`, `${h.name} rerolls ${dice.length}`);
         return;
       }
       case "returnCards": {
@@ -344,7 +358,7 @@ class Engine {
       case "roll": {
         const n = Math.min(t.n, 30);
         s.roll = { faces: Array.from({ length: n }, () => pick(s.secret.rng, s.rules.battleDie)), bonus: 0, label: t.label, use: t.use, open: true };
-        this.log(`${t.label}: ${s.roll.faces.join(", ")}.`);
+        this.showDice(`${t.label}: ${s.roll.faces.join(", ")}.`);
         return this.push({ t: "window", timing: "afterDice", tile: t.tile }, { t: "rollDone" });
       }
       case "rollDone": return this.rollDone();
@@ -358,10 +372,16 @@ class Engine {
         for (const c of tileOf(s, s.activeFlank).commanders) {
           const def = byId(this.p.commanders, c.id);
           if (def.side !== t.side || !c.ready) continue;
-          this.log(`${def.name}: ${def.text}`);
-          this.push(...this.effects(def.effects, { tile: s.activeFlank }));
+          this.push({ t: "commander", id: c.id });
         }
         return;
+      }
+      case "commander": {
+        // Checked again here, because an earlier commander may have shaken this one.
+        const c = tileOf(s, s.activeFlank).commanders.find((x) => x.id === t.id), def = byId(this.p.commanders, t.id);
+        if (!c?.ready) return;
+        this.show({ kind: "card", deck: "commander", title: def.name, text: def.text, sub: `${this.side(def.side)} commander`, side: def.side }, `${def.name}: ${def.text}`);
+        return this.push(...this.effects(def.effects, { tile: s.activeFlank }));
       }
       case "fight": return this.fight(t.line);
       case "control": return this.control();
@@ -383,7 +403,7 @@ class Engine {
 
   // ---------- Damage and stress ----------
   private stress(h: Hero, n: number) {
-    if (n <= 0) { h.stress = Math.max(0, h.stress + n); return; }
+    if (n <= 0) { const was = h.stress; h.stress = Math.max(0, was + n); this.log(`${h.name} recovers ${was - h.stress} stress.`); return; }
     const over = Math.max(0, h.stress + n - this.s.rules.maxStress);
     h.stress += n - over;
     this.log(`${h.name} takes ${n} stress.`);
@@ -454,7 +474,7 @@ class Engine {
       const face = pick(s.secret.rng, s.rules.skirmishDie);
       s.battle = { kind, lines: [face.line], commanders: face.commander, keep: [], card: null };
     }
-    this.log(`${kind === "all-out" ? "All-out battle" : `Skirmish (${s.battle.lines[0]}${s.battle.commanders ? " and commanders" : ""})`} at ${this.tileName(s.activeFlank)}.`);
+    this.show({ kind: "battle", tile: this.tileName(s.activeFlank), lines: s.battle.lines, commanders: s.battle.commanders, allOut: kind === "all-out" }, `${kind === "all-out" ? "All-out battle" : `Skirmish (${s.battle.lines[0]}${s.battle.commanders ? " and commanders" : ""})`} at ${this.tileName(s.activeFlank)}.`);
     this.push(
       { t: "window", timing: "battleStart", tile: s.activeFlank },
       ...(s.battle.commanders ? (["enemy", "alliance"] as Side[]).map((side): Task => ({ t: "commanders", side })) : []),
@@ -468,7 +488,7 @@ class Engine {
     if (!tile.lines || tile.controlled) return;
     const side = attackerOf(s, tile, line);
     if (!side) return;
-    const own = tile.lines, difference = Math.abs(battleStrength(s, tile, "alliance", line) - battleStrength(s, tile, "enemy", line));
+    const own = tile.lines, a = battleStrength(s, tile, "alliance", line), b = battleStrength(s, tile, "enemy", line), difference = Math.abs(a - b);
     if (s.rules.tacticTokens === "spent") for (const x of SIDES) if (!s.battle!.keep.includes(x)) own[x][line].tactic = 0;
 
     const deck = s.secret.units[side], used = s.secret.unitDiscard[side];
@@ -478,7 +498,7 @@ class Engine {
     const card = byId(this.p.unitCards, id);
     s.battle!.card = { id, difference };
     s.roll = null; // dice from the previous line are finished
-    this.log(`${this.side(side)} ${line} attacks, ${difference} stronger. ${card.text}`);
+    this.show({ kind: "card", deck: "unit", title: `${this.side(side)} ${line} attack`, text: card.text, sub: `Strength: ${this.side("alliance")} ${a}, ${this.side("enemy")} ${b}`, side }, `${this.side(side)} ${line} attacks, ${difference} stronger. ${card.text}`);
     this.push({ t: "window", timing: "unitCard", tile: tile.id }, ...this.effects(card.effects, { tile: tile.id, fight: { side, line, difference } }));
   }
 
@@ -492,7 +512,7 @@ class Engine {
       if (!side) continue;
       t.controlled = side;
       if (side === "enemy") { t.stop = true; t.wilderness = false; }
-      this.log(`${this.side(side)} takes control of ${this.tileName(t.id)}.`);
+      this.show({ kind: "card", deck: "flank", title: this.tileName(t.id), text: `${this.side(side)} takes control of this flank.`, side }, `${this.side(side)} takes control of ${this.tileName(t.id)}.`);
       const loser: Side = side === "alliance" ? "enemy" : "alliance";
       for (const l of LINES) t.lines[loser][l] = { ready: 0, shaken: 0, tactic: 0, barricade: 0, fire: 0 };
       t.commanders = t.commanders.filter((c) => byId(this.p.commanders, c.id).side === side);
@@ -504,7 +524,7 @@ class Engine {
       const go = (to: string): Task => ({ t: "advance", from: t.id, to, side });
       this.push({ t: "control" }); // other flanks may also have fallen
       if (dests.length === 1) this.push(go(dests[0]));
-      else this.ask(currentHero(s).id, `Where do the ${this.side(side)} victors go?`, dests.map((to) => ({ label: this.tileName(to), tasks: [go(to)] })));
+      else this.ask(currentHero(s).id, `Where do the ${this.side(side)} victors go?`, dests.map((to) => ({ label: this.tileName(to), tile: to, tasks: [go(to)] })));
       return;
     }
   }
@@ -535,7 +555,7 @@ class Engine {
   private end(result: Result, text: string) { this.s.over = { result, text }; this.log(`${result.toUpperCase()}: ${text}`); }
 
   // ---------- Effects ----------
-  private ask(hero: string, text: string, options: { label: string; tasks: Task[] }[]) {
+  private ask(hero: string, text: string, options: Option[]) {
     this.s.prompt = { kind: "choose", heroes: [hero], text, options };
   }
 
@@ -546,7 +566,7 @@ class Engine {
     // "choose" becomes a question; the answer re-queues the same effect with the choice filled in.
     if ("where" in e && e.where === "choose") {
       const open = s.tiles.filter((t) => t.lines && !t.controlled);
-      if (open.length) this.ask(chooser, "Choose a flank", open.map((t) => ({ label: this.tileName(t.id), tasks: [{ t: "effect", effect: { ...e, where: { tile: t.id } } as Effect, ctx }] })));
+      if (open.length) this.ask(chooser, "Choose a flank", open.map((t) => ({ label: this.tileName(t.id), tile: t.id, tasks: [{ t: "effect", effect: { ...e, where: { tile: t.id } } as Effect, ctx }] })));
       return;
     }
     if ("line" in e && e.line === "choose") {
@@ -572,8 +592,8 @@ class Engine {
         // During a fight, woe hits the attacking line. Rolls from other sources have no line for it to hit.
         if (n) this.push({ t: "roll", n, label: `Attack on ${this.side(e.side)} ${target.line}`, tile: target.tile, use: { kind: "attack", target, attacker: f ? { tile: ctx.tile!, side: f.side, line: f.line } : null } });
       });
-      case "addUnits": return this.withLine(e, ctx, (t) => { const l = this.line(t); l.ready += Math.max(0, Math.min(e.amount, capacity(s.rules, l) - units(l))); });
-      case "refreshUnits": return this.withLine(e, ctx, (t) => { const l = this.line(t), n = Math.min(e.amount, l.shaken); l.shaken -= n; l.ready += n; });
+      case "addUnits": return this.withLine(e, ctx, (t) => { const l = this.line(t); const n = Math.max(0, Math.min(e.amount, capacity(s.rules, l) - units(l))); l.ready += n; this.log(`${this.lineName(t)}: ${n} added.`); });
+      case "refreshUnits": return this.withLine(e, ctx, (t) => { const l = this.line(t), n = Math.min(e.amount, l.shaken); l.shaken -= n; l.ready += n; this.log(`${this.lineName(t)}: ${n} refreshed.`); });
       case "removeUnits": return this.withLine(e, ctx, (t) => {
         const l = this.line(t), a = Math.min(e.amount, l.shaken), b = Math.min(e.amount - a, l.ready);
         l.shaken -= a; l.ready -= b;
@@ -585,18 +605,23 @@ class Engine {
         (s.battle.ignoreShaken ??= []).push(t);
         this.log(`Shaken ${this.side(t.side)} ${t.line} units don't count this battle.`);
       });
-      case "shakeUnits": return this.withLine(e, ctx, (t) => { const l = this.line(t), n = Math.min(e.amount, Math.max(0, l.ready - l.barricade)); l.ready -= n; l.shaken += n; });
+      case "shakeUnits": return this.withLine(e, ctx, (t) => { const l = this.line(t), n = Math.min(e.amount, Math.max(0, l.ready - l.barricade)); l.ready -= n; l.shaken += n; this.log(`${this.lineName(t)}: ${n} shaken.`); });
       case "token": return this.withLine(e, ctx, (t) => {
         const l = this.line(t);
-        l[e.token] = Math.max(0, l[e.token] + e.amount);
-        if (e.token !== "fire") { tidy(l); return; }
+        const had = l[e.token];
+        l[e.token] = Math.max(0, had + e.amount);
+        if (e.token !== "fire") { tidy(l); const n = l[e.token] - had; this.log(`${this.lineName(t)}: ${n < 0 ? "" : "+"}${n} ${e.token}.`); return; }
         l.fire = Math.min(l.fire, Math.floor(s.rules.lineCapacity / s.rules.fireSpaces));
         for (let extra = units(l) - capacity(s.rules, l); extra > 0; extra--) l.shaken ? l.shaken-- : l.ready--;
         tidy(l);
+        this.log(`${this.lineName(t)}: ${l.fire > had ? "on fire" : "fire out"}.`);
       });
       case "commander": {
         const id = this.where(e.where, ctx);
-        if (id) for (const c of tileOf(s, id).commanders) if (byId(this.p.commanders, c.id).side === e.side) c.ready = e.set === "ready";
+        if (id) for (const c of tileOf(s, id).commanders) {
+          const def = byId(this.p.commanders, c.id);
+          if (def.side === e.side && c.ready !== (e.set === "ready")) { c.ready = !c.ready; this.log(`${def.name} is ${e.set}.`); }
+        }
         return;
       }
       case "stress": return this.push(...this.who(e.who, ctx).map((h): Task => ({ t: "stress", hero: h.id, n: e.amount })));
@@ -639,7 +664,7 @@ class Engine {
         this.push(...rest.map((x): Task => ({ t: "effect", effect: { do: "step", who: "self" }, ctx: { ...ctx, hero: x.id } })));
         const stress = leaveStress(s, h.tile);
         return this.ask(h.id, `Move one tile${stress ? ` (${stress} stress to leave the champion)` : ""}`, adjacent(this.p, s, h.tile).map((tile) => ({
-          label: this.tileName(tile),
+          label: this.tileName(tile), tile,
           tasks: [
             { t: "effect", effect: { do: "moveHero", who: "self", tile }, ctx: { ...ctx, hero: h.id } },
             ...(stress ? [{ t: "stress", hero: h.id, n: stress } as Task] : []),
@@ -647,17 +672,20 @@ class Engine {
         })));
       }
       case "addDice":
-        if (s.roll?.open) { for (let i = 0; i < e.amount; i++) s.roll.faces.push(pick(s.secret.rng, s.rules.battleDie)); this.log(`Dice are now: ${s.roll.faces.join(", ")}.`); }
+        if (s.roll?.open) { for (let i = 0; i < e.amount; i++) s.roll.faces.push(pick(s.secret.rng, s.rules.battleDie)); this.showDice(`Dice are now: ${s.roll.faces.join(", ")}.`, `${e.amount} more`); }
         return;
       case "rerollDice": if (s.roll?.open) s.prompt = { kind: "dice", heroes: [chooser], max: e.amount }; return;
       case "ignoreDice": if (s.roll?.open) s.prompt = { kind: "dice", heroes: [chooser], max: e.amount, ignore: true }; return;
-      case "addHits": if (s.roll?.open) s.roll.bonus += e.amount; return;
+      case "addHits": if (s.roll?.open) { s.roll.bonus += e.amount; this.showDice(`+${e.amount} hits.`, `+${e.amount} hits`); } return;
       case "activeFlank":
         if (this.inPlay(e.tile)) { s.activeFlank = e.tile; this.log(`${this.tileName(e.tile)} is now the active flank.`); }
         return;
       case "champion":
         tileOf(s, e.tile).champion = e.champion;
-        if (e.champion) this.log(`${byId(this.p.champions, e.champion).name} appears at ${this.tileName(e.tile)}.`);
+        if (e.champion) {
+          const c = byId(this.p.champions, e.champion);
+          this.show({ kind: "card", deck: "champion", title: c.name, text: `Appears at ${this.tileName(e.tile)}. ${c.ability.toUpperCase()} conflict, difficulty ${c.difficulty}.`, side: "enemy" }, `${c.name} appears at ${this.tileName(e.tile)}.`);
+        }
         return;
       case "stopToken": { const t = tileOf(s, e.tile); t.stop = e.on; if (e.on) t.wilderness = false; return; }
       case "wilderness": { const t = tileOf(s, e.tile); t.wilderness = e.on; if (e.on) t.stop = false; return; }
@@ -671,11 +699,11 @@ class Engine {
       case "flag": s.flags[e.flag] = (e.set ?? s.flags[e.flag] ?? 0) + (e.add ?? 0); return;
       case "addEvent": s.secret.events.push(e.event); shuffle(s.secret.rng, s.secret.events); return;
       case "keyMoment": {
-        const k = scenarioOf(this.p, s).keyMoments[s.keyMoment];
-        if (!k) return;
-        s.keyMoment++;
-        this.log(`Key moment ${s.keyMoment}: ${k.text}`);
-        return this.push(...this.effects(k.effects, ctx));
+        if (s.keyMoment >= MAX_KEY_MOMENT) return;
+        const k = scenarioOf(this.p, s).keyMoments[s.keyMoment++]; // a scenario may leave later moments empty
+        const text = k?.text ?? "Nothing happens in this scenario.";
+        this.show({ kind: "keyMoment", value: s.keyMoment, text }, `Key moment ${s.keyMoment}: ${text}`);
+        return this.push(...this.effects(k?.effects ?? [], ctx));
       }
       case "choose": return this.ask(chooser, e.prompt, e.options.map((o) => ({ label: o.label, tasks: this.effects(o.effects, ctx) })));
       case "if": return this.push(...this.effects(test(s, e.when, ctx.hero ? this.hero(ctx.hero).tile : ctx.tile) ? e.then : e.else ?? [], ctx));
@@ -696,7 +724,8 @@ class Engine {
   }
   private gain(h: Hero, card: string) {
     h.equipment.push({ uid: `c${this.s.secret.nextUid++}`, card });
-    this.log(`${h.name} gains ${cardDef(this.p, card).name}.`);
+    const def = cardDef(this.p, card);
+    this.show({ kind: "card", deck: "equipment", title: def.name, text: def.text, sub: `Gained by ${h.name}` }, `${h.name} gains ${def.name}.`);
   }
   private who(w: Who, ctx: Ctx): Hero[] {
     if (w === "all") return this.s.heroes;

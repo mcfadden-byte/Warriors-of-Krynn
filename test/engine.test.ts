@@ -332,6 +332,43 @@ describe("tokens", () => {
   });
 });
 
+describe("what players are shown", () => {
+  const beats = (s: GameState) => s.beats!.map((b) => b.beat);
+  it("lists a fight as card, dice, then results, in order", () => {
+    const p = allied([{ do: "roll", dice: 2, side: "enemy", line: "foot", where: "here" }], "hit");
+    const got = beats(run(p, stronger(p), ...endTurn));
+    expect(got.map((b) => b.kind)).toEqual(["battle", "card", "dice", "line"]);
+    expect(got[1]).toMatchObject({ deck: "unit", side: "alliance", sub: "Strength: Alliance 5, Ashen Host 3" });
+    expect(got[2]).toMatchObject({ faces: ["hit", "hit"] });
+  });
+  it("numbers events without gaps, so clients know what they missed", () => {
+    const s = reduce(base, start(base, (g) => { g.secret.events = ["key-moment"]; }), "f", { type: "drawEvent" });
+    expect(beats(s).slice(0, 2)).toMatchObject([{ kind: "card", deck: "event" }, { kind: "keyMoment", value: 1 }]);
+    expect(s.beats!.map((b) => b.n)).toEqual(s.beats!.map((_, i) => i + 1));
+  });
+  it("skips a commander shaken by an earlier one", () => {
+    const p = rigged("miss", (x) => { x.rules!.skirmishDie = [{ line: "foot", commander: true }]; });
+    const s = run(p, acting(p, (g) => { g.activeFlank = "east-ridge"; g.heroes[0].tile = "mill"; }), ...endTurn);
+    const shown = beats(s).flatMap((b) => (b.kind === "card" && b.deck === "commander" ? [b.title] : []));
+    expect(shown).toEqual(["The Bone Piper"]);
+  });
+});
+
+describe("key moments", () => {
+  it("counts to 7 in every scenario, even where nothing is defined, and stops there", () => {
+    const p = structuredClone(base);
+    p.scenarios[0].keyMoments = [{ text: "Only one", effects: [] }];
+    let s = start(p);
+    for (let i = 1; i <= 9; i++) {
+      s.secret.events = ["key-moment"]; s.turn.phase = "event";
+      s = reduce(p, s, "f", { type: "drawEvent" });
+      expect(s.keyMoment).toBe(Math.min(i, 7));
+    }
+    p.scenarios[0].keyMoments = Array.from({ length: 8 }, () => ({ text: "x", effects: [] }));
+    expect(validatePack(p)[0]).toMatch(/keyMoments: must have 0 to 7/);
+  });
+});
+
 describe("scenario content", () => {
   it("fires triggers, key moments and choices", () => {
     const s = acting(base, (g) => { g.flags.evacuated = 2; g.heroes[0].tile = "crossroads"; });

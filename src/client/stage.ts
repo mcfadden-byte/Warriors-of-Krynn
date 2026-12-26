@@ -1,0 +1,166 @@
+// The stage sits over the board. It plays what just happened, one step at a time, then asks the next question.
+import type { Beat, Hero, PublicState } from "../engine/types";
+import { byId, playable, tileDef } from "../engine/rules";
+import { btn, cardButton, powerButton, selected, toggle } from "./cards";
+import { h } from "./dom";
+import { FACE_TEXT, LINE_ICON, abilityClass, faceIcons, icon, type IconName } from "./icons";
+import { ui, type View } from "./view";
+
+type Card = Extract<Beat, { kind: "card" }>;
+type Dice = Extract<Beat, { kind: "dice" }>;
+interface Scene { top: Exclude<Beat, { kind: "dice" | "line" }> | null; dice: Dice | null; lines: string[] }
+
+const stage = h("div", { class: "stage", hidden: true });
+const live = h("p", { class: "sr-only", "aria-live": "polite" });
+let scene: Scene | null = null;
+let queue: Beat[] = [], timer = 0, done: (() => void) | null = null;
+let view: View | null = null;
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+export const playing = () => done !== null;
+export const hasScene = () => scene !== null;
+export const isVisual = (b: Beat) => b.kind !== "line";
+
+// ---------- Playback ----------
+/** Plays beats in order, then calls `then`. Beats added during playback join the end. */
+export function play(beats: Beat[], then: () => void) {
+  queue.push(...beats);
+  const running = playing();
+  done = then;
+  if (!running) step();
+}
+function step() {
+  clearTimeout(timer);
+  const b = queue.shift();
+  if (!b) return finish();
+  if (b.kind === "line") {
+    if (!scene) return step(); // a plain result with nothing to attach to is only in the log
+    scene.lines = [...scene.lines, b.text].slice(-5);
+  } else if (b.kind === "dice") {
+    const keep = scene?.top?.kind === "card" && ["unit", "commander", "power", "ability", "event"].includes(scene.top.deck);
+    scene = { top: keep ? scene!.top : null, dice: b, lines: b.note && scene ? scene.lines : [] };
+  } else if (b.kind === "card" && (b.deck === "ability" || b.deck === "power" || b.deck === "equipment") && scene?.dice) {
+    scene.lines = [...scene.lines, `${b.sub}: ${b.title}. ${b.text}`].slice(-5); // responses stay with the dice they change
+  } else scene = { top: b, dice: null, lines: [] };
+  live.textContent = say(b);
+  draw();
+  if (!calm.matches) animate(b);
+  const reading = Math.min(5200, 1300 + 32 * say(b).length);
+  timer = window.setTimeout(step, b.kind === "line" ? Math.min(2600, 900 + 22 * b.text.length) : b.kind === "dice" ? 2100 : reading);
+}
+function finish() {
+  clearTimeout(timer);
+  queue = [];
+  const then = done;
+  done = null;
+  then?.(); // renders the new state, which redraws the stage
+}
+function skip() {
+  // Jump to the last picture so the player still sees how it ended.
+  const last = queue.map((b, i) => (isVisual(b) ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
+  if (last >= 0) {
+    const rest = queue.slice(last), top = rest[0];
+    scene = top.kind === "dice" ? { top: null, dice: top, lines: [] } : { top: top as Scene["top"], dice: null, lines: [] };
+    queue = rest;
+  }
+  for (const b of queue) if (b.kind === "line" && scene) scene.lines = [...scene.lines, b.text].slice(-5);
+  finish();
+}
+export function resetStage() { clearTimeout(timer); queue = []; done = null; scene = null; stage.hidden = true; }
+
+function say(b: Beat): string {
+  switch (b.kind) {
+    case "line": return b.text;
+    case "card": return `${b.title}. ${b.text}`;
+    case "dice": return `${b.note ?? b.label}: ${b.faces.map((f) => FACE_TEXT[f]).join(", ")}`;
+    case "keyMoment": return `Key moment ${b.value}. ${b.text}`;
+    case "battle": return `${b.allOut ? "All-out battle" : "Skirmish"} at ${b.tile}: ${b.lines.join(", ")}`;
+  }
+}
+function animate(b: Beat) {
+  if (b.kind === "dice") {
+    stage.querySelectorAll(".die").forEach((d, i) => {
+      d.animate([{ transform: `translateY(-46px) rotate(${i % 2 ? 300 : -300}deg) scale(.6)`, opacity: 0 }, { transform: "translateY(5px) rotate(0)", opacity: 1, offset: 0.75 }, { transform: "none" }],
+        { duration: 620, delay: i * 70, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" });
+    });
+  } else if (b.kind === "line") stage.querySelector(".results")?.lastElementChild?.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 220);
+  else stage.querySelector(".drawn")?.animate([{ opacity: 0, transform: "perspective(700px) rotateY(88deg)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "ease-out" });
+}
+
+// ---------- Drawing ----------
+const DECK: Record<Card["deck"], string> = { event: "Event card", unit: "Unit card", commander: "Commander", ability: "Ability card", power: "Class power", equipment: "Equipment", tile: "Encounter", champion: "Champion", flank: "Flank decided" };
+function topView(t: NonNullable<Scene["top"]>) {
+  if (t.kind === "keyMoment") return h("div", { class: "drawn moment" }, h("span", { class: "small" }, "Key moment"), h("span", { class: "huge" }, t.value), h("p", {}, t.text));
+  if (t.kind === "battle") return h("div", { class: "drawn" }, h("span", { class: "small" }, t.tile), h("h2", {}, t.allOut ? "All-out battle" : "Skirmish"),
+    h("div", { class: "row center" }, t.lines.map((l) => h("span", { class: "fighter" }, icon(LINE_ICON[l], 34), l)), t.commanders && h("span", { class: "fighter" }, icon("cha", 34), "commanders")));
+  const glyph: IconName = t.ability ?? (t.deck === "equipment" ? "equipment" : t.deck === "commander" ? "cha" : t.deck === "champion" ? "stress" : "hit");
+  return h("div", { class: `drawn ${abilityClass(t.ability)} ${t.side ?? ""}` }, h("span", { class: "small" }, DECK[t.deck]), t.deck !== "event" && t.deck !== "flank" && icon(glyph, 30), h("h2", {}, t.title), h("p", {}, t.text), t.sub && h("p", { class: "small sub" }, t.sub));
+}
+function diceView(d: Dice, v: View | null) {
+  const q = v && !playing() ? v.s.prompt : null, picking = q?.kind === "dice" && v!.mine.some((x) => q.heroes.includes(x.id));
+  const hits = d.faces.reduce((n, f) => n + (f === "hit" ? 1 : f === "double" ? 2 : 0), d.bonus), woe = d.faces.filter((f) => f === "woe").length;
+  return h("div", { class: "rolled" }, h("h3", {}, d.label), d.note && h("p", { class: "small" }, d.note),
+    h("div", { class: "dice" }, d.faces.map((f, i) => {
+      const on = ui.dice.has(i), props = { class: `die ${f}${on ? " on" : ""}`, title: FACE_TEXT[f], "aria-label": FACE_TEXT[f] };
+      return picking ? h("button", { ...props, "data-key": `die${i}`, "aria-pressed": String(on), onclick: () => toggle(v!, ui.dice, i) }, faceIcons(f)) : h("span", { ...props, role: "img" }, faceIcons(f));
+    })),
+    h("p", {}, `${hits} hit${hits === 1 ? "" : "s"}${d.bonus ? ` (${d.bonus} added)` : ""}${woe ? `, ${woe} woe` : ""}${d.needs ? `. Needs ${d.needs}.` : "."}`));
+}
+/** After a reload there is no playback, so an open question is rebuilt from the state. */
+function fromState(v: View): Scene | null {
+  const s: PublicState = v.s, r = s.roll, k = s.battle?.card;
+  const c = k && byId(v.p.unitCards, k.id);
+  const top: Scene["top"] = c ? { kind: "card", deck: "unit", title: `${v.p.sideNames?.[c.side] ?? c.side} ${c.line} attack`, text: c.text, sub: `Strength difference: ${k.difference}`, side: c.side } : null;
+  const dice: Dice | null = r ? { kind: "dice", label: r.label, faces: r.faces, bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}) } : null;
+  return top || dice ? { top, dice, lines: [] } : null;
+}
+
+export function draw(v: View | null = view) {
+  view = v;
+  if (!v) return;
+  const s = v.s, q = playing() ? null : s.prompt, over = playing() ? null : s.over;
+  if (!q && !playing()) scene = null; // nothing left to explain, so uncover the board
+  if (q && !scene) scene = fromState(v);
+  if (q?.kind === "dice" && scene?.dice && s.roll) scene.dice = { ...scene.dice, faces: s.roll.faces, bonus: s.roll.bonus };
+  const show = !!(scene || q || over);
+  stage.hidden = !show;
+  if (!show) return stage.replaceChildren();
+  const picture = scene && !ui.boardFirst && !over;
+  stage.className = `stage${picture ? "" : " dock"}`;
+  const answers = q && promptView(v);
+  stage.replaceChildren(h("div", { class: `stage-box${q || over ? " asking" : ""}` },
+    over && h("div", { class: "stack" }, h("h2", {}, { win: "Victory", hold: "The line holds", loss: "Defeat" }[over.result]), h("p", {}, over.text), v.lobby.host === v.you && btn("Back to lobby", () => v.send({ t: "backToLobby" }), { class: "main" })),
+    picture && scene!.top && topView(scene!.top), picture && scene!.dice && diceView(scene!.dice, v),
+    picture && scene!.lines.length > 0 && h("div", { class: "results" }, scene!.lines.map((l) => h("p", {}, l))),
+    answers,
+    playing() && h("div", { class: "row center" }, btn("Next", step, { "data-key": "next" }), queue.some(isVisual) && btn("Skip to the end", skip, { "data-key": "skip" })),
+    q && scene && btn(ui.boardFirst ? "Show the card or dice" : "Look at the board", () => { ui.boardFirst = !ui.boardFirst; v.render(); }, { class: "quiet" })));
+}
+export const stageNodes = () => [stage, live];
+
+// ---------- Questions ----------
+function promptView(v: View) {
+  const { p, s, act } = v, q = s.prompt!;
+  const heroes = v.mine.filter((x) => q.heroes.includes(x.id));
+  if (!heroes.length) return h("p", { class: "muted" }, `Waiting for ${q.heroes.map((id) => byId(s.heroes, id).name).join(", ")}.`);
+  const body = (x: Hero) => {
+    switch (q.kind) {
+      case "response": {
+        const o = playable(p, x, q.timing), all = [...x.hand, ...x.equipment];
+        const powers = [...new Map(o.powers.map((w) => [w.power, w.uid]))];
+        return [h("p", {}, { afterDice: "Respond to the dice?", battleStart: "The battle is about to start. Respond?", unitCard: "Respond before the unit card resolves?" }[q.timing]),
+          h("div", { class: "choices" }, o.cards.map((uid) => cardButton(p, all.find((c) => c.uid === uid)!, () => act(x.id, { type: "playCard", uid }))),
+            powers.map(([power, uid]) => powerButton(p, x, power, () => act(x.id, { type: "usePower", power, uid })))),
+          btn("Pass", () => act(x.id, { type: "pass" }), { class: "main", "data-key": `pass-${x.id}` })];
+      }
+      case "absorb": return [h("p", {}, `${q.n} hit(s) on the allied ${q.target.line} line at ${tileDef(p, s, q.target.tile).name}. Each hit you absorb costs 1 stress (you have ${x.stress} of ${s.rules.maxStress}).`),
+        h("div", { class: "row" }, Array.from({ length: Math.min(q.n, 12) + 1 }, (_, n) => btn(n ? `Absorb ${n}` : "Absorb none", () => act(x.id, { type: "absorb", n }))))];
+      case "overflow": return [h("p", {}, `Stress is at its limit. Discard ${q.n} card(s).`), h("div", { class: "choices" }, [...x.hand, ...x.equipment].map((c) => cardButton(p, c, () => act(x.id, { type: "discard", uid: c.uid }))))];
+      case "dice": return [h("p", {}, `Select up to ${q.max} dice.`), btn(`${q.ignore ? "Ignore" : "Reroll"} ${ui.dice.size}`, () => act(x.id, { type: "pickDice", dice: [...ui.dice] }), { class: "main", disabled: ui.dice.size > q.max })];
+      case "returnCards": return [h("p", {}, `Return up to ${q.max} card(s) to your hand.`), h("div", { class: "choices" }, x.discard.map((c) => cardButton(p, c, () => toggle(v, ui.cards, c.uid), selected(c.uid)))),
+        btn(`Return ${ui.cards.size}`, () => act(x.id, { type: "pickCards", cards: [...ui.cards] }), { class: "main", disabled: ui.cards.size > q.max })];
+      case "choose": return [h("p", {}, q.text + (q.options.some((o) => o.tile) ? " (or click it on the board)" : "")), h("div", { class: "row" }, q.options.map((o, i) => btn(o.label, () => act(x.id, { type: "choose", option: i }))))];
+    }
+  };
+  return heroes.map((x) => h("div", { class: "stack" }, h("h3", {}, x.name), body(x)));
+}

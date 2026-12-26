@@ -64,7 +64,8 @@ Each scenario has `tiles` and `paths`.
 
 - `events` in the pack defines cards; `events` in a scenario sets how many of each are in its deck.
 - `now` runs when drawn. `battle` is `skirmish`, `all-out` or `none`.
-- A card with `"keyMoment": true` advances to the scenario's next `keyMoments` entry.
+- The key moment tracker runs from 0 to 7 in every scenario. A card with `"keyMoment": true` moves it up by 1 and runs that entry of the scenario's `keyMoments` list: the first entry is key moment 1. List up to 7. If the list is shorter, later moments still count up but do nothing.
+- To react to the tracker elsewhere, use the condition `{ "keyMoment": 3 }`, which is true from 3 upward.
 - `triggers` fire once, as soon as their condition is true.
 - `outcomes` are checked in order when every flank is controlled, or when an `end` effect has no `result`.
 

@@ -173,19 +173,29 @@ export type Task =
   | { t: "window"; timing: ResponseTiming; tile: string }
   | { t: "battle" }
   | { t: "commanders"; side: Side }
+  | { t: "commander"; id: string }
   | { t: "fight"; line: Line }
   | { t: "control" }
   | { t: "advance"; from: string; to: string; side: Side }
   | { t: "phase"; phase: Phase }
   | { t: "endTurn" };
 
+export interface Option { label: string; tasks: Task[]; tile?: string } // with a tile, players can also click it on the board
 export type Prompt =
   | { kind: "response"; timing: ResponseTiming; tile: string; heroes: string[] }
   | { kind: "absorb"; target: HitTarget; n: number; heroes: string[] }
   | { kind: "overflow"; heroes: string[]; n: number }
   | { kind: "dice"; heroes: string[]; max: number; ignore?: boolean }
   | { kind: "returnCards"; heroes: string[]; max: number }
-  | { kind: "choose"; heroes: string[]; text: string; options: { label: string; tasks: Task[] }[] };
+  | { kind: "choose"; heroes: string[]; text: string; options: Option[] };
+
+/** Something players should see happen, in order. The browser plays these over the board; the state itself is already final. */
+export type Beat =
+  | { kind: "card"; deck: "event" | "unit" | "commander" | "ability" | "power" | "equipment" | "tile" | "champion" | "flank"; title: string; text: string; sub?: string; side?: Side; ability?: Ability }
+  | { kind: "dice"; label: string; faces: Face[]; bonus: number; needs?: number; note?: string }
+  | { kind: "battle"; tile: string; lines: Line[]; commanders: boolean; allOut: boolean }
+  | { kind: "keyMoment"; value: number; text: string }
+  | { kind: "line"; text: string }; // a result, shown under the card or dice that caused it
 
 export type Phase = "event" | "action" | "respite" | "battle";
 export interface PublicState {
@@ -197,6 +207,7 @@ export interface PublicState {
   roll: { faces: Face[]; bonus: number; label: string; use: RollUse; open: boolean } | null;
   stack: Task[]; prompt: Prompt | null;
   log: string[];
+  beats?: { n: number; beat: Beat }[]; // the most recent ones, numbered without gaps
   over: { result: Result; text: string } | null;
 }
 export interface GameState extends PublicState {

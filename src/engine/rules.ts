@@ -2,6 +2,9 @@
 import { TIERS } from "./types";
 import type { Ability, CardDef, Cond, Hero, Line, LineState, Pack, PublicState, RuleSet, ScenarioDef, Side, TileDef, TileState, Timing, UnitCardDef } from "./types";
 
+/** The key moment tracker runs from 0 to this in every scenario. */
+export const MAX_KEY_MOMENT = 7;
+
 export const DEFAULT_RULES: RuleSet = {
   actionsPerTurn: 4,
   maxStress: 4,

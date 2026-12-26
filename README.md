@@ -31,7 +31,7 @@ Anyone with the URL can create a room. A room deletes itself after 30 days witho
 | `src/engine/rules.ts` | Default numbers and shared legality checks |
 | `src/engine/validate.ts` | Pack checker |
 | `src/worker/room.ts` | One Durable Object per game room |
-| `src/client/` | Browser interface |
+| `src/client/` | Browser interface: `stage.ts` plays cards and dice over the board, `heroes.ts` draws the hero panels |
 
 ## Check these against your rulebook
 

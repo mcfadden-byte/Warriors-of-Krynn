@@ -38,7 +38,7 @@ const text = (s: string, x: number, y: number, cls = "", props: Record<string, s
 const upright = (deg: number) => (deg > 90 ? deg - 180 : deg < -90 ? deg + 180 : deg);
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-export function board(p: Pack, s: PublicState, selected: string | null, reach: Set<string>, onSelect: (id: string) => void): HTMLElement {
+export function board(p: Pack, s: PublicState, selected: string | null, reach: Set<string>, onSelect: (id: string) => void, changed: Set<string>): HTMLElement {
   const sc = scenarioOf(p, s);
   const sideName = (x: Side) => p.sideNames?.[x] ?? x;
 
@@ -104,7 +104,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
 
     const turned = t.rotate ?? 0;
     const g = svg("g", {
-      class: `tile ${t.kind}${active ? " active" : ""}${reach.has(t.id) ? " reach" : ""}${selected === t.id ? " selected" : ""}`,
+      class: `tile ${t.kind}${active ? " active" : ""}${reach.has(t.id) ? " reach" : ""}${selected === t.id ? " selected" : ""}${changed.has(t.id) ? " changed" : ""}`,
       transform: `translate(${center(t).join(" ")}) rotate(${turned})`, "data-tile": t.id, role: "button", tabindex: 0, "aria-pressed": String(selected === t.id), "aria-label": summary(t),
     }, svg("polygon", { points: outline(t).map((c) => c.join(",")).join(" "), fill: TERRAIN[t.terrain ?? "field"], class: "piece" }),
       svg("g", Math.abs(turned) > 90 ? { transform: "rotate(180)" } : {}, ...inside)); // keep words upright on flipped tiles

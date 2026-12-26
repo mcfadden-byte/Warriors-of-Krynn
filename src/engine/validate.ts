@@ -1,6 +1,6 @@
 // Checks an untrusted pack and reports every problem with its location, e.g. "events[2].now[0].side: must be ...".
 import { ABILITIES, FACES, LINES, SIDES, TERRAINS, TIERS, type Pack } from "./types";
-import { rulesFor, unitDeck } from "./rules";
+import { MAX_KEY_MOMENT, rulesFor, unitDeck } from "./rules";
 
 type Check = (v: unknown, at: string, c: Run) => void;
 interface Run { errors: string[]; refs: { kind: string; id: string; at: string }[] }
@@ -42,7 +42,7 @@ const cond: Check = later(() => (v, at, c) => {
   const n = int(0, 999);
   const shape: Record<string, Check> | null =
     "all" in v ? { all: list(cond, 1, 20) } : "any" in v ? { any: list(cond, 1, 20) } : "not" in v ? { not: cond } :
-    "wilderness" in v ? { wilderness: one([true]) } : "flag" in v ? { flag: id, gte: n } : "keyMoment" in v ? { keyMoment: n } :
+    "wilderness" in v ? { wilderness: one([true]) } : "flag" in v ? { flag: id, gte: n } : "keyMoment" in v ? { keyMoment: int(0, MAX_KEY_MOMENT) } :
     "tile" in v ? { tile, controlledBy: side } : "controlled" in v ? { controlled: side, gte: n } : null;
   if (!shape) return err(c, at, "must be a condition: flag, keyMoment, controlled, tile, wilderness, all, any or not");
   obj(shape)(v, at, c);
@@ -94,7 +94,7 @@ const scenario = obj({
   }), 1, 60),
   paths: list(obj({ a: tile, b: tile, "road?": bool }), 0, 300),
   events: list(obj({ event: ref("event"), count: int(1, 20) }), 1),
-  keyMoments: list(obj({ text: str, effects })),
+  keyMoments: list(obj({ text: str, effects }), 0, MAX_KEY_MOMENT),
   "special?": list(obj({ id, text: str, effects })),
   "triggers?": list(obj({ when: cond, effects })), "outcomes?": list(obj({ when: cond, result, text: str })),
 });
