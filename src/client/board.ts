@@ -4,8 +4,8 @@ import { slotsOf } from "../engine/lines";
 import { h, svg } from "./dom";
 
 // The board is one SVG. Tiles are polygons placed by their center and turned freely, like the pieces on a table.
-type Pt = [number, number];
-const UNIT_X = 360, UNIT_Y = 230; // board pixels per 1 of a tile's x and y
+export type Pt = [number, number];
+export const UNIT_X = 360, UNIT_Y = 230; // board pixels per 1 of a tile's x and y
 const BATTLE: Pt[] = [[-146, -131], [146, -131], [170, 0], [146, 131], [-146, 131], [-170, 0]];
 const TRAPEZOID: Pt[] = [[-101, -64], [101, -64], [84, 64], [-84, 64]];
 const HEXAGON: Pt[] = [[-62, -64], [62, -64], [100, 0], [62, 64], [-62, 64], [-100, 0]];
@@ -14,9 +14,9 @@ const ICON: Record<Line, string> = {
   foot: "M-9-8L-4-5H4L9-8V8L4 5H-4L-9 8Z", missile: "M-11 0L-5-8H9L5 0L9 8H-5Z", mounted: "M-10 0L-5-8H5L10 0L5 8H-5Z",
 };
 
-const outline = (t: TileDef) => (t.kind === "battle" ? BATTLE : t.shape === "hexagon" ? HEXAGON : TRAPEZOID);
-const center = (t: TileDef): Pt => [t.x * UNIT_X, t.y * UNIT_Y];
-function corners(t: TileDef): Pt[] {
+export const outline = (t: TileDef) => (t.kind === "battle" ? BATTLE : t.shape === "hexagon" ? HEXAGON : TRAPEZOID);
+export const center = (t: TileDef): Pt => [t.x * UNIT_X, t.y * UNIT_Y];
+export function corners(t: TileDef): Pt[] {
   const a = ((t.rotate ?? 0) * Math.PI) / 180, [cx, cy] = center(t);
   return outline(t).map(([x, y]) => [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)]);
 }
@@ -37,11 +37,9 @@ const text = (s: string, x: number, y: number, cls = "", props: Record<string, s
   return el;
 };
 const upright = (deg: number) => (deg > 90 ? deg - 180 : deg < -90 ? deg + 180 : deg);
-/** Shortens a hero's name but keeps a trailing number, so "Barbarian 2" and "Barbarian 3" stay different. */
-const tag = (s: string, n: number) => { const m = /^(.*) (\d+)$/.exec(s); return s.length > n && m ? `${m[1].slice(0, Math.max(1, n - m[2].length - 1))} ${m[2]}` : short(s, n); };
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-export function board(p: Pack, s: PublicState, selected: string | null, reach: Set<string>, onSelect: (id: string) => void, changed: Set<string>): HTMLElement {
+export function board(p: Pack, s: PublicState, selected: string | null, reach: Set<string>, onSelect: (id: string) => void, changed: Set<string>, edit: { viewBox?: string; over?: SVGElement[] } = {}): HTMLElement {
   const sc = scenarioOf(p, s);
   const sideName = (x: Side) => p.sideNames?.[x] ?? x;
 
@@ -66,7 +64,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
   const summary = (t: TileDef): string => {
     const st = byId(s.tiles, t.id);
     const parts = [t.name, st.controlled ? `held by ${sideName(st.controlled)}` : "", s.activeFlank === t.id && !st.controlled ? "active flank" : "", st.stop ? "stop" : "", st.wilderness ? "wilderness" : "",
-      st.champion ? `champion ${byId(p.champions, st.champion).name}` : "", ...s.heroes.filter((x) => x.tile === t.id).map((x) => `${x.name} is here`)];
+      ...st.champions.map((c) => `champion ${byId(p.champions, c).name}`), st.warEngine ? `war engine ${byId(p.warEngines ?? [], st.warEngine).name}, ${st.champions.length ? "crewed" : "not crewed"}` : "", ...s.heroes.filter((x) => x.tile === t.id).map((x) => `${x.name} is here`)];
     if (st.lines && !st.controlled) for (const side of ["alliance", "enemy"] as Side[]) for (const l of LINES) {
       const n = st.lines[side][l];
       parts.push(`${sideName(side)} ${l}: ${n.ready} ready, ${n.shaken} shaken${n.barricade ? `, ${n.barricade} barricades` : ""}${n.tactic ? `, ${n.tactic} tactic tokens` : ""}${n.fire ? ", on fire" : ""}`);
@@ -95,19 +93,30 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
       const rows: SVGElement[] = [text(short(t.name, 22), 0, -38, "title")];
       if (marks) rows.push(text(marks, 0, -22, "mark"));
       let y = marks ? -5 : -17;
-      if (st.champion) {
-        const c = byId(p.champions, st.champion);
+      for (const id of st.champions) {
+        const c = byId(p.champions, id);
         rows.push(svg("rect", { x: -78, y: y - 13, width: 156, height: 19, rx: 9.5, class: "champion" }), text(`${short(c.name, 17)} ${c.difficulty} ${c.ability.toUpperCase()}`, 0, y + 1, "champion-label"));
         y += 20;
       }
+      if (st.warEngine) { rows.push(text(short(`${byId(p.warEngines ?? [], st.warEngine).name} (${st.champions.length ? "crewed" : "not crewed"})`, 27), 0, y, "note engine")); y += 15; }
       if (t.power) { rows.push(text(short(`${t.power.name}, ${t.power.cost} ${t.power.ability.toUpperCase()}`, 27), 0, y, "note")); y += 15; }
       for (const o of t.objectives ?? []) { rows.push(text(short(st.done.includes(o.id) ? `${o.name} (done)` : `${o.name}, ${o.difficulty} ${o.ability.toUpperCase()}`, 27), 0, y, "note")); y += 15; }
       inside.push(...rows);
     }
-    // Heroes stand on the tile, slightly over its lower edge.
-    const here = s.heroes.filter((x) => x.tile === t.id), wide = Math.min(battle ? 74 : 54, 230 / Math.max(1, here.length));
-    here.forEach((x, i) => pawns.push(svg("g", { transform: `translate(${center(t).join(" ")}) rotate(${upright(t.rotate ?? 0)}) translate(${(i - (here.length - 1) / 2) * wide} ${battle ? 128 : 52})`, class: `pawn${x === currentHero(s) ? " now" : ""}` },
-      svg("rect", { x: -wide / 2 + 2, y: -10, width: wide - 4, height: 20, rx: 10 }), text(tag(x.name, Math.floor(wide / 7)), 0, 4))));
+    // Nametags are as wide as the name. They wrap into rows that stack up from the tile's lower edge.
+    const here = s.heroes.filter((x) => x.tile === t.id).map((hero) => ({ hero, w: hero.name.length * 7.4 + 20 })), rows: (typeof here)[] = [];
+    for (const x of here) {
+      const row = rows[rows.length - 1];
+      if (row && row.reduce((n, y) => n + y.w + 4, x.w) <= (battle ? 330 : 200)) row.push(x); else rows.push([x]);
+    }
+    rows.forEach((row, r) => {
+      let left = -row.reduce((n, x) => n + x.w + 4, -4) / 2;
+      for (const { hero, w } of row) {
+        pawns.push(svg("g", { transform: `translate(${center(t).join(" ")}) rotate(${upright(t.rotate ?? 0)}) translate(${left + w / 2} ${(battle ? 128 : 54) - (rows.length - 1 - r) * 25})`, class: `pawn${hero === currentHero(s) ? " now" : ""}` },
+          svg("rect", { x: -w / 2, y: -11.5, width: w, height: 23, rx: 11.5 }), text(hero.name, 0, 4.5)));
+        left += w + 4;
+      }
+    });
 
     const turned = t.rotate ?? 0;
     const g = svg("g", {
@@ -132,7 +141,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
 
   const all = sc.tiles.flatMap(corners), xs = all.map((c) => c[0]), ys = all.map((c) => c[1]), pad = 14;
   const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x, hgt = Math.max(...ys) + pad - y;
-  const root = svg("svg", { class: "board", viewBox: `${x} ${y} ${w} ${hgt}`, role: "group", "aria-label": `${sc.name} map`, style: `min-width:${Math.round(w * 0.82)}px;max-width:${Math.round(w * 1.25)}px` },
-    ...links, ...sc.tiles.map(tile), ...crossings, ...pawns);
+  const root = svg("svg", { class: "board", viewBox: edit.viewBox ?? `${x} ${y} ${w} ${hgt}`, role: "group", "aria-label": `${sc.name} map`, style: `min-width:${Math.round(w * 0.82)}px;max-width:${Math.round(w * 1.25)}px` },
+    ...links, ...sc.tiles.map(tile), ...crossings, ...pawns, ...(edit.over ?? []));
   return h("div", {}, root);
 }

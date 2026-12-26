@@ -1,5 +1,7 @@
 # Writing a pack
 
+The easiest way is the scenario editor at `/editor`. It covers everything here, checks your work, and saves the same JSON files. This page is for editing by hand.
+
 A pack is one JSON file with everything specific to your game. Copy `packs/demo.json`, edit it, then:
 
     npm run validate -- packs/my-pack.json
@@ -41,6 +43,17 @@ Each scenario has `tiles` and `paths`.
 
 - `"wilderness": true` marks a wilderness tile. It does nothing alone, but cards can check for it. A tile can't be both stop and wilderness.
 
+- `champion` is one champion id or a list of them. `warEngine` is a war engine id. Both are for adventure tiles only.
+- A scenario's `start` is one tile or a list. With a list, each player picks where their hero starts.
+- `goal` is shown to players during the game.
+
+## Tiers, champions and war engines
+
+- A scenario's `tier` sets the stress limit (4, 5 or 6), the unit cards, and the class cards.
+- A class can have `veteran` and `legendary` sections, each with a `hand` and `powers`. Heroes keep the lower ones too.
+- A champion's `tier` decides what leaving its tile costs (1 stress at recruit, 2 above) and whether it stops movement (legendary only). `leaveStress` and `stop` override that.
+- `warEngines` holds cards with `crewed` and `uncrewed` effects. An engine is crewed while a champion is on its tile.
+
 ## Unit cards
 
 `unitCards` is one list. Each side has its own deck for each line, built from the cards that match. When a line attacks, its side draws from that deck.
@@ -63,7 +76,7 @@ Each scenario has `tiles` and `paths`.
 ## Events and endings
 
 - `events` in the pack defines cards; `events` in a scenario sets how many of each are in its deck.
-- `now` runs when drawn. `battle` is `skirmish`, `all-out` or `none`.
+- `now` runs when drawn. `battle` is `skirmish`, `all-out`, `none`, or `draw-again` to reveal another event.
 - The key moment tracker runs from 0 to 7 in every scenario. A card with `"keyMoment": true` moves it up by 1 and runs that entry of the scenario's `keyMoments` list: the first entry is key moment 1. List up to 7. If the list is shorter, later moments still count up but do nothing.
 - To react to the tracker elsewhere, use the condition `{ "keyMoment": 3 }`, which is true from 3 upward.
 - `triggers` fire once, as soon as their condition is true.
@@ -71,7 +84,7 @@ Each scenario has `tiles` and `paths`.
 
 ## Effects
 
-`where`: `here` (the hero's or commander's tile), `active`, `choose`, or `{ "tile": "ford" }`.
+`where`: `here` (the hero's or commander's tile), `active`, `all` (every open flank), `choose`, or `{ "tile": "ford" }`.
 `line`: a line, `choose` or `all`. `who`: `self`, `here` (every hero on the tile), `all`, `choose` (any hero) or `chooseHere` (one hero on the tile).
 
 | `do` | Fields |
@@ -91,7 +104,9 @@ Each scenario has `tiles` and `paths`.
 | `step` | who; that hero moves one tile of their choice without an action |
 | `addDice`, `rerollDice`, `addHits`, `ignoreDice` | amount (`addHits` also takes `"halfStress"`); `afterDice` cards only |
 | `activeFlank` | tile |
-| `champion` | tile, champion (`null` removes) |
+| `champion` | tile (or `here`), champion (`random` picks one, `null` removes all) |
+| `warEngines` | none; every war engine acts |
+| `warEngine` | tile, engine (`null` removes) |
 | `stopToken`, `wilderness` | tile, on |
 | `keepTactics` | side; use it on `battleStart` cards so it applies before lines fight |
 | `special` | id of a rule in the scenario's `special` list |
@@ -103,7 +118,7 @@ Each scenario has `tiles` and `paths`.
 | `log` | text |
 | `end` | result (`win`, `hold`, `loss`) and text, both optional |
 
-Conditions: `{ "flag": "x", "gte": 2 }`, `{ "keyMoment": 3 }`, `{ "controlled": "enemy", "gte": 2 }`, `{ "tile": "ford", "controlledBy": "alliance" }`, `{ "wilderness": true }` (the acting hero's tile), and `all`, `any`, `not`.
+Conditions: `{ "flag": "x", "gte": 2 }`, `{ "keyMoment": 3 }`, `{ "controlled": "enemy", "gte": 2 }`, `{ "tile": "ford", "controlledBy": "alliance" }`, `{ "wilderness": true }` (the acting hero's tile), `{ "defeated": 3 }` (champions), `{ "round": 5 }`, `{ "heroAt": "camp", "gte": 2 }`, and `all`, `any`, `not`.
 
 Card timing: `action` (1 action), `free`, `battleStart`, `unitCard` (after a unit card is revealed), `afterDice`.
 

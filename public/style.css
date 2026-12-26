@@ -49,7 +49,7 @@ input, select { background: var(--table); border: 1px solid var(--edge); border-
 .fire { fill: var(--fire); } .board .fire-label { fill: #2a1400; font-size: 11px; font-weight: 600; }
 .champion { fill: var(--enemy); } .board .champion-label { fill: #2b0f08; font-size: 11.5px; font-weight: 600; }
 .pawn { pointer-events: none; } .pawn rect { fill: var(--text); stroke: #0d1513; stroke-width: 1.5; } .pawn.now rect { fill: var(--accent); }
-.board .pawn text { fill: #14201d; font-size: 11.5px; font-weight: 600; }
+.board .pawn text { fill: #14201d; font-size: 13px; font-weight: 600; }
 .link { stroke: #5a736b; stroke-width: 3; stroke-dasharray: 6 6; } .link.road { stroke: #8d7f58; stroke-width: 7; stroke-dasharray: none; }
 .crossing { pointer-events: none; } .crossing path { fill: none; stroke: #ffd166; stroke-width: 3.5; } .crossing circle { fill: #dfe8e1; stroke: #0d1513; stroke-width: .8; }
 .alliance-text { color: var(--alliance); } .enemy-text { color: var(--enemy); }

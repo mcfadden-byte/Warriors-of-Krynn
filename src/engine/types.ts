@@ -30,8 +30,8 @@ export interface RuleSet {
 }
 
 // ---------- Effects: the building blocks of every card and power ----------
-/** here = acting hero's tile (or the source commander's tile); active = active flank; choose = player picks a battle tile */
-export type Where = "here" | "active" | "choose" | { tile: string };
+/** here = acting hero's tile (or the source commander's tile); active = active flank; all = every open battle tile; choose = player picks a battle tile */
+export type Where = "here" | "active" | "all" | "choose" | { tile: string };
 export type LineRef = Line | "choose" | "all";
 /** self = acting hero; here = all heroes on the source tile; choose = pick any hero; chooseHere = pick a hero on the tile */
 export type Who = "self" | "here" | "all" | "choose" | "chooseHere";
@@ -61,9 +61,11 @@ export type Effect =
   | { do: "addHits"; amount: number | "halfStress" } // afterDice only; halfStress = half the hero's stress, rounded up
   | { do: "ignoreDice"; amount: number } // afterDice only: remove chosen dice from the roll
   | { do: "moveSilently" } // this turn the hero passes stop tiles and leaves champions freely
-  | { do: "defeatChampion" } // the champion on the hero's tile
+  | { do: "defeatChampion"; champion?: string } // a champion on the hero's tile; asks which if there are several
   | { do: "activeFlank"; tile: string }
-  | { do: "champion"; tile: string; champion: string | null }
+  | { do: "champion"; tile: string; champion: string | null } // adds one; "random" picks one, null removes all. The tile may be "here"
+  | { do: "warEngine"; tile: string; engine: string | null }
+  | { do: "warEngines" } // every war engine acts
   | { do: "stopToken"; tile: string; on: boolean }
   | { do: "wilderness"; tile: string; on: boolean } // stop and wilderness replace each other
   | { do: "keepTactics"; side: Side } // that side's tactic tokens survive the rest of this battle
@@ -82,6 +84,9 @@ export type Cond =
   | { controlled: Side; gte: number }
   | { tile: string; controlledBy: Side }
   | { wilderness: true } // the acting hero is on a wilderness tile
+  | { defeated: number } // champions defeated so far
+  | { round: number }
+  | { heroAt: string; gte: number } // this many heroes stand on the tile
   | { all: Cond[] }
   | { any: Cond[] }
   | { not: Cond };
@@ -95,19 +100,25 @@ export type ResponseTiming = "afterDice" | "battleStart" | "unitCard";
 export interface CardDef { id: string; name: string; text: string; timing: Timing; effects: Effect[] }
 export interface AbilityCardDef extends CardDef { ability: Ability }
 export interface PowerDef extends CardDef { ability: Ability } // discard a card of this ability to use it
-export interface ClassDef { id: string; name: string; mastered: Ability[]; hand: string[]; powers: PowerDef[] }
+export interface TierCard { hand: string[]; powers: PowerDef[] } // what a class gains on reaching a tier
+export interface ClassDef { id: string; name: string; mastered: Ability[]; hand: string[]; powers: PowerDef[]; veteran?: TierCard; legendary?: TierCard }
 export interface CommanderDef {
   id: string; name: string; side: Side; text: string; effects: Effect[];
   refresh?: { ability: Ability; cost: number }; // how heroes ready this commander again
 }
-export interface ChampionDef { id: string; name: string; ability: Ability; difficulty: number; text?: string; onDefeat?: Effect[] }
+export interface ChampionDef { id: string; name: string; ability: Ability; difficulty: number; text?: string; onDefeat?: Effect[];
+  tier?: Tier; // recruit by default. Veteran and legendary champions cost 2 stress to leave; legendary ones also stop movement
+  leaveStress?: number; stop?: boolean; // override the tier
+}
+/** A weapon on an adventure tile. It is crewed while a champion is there, and acts when an event says so. */
+export interface WarEngineDef { id: string; name: string; tier?: Tier; text: string; crewed: Effect[]; uncrewed: Effect[] }
 export interface UnitCardDef {
   id: string; side: Side; line: Line; tier: Tier; count: number; text: string; effects: Effect[];
   scenarios?: string[]; // only in the decks of these scenarios
 }
 export interface EventDef {
   id: string; name: string; text: string; now: Effect[];
-  battle: "skirmish" | "all-out" | "none"; keyMoment?: boolean;
+  battle: "skirmish" | "all-out" | "none" | "draw-again"; keyMoment?: boolean;
 }
 export interface TilePower { name: string; text: string; ability: Ability; cost: number; effects: Effect[] }
 export interface Objective {
@@ -124,12 +135,14 @@ export interface TileDef {
   rotate?: number; // degrees, clockwise
   shape?: "trapezoid" | "hexagon"; // adventure tiles only; battle tiles are always long hexagons
   terrain?: Terrain;
-  stop?: boolean; wilderness?: boolean; tags?: string[]; power?: TilePower; objectives?: Objective[]; champion?: string;
+  stop?: boolean; wilderness?: boolean; tags?: string[]; power?: TilePower; objectives?: Objective[]; champion?: string | string[]; warEngine?: string;
   battle?: { alliance: UnitSetup; enemy: UnitSetup; commanders: string[]; neighbors: string[] };
 }
 export interface ScenarioDef {
   id: string; name: string; intro: string; tier?: Tier; rules?: Partial<RuleSet>; // tier defaults to recruit
-  start: string; activeFlank: string;
+  goal?: string; // shown to players during the game
+  start: string | string[]; // with several tiles, each player picks one
+  activeFlank: string;
   tiles: TileDef[]; paths: { a: string; b: string; road?: boolean }[];
   events: { event: string; count: number }[];
   keyMoments: { text: string; effects: Effect[] }[];
@@ -140,7 +153,7 @@ export interface ScenarioDef {
 export interface Pack {
   format: 1; id: string; name: string; sideNames?: Record<Side, string>; rules?: Partial<RuleSet>;
   abilityCards: AbilityCardDef[]; equipment: CardDef[]; classes: ClassDef[];
-  commanders: CommanderDef[]; champions: ChampionDef[];
+  commanders: CommanderDef[]; champions: ChampionDef[]; warEngines?: WarEngineDef[];
   unitCards: UnitCardDef[]; events: EventDef[]; scenarios: ScenarioDef[];
 }
 
@@ -150,7 +163,7 @@ export interface CardInst { uid: string; card: string }
 export type Slot = "" | "r" | "s" | "R" | "S" | "f";
 export interface LineState { slots?: Slot[]; ready: number; shaken: number; tactic: number; barricade: number; fire: number }
 export interface TileState {
-  id: string; stop: boolean; wilderness: boolean; champion: string | null; done: string[];
+  id: string; stop: boolean; wilderness: boolean; champions: string[]; warEngine?: string | null; done: string[];
   controlled: Side | null;
   lines: Record<Side, Record<Line, LineState>> | null;
   commanders: { id: string; ready: boolean }[];
@@ -171,6 +184,9 @@ export type Task =
   | { t: "effect"; effect: Effect; ctx: Ctx }
   | { t: "hit"; target: HitTarget; n: number; asked?: boolean }
   | { t: "stress"; hero: string; n: number }
+  | { t: "start"; hero: string }
+  | { t: "engine"; tile: string }
+  | { t: "draw"; hero: string }
   | { t: "burn"; target: HitTarget; block: number }
   | { t: "gain"; hero: string; card: string }
   | { t: "roll"; n: number; label: string; tile: string; use: RollUse }
@@ -197,7 +213,7 @@ export type Prompt =
 
 /** Something players should see happen, in order. The browser plays these over the board; the state itself is already final. */
 export type Beat =
-  | { kind: "card"; deck: "event" | "unit" | "commander" | "ability" | "power" | "equipment" | "tile" | "champion" | "flank"; title: string; text: string; sub?: string; side?: Side; ability?: Ability }
+  | { kind: "card"; deck: "event" | "unit" | "commander" | "ability" | "power" | "equipment" | "tile" | "champion" | "flank" | "engine"; title: string; text: string; sub?: string; side?: Side; ability?: Ability }
   | { kind: "dice"; label: string; faces: Face[]; bonus: number; needs?: number; note?: string }
   | { kind: "battle"; tile: string; lines: Line[]; commanders: boolean; allOut: boolean }
   | { kind: "keyMoment"; value: number; text: string }
@@ -207,7 +223,7 @@ export type Phase = "event" | "action" | "respite" | "battle";
 export interface PublicState {
   scenario: string; rules: RuleSet; heroes: Hero[]; tiles: TileState[];
   activeFlank: string; keyMoment: number; flags: Record<string, number>; fired: number[];
-  round: number;
+  round: number; defeated?: number;
   turn: { index: number; phase: Phase; actions: number; encounterUsed: boolean; event: string | null; silent?: boolean };
   battle: { kind: "skirmish" | "all-out"; lines: Line[]; commanders: boolean; keep: Side[]; ignoreShaken?: HitTarget[]; card: { id: string; difference: number } | null } | null;
   roll: { faces: Face[]; bonus: number; label: string; use: RollUse; open: boolean } | null;
@@ -229,7 +245,7 @@ export interface GameState extends PublicState {
 export type Action =
   | { type: "drawEvent" }
   | { type: "move"; to: string }
-  | { type: "conflict"; objective?: string; actions: number; cards: string[] } // no objective = the champion here
+  | { type: "conflict"; objective?: string; champion?: string; actions: number; cards: string[] } // no objective = a champion here
   | { type: "encounter"; target: "power" | "commander" | "objective"; id?: string; cards: string[] }
   | { type: "playCard"; uid: string }
   | { type: "usePower"; power: string; uid: string }

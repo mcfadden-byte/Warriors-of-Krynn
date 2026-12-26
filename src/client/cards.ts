@@ -1,5 +1,5 @@
-import type { CardInst, Hero, Pack } from "../engine/types";
-import { byId, cardDef } from "../engine/rules";
+import type { CardInst, Hero, Pack, PublicState } from "../engine/types";
+import { byId, cardDef, classOf } from "../engine/rules";
 import { h } from "./dom";
 import { abilityClass, icon } from "./icons";
 import { ui, type View } from "./view";
@@ -13,8 +13,8 @@ export function cardButton(p: Pack, c: CardInst, onclick: () => void, on = false
   return h("button", { class: `choice ${abilityClass(d.ability)}${on ? " on" : ""}`, "data-key": `q-${c.uid}`, "aria-pressed": on ? "true" : undefined, onclick },
     icon(d.ability ?? "equipment", 26), h("span", {}, h("strong", {}, d.name), h("span", { class: "small" }, d.text)));
 }
-export function powerButton(p: Pack, x: Hero, id: string, onclick: () => void) {
-  const w = byId(byId(p.classes, x.classId).powers, id);
+export function powerButton(p: Pack, s: PublicState, x: Hero, id: string, onclick: () => void) {
+  const w = byId(classOf(p, s, x.classId).powers, id);
   return h("button", { class: `choice ${abilityClass(w.ability)}`, "data-key": `q-${id}`, onclick }, icon(w.ability, 26),
     h("span", {}, h("strong", {}, w.name), h("span", { class: "small" }, `${w.text} Discards a ${w.ability.toUpperCase()} card.`)));
 }

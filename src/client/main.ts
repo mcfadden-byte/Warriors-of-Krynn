@@ -1,7 +1,8 @@
 import type { Pack, PublicState } from "../engine/types";
-import { ENEMY, MAX_KEY_MOMENT, byId, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
+import { ENEMY, MAX_KEY_MOMENT, byId, classAt, leaveCost, stopsMovement, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
 import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 import { board } from "./board";
+import { PACK_KEY, PLAY_KEY } from "./keys";
 import { btn } from "./cards";
 import { h } from "./dom";
 import { allyRow, heroPanel, isActing } from "./heroes";
@@ -60,11 +61,22 @@ function receive(next: PublicState | null) {
     render();
     changed.clear();
   };
-  if (!next) resetStage();
+  if (!next) { resetStage(); sendPending(); }
   seen = next ? last : -1;
   if (!replay) { if (playing()) resetStage(); return settle(); }
   play(fresh, settle);
   render();
+}
+/** "Test play" in the editor leaves its pack in this browser. The first lobby hosted here picks it up. */
+function sendPending() {
+  const saved = lobby?.host === you && store.get(PLAY_KEY);
+  if (!saved) return;
+  store.set(PLAY_KEY, "");
+  try { const { pack: mine, scenario } = JSON.parse(saved); send({ t: "pack", pack: mine }); send({ t: "scenario", id: scenario }); } catch { /* not a saved pack */ }
+}
+/** Loads whatever the editor last saved in this browser. */
+function useEdited() {
+  try { send({ t: "pack", pack: JSON.parse(store.get(PACK_KEY) ?? "") }); } catch { toast("The editor has nothing saved in this browser."); }
 }
 function join() {
   if (!ui.name.trim()) return toast("Enter your name first.");
@@ -116,7 +128,8 @@ function home() {
           if (!/^[A-Z2-9]{6}$/i.test(ui.code.trim())) return toast("Room codes have 6 letters or digits.");
           history.replaceState(null, "", `#${ui.code.trim().toUpperCase()}`); join();
         })),
-      ]));
+      ]),
+    h("p", {}, h("a", { href: "/editor" }, "Scenario editor"), h("span", { class: "muted" }, ": build your own maps, cards and goals.")));
 }
 
 function lobbyView(p: Pack, l: Lobby) {
@@ -133,9 +146,10 @@ function lobbyView(p: Pack, l: Lobby) {
   return h("div", { class: "lobby" },
     h("h1", {}, "Muster"),
     h("div", { class: "panel row" }, h("span", { class: "code" }, l.code), btn("Copy invite link", () => navigator.clipboard.writeText(location.href).then(() => toast("Link copied."), () => toast(location.href, 15000)))),
-    h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), h("p", { class: "small muted" }, `Pack: ${p.name}`),
+    h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), sc.goal && h("p", {}, `Goal: ${sc.goal}`), h("p", { class: "small muted" }, `${(sc.tier ?? "recruit").replace(/^./, (c) => c.toUpperCase())} tier. Pack: ${p.name}`),
       host && p.scenarios.length > 1 && selectBox("scenario", "Scenario", p.scenarios, l.scenario, (id) => send({ t: "scenario", id })),
-      host && h("label", { class: "stack small" }, "Load a custom pack (JSON)", h("input", { type: "file", accept: ".json,application/json", onchange: upload }))),
+      host && h("label", { class: "stack small" }, "Load a custom pack (JSON)", h("input", { type: "file", accept: ".json,application/json", onchange: upload })),
+      host && h("div", { class: "row" }, store.get(PACK_KEY) && btn("Use my pack from the editor", useEdited), h("a", { href: "/editor" }, "Open the scenario editor"))),
     requests(p, l),
     h("div", { class: "panel stack" }, h("h2", {}, `Heroes (${l.seats.length} of ${rules.minHeroes} to ${rules.maxHeroes})`),
       l.seats.map((s) => h("div", { class: "seat" }, h("span", {}, `${s.name}, ${byId(p.classes, s.classId).name} `, h("span", { class: "muted small" }, `(${playerName(s.player)})`)), (s.player === you || host) && btn("Remove", () => send({ t: "removeHero", id: s.id })))),
@@ -146,7 +160,7 @@ function lobbyView(p: Pack, l: Lobby) {
 /** Picks a class and adds a hero, in the lobby or during a game. */
 function heroForm(p: Pack) {
   if (!p.classes.some((c) => c.id === ui.classId)) ui.classId = p.classes[0].id;
-  const picked = byId(p.classes, ui.classId);
+  const picked = classAt(p, byId(p.scenarios, lobby!.scenario).tier, ui.classId);
   return h("div", { class: "stack" },
     h("div", { class: "row" }, field("heroName", "Hero name (optional)", 24), selectBox("classId", "Class", p.classes, ui.classId, (id) => { ui.classId = id; render(); }),
       btn("Add hero", () => { send({ t: "addHero", name: ui.heroName, classId: ui.classId }); ui.heroName = ""; })),
@@ -201,8 +215,8 @@ function game(p: Pack, s: PublicState) {
     h("div", { class: "side" },
       requests(p, lobby!),
       ui.tile && tileInfo(p, s, ui.tile),
-      event && h("div", { class: "panel" }, h("h2", {}, event.name), h("p", {}, event.text), h("p", { class: "small muted" }, event.battle === "none" ? "No battle this turn." : `Ends with ${event.battle === "all-out" ? "an all-out battle" : "a skirmish"}.`)),
-      Object.keys(s.flags).length > 0 && h("div", { class: "panel" }, h("h2", {}, "Scenario"), Object.entries(s.flags).map(([k, n]) => h("p", {}, `${k}: ${n}`))),
+      event && h("div", { class: "panel" }, h("h2", {}, event.name), h("p", {}, event.text), h("p", { class: "small muted" }, event.battle === "draw-again" ? "Reveals another event." : event.battle === "none" ? "No battle this turn." : `Ends with ${event.battle === "all-out" ? "an all-out battle" : "a skirmish"}.`)),
+      (sc.goal || Object.keys(s.flags).length > 0) && h("div", { class: "panel" }, h("h2", {}, sc.goal ? "Goal" : "Scenario"), sc.goal && h("p", {}, sc.goal), Object.entries(s.flags).map(([k, n]) => h("p", {}, `${k}: ${n}`))),
       others.length > 0 && h("div", { class: "panel stack" }, h("h2", {}, "Other heroes"), others.map((x) => allyRow(v, x))),
       h("div", { class: "panel stack" }, h("h2", {}, "Players"), roles(p, lobby!),
         s.heroes.length < s.rules.maxHeroes && !s.over && [h("h3", {}, "Add a hero"), heroForm(p)]),
@@ -221,7 +235,8 @@ function keyMoments(p: Pack, s: PublicState) {
 function tileInfo(p: Pack, s: PublicState, id: string) {
   const t = tileDef(p, s, id), st = tileOf(s, id);
   return h("div", { class: "panel stack small" }, h("h2", {}, t.name),
-    st.champion && (() => { const c = byId(p.champions, st.champion!); return h("p", {}, `${c.name}: ${c.ability.toUpperCase()} conflict, difficulty ${c.difficulty}. ${c.text ?? ""}`); })(),
+    st.champions.map((id) => { const c = byId(p.champions, id); return h("p", {}, `${c.name}: ${c.ability.toUpperCase()} conflict, difficulty ${c.difficulty}. Leaving costs ${leaveCost(s.rules, c)} stress.${stopsMovement(c) ? " Stops movement." : ""} ${c.text ?? ""}`); }),
+    st.warEngine && (() => { const e = byId(p.warEngines ?? [], st.warEngine!); return h("p", { class: "enemy-text" }, `${e.name} (war engine, ${st.champions.length ? "crewed" : "not crewed"}): ${e.text}`); })(),
     t.power && h("p", {}, `${t.power.name}: ${t.power.text} Costs ${t.power.cost} actions (${t.power.ability.toUpperCase()}).`),
     t.objectives?.map((o) => h("p", {}, `${o.name}: ${o.text} ${o.ability.toUpperCase()}, ${o.kind === "conflict" ? `difficulty ${o.difficulty}` : `costs ${o.difficulty} actions`}.`)),
     st.commanders.map((c) => { const d = byId(p.commanders, c.id); return h("p", { class: `${d.side}-text` }, `${d.name}${c.ready ? "" : " (shaken)"}: ${d.text}${d.refresh ? ` Refresh: ${d.refresh.cost} actions (${d.refresh.ability.toUpperCase()}).` : ""}`); }),
@@ -229,3 +244,4 @@ function tileInfo(p: Pack, s: PublicState, id: string) {
 }
 
 render();
+if (code() && ui.name && store.get(PLAY_KEY)) join(); // arriving from "Test play"

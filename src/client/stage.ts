@@ -90,12 +90,12 @@ function animate(b: Beat) {
 }
 
 // ---------- Drawing ----------
-const DECK: Record<Card["deck"], string> = { event: "Event card", unit: "Unit card", commander: "Commander", ability: "Ability card", power: "Class power", equipment: "Equipment", tile: "Encounter", champion: "Champion", flank: "Flank decided" };
+const DECK: Record<Card["deck"], string> = { event: "Event card", unit: "Unit card", commander: "Commander", ability: "Ability card", power: "Class power", equipment: "Equipment", tile: "Encounter", champion: "Champion", flank: "Flank decided", engine: "War engine" };
 function topView(t: NonNullable<Scene["top"]>) {
   if (t.kind === "keyMoment") return h("div", { class: "drawn moment" }, h("span", { class: "small" }, "Key moment"), h("span", { class: "huge" }, t.value), h("p", {}, t.text));
   if (t.kind === "battle") return h("div", { class: "drawn" }, h("span", { class: "small" }, t.tile), h("h2", {}, t.allOut ? "All-out battle" : "Skirmish"),
     h("div", { class: "row center" }, t.lines.map((l) => h("span", { class: "fighter" }, icon(LINE_ICON[l], 34), l)), t.commanders && h("span", { class: "fighter" }, icon("cha", 34), "commanders")));
-  const glyph: IconName = t.ability ?? (t.deck === "equipment" ? "equipment" : t.deck === "commander" ? "cha" : t.deck === "champion" ? "stress" : "hit");
+  const glyph: IconName = t.ability ?? (t.deck === "equipment" ? "equipment" : t.deck === "commander" ? "cha" : t.deck === "champion" || t.deck === "engine" ? "stress" : "hit");
   return h("div", { class: `drawn ${abilityClass(t.ability)} ${t.side ?? ""}` }, h("span", { class: "small" }, DECK[t.deck]), t.deck !== "event" && t.deck !== "flank" && icon(glyph, 30), h("h2", {}, t.title), h("p", {}, t.text), t.sub && h("p", { class: "small sub" }, t.sub));
 }
 function diceView(d: Dice, v: View | null) {
@@ -152,11 +152,11 @@ function promptView(v: View) {
   const body = (x: Hero) => {
     switch (q.kind) {
       case "response": {
-        const o = playable(p, x, q.timing), all = [...x.hand, ...x.equipment];
+        const o = playable(p, s, x, q.timing), all = [...x.hand, ...x.equipment];
         const powers = [...new Map(o.powers.map((w) => [w.power, w.uid]))];
         return [h("p", {}, { afterDice: "Respond to the dice?", battleStart: "The battle is about to start. Respond?", unitCard: "Respond before the unit card resolves?" }[q.timing]),
           h("div", { class: "choices" }, o.cards.map((uid) => cardButton(p, all.find((c) => c.uid === uid)!, () => act(x.id, { type: "playCard", uid }))),
-            powers.map(([power, uid]) => powerButton(p, x, power, () => act(x.id, { type: "usePower", power, uid })))),
+            powers.map(([power, uid]) => powerButton(p, s, x, power, () => act(x.id, { type: "usePower", power, uid })))),
           btn("Pass", () => act(x.id, { type: "pass" }), { class: "main", "data-key": `pass-${x.id}` })];
       }
       case "absorb": return [h("p", {}, `${q.n} hit(s) on the allied ${q.target.line} line at ${tileDef(p, s, q.target.tile).name}. Each hit you absorb costs 1 stress (you have ${x.stress} of ${s.rules.maxStress}).`),

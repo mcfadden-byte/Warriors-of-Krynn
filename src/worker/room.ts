@@ -36,6 +36,8 @@ export class Room extends DurableObject<Env> {
       this.meta = await ctx.storage.get<Meta>("meta");
       this.pack = (await ctx.storage.get<Pack>("pack")) ?? (demo as unknown as Pack);
       this.game = (await ctx.storage.get<GameState>("game")) ?? null;
+      // Games saved before tiles could hold several champions.
+      for (const t of (this.game?.tiles ?? []) as (GameState["tiles"][number] & { champion?: string | null })[]) t.champions ??= t.champion ? [t.champion] : [];
     });
   }
 

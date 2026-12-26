@@ -1,6 +1,6 @@
 // Read-only rule questions. Both the server and the browser use these, so highlighted moves match enforced moves.
 import { TIERS } from "./types";
-import type { Ability, CardDef, Cond, Hero, Line, LineState, Pack, PublicState, RuleSet, ScenarioDef, Side, TileDef, TileState, Timing, UnitCardDef } from "./types";
+import type { Ability, CardDef, ChampionDef, ClassDef, Cond, Hero, Line, LineState, Pack, PublicState, RuleSet, ScenarioDef, Side, Tier, TileDef, TileState, Timing, UnitCardDef } from "./types";
 
 /** Stands for the enemy side wherever a hero id is expected in a question. */
 export const ENEMY = "enemy";
@@ -24,7 +24,7 @@ export const DEFAULT_RULES: RuleSet = {
     { line: "foot", commander: true }, { line: "missile", commander: true }, { line: "mounted", commander: true },
   ],
   tacticTokens: "spent",
-  startingTactics: 2,
+  startingTactics: 0,
 };
 
 /** The hero boards allow 4 stress at Recruit, 5 at Veteran and 6 at Legendary. */
@@ -74,12 +74,12 @@ export function reduced(p: Pack, h: Hero, ability: Ability, base: number, discar
 export function reachable(p: Pack, s: PublicState, from: string): Map<string, number> {
   const paths = scenarioOf(p, s).paths;
   const steps = (id: string) => paths.flatMap((e) => e.a === id ? [{ to: e.b, road: !!e.road }] : e.b === id ? [{ to: e.a, road: !!e.road }] : []);
-  const leave = (id: string) => leaveStress(s, id);
+  const leave = (id: string) => leaveStress(p, s, id);
   const best = new Map<string, number>([[from, 0]]);
   const queue = [from];
   while (queue.length) {
     const at = queue.shift()!;
-    if (at !== from && tileOf(s, at).stop && !s.turn.silent) continue;
+    if (at !== from && (tileOf(s, at).stop || tileOf(s, at).champions.some((c) => stopsMovement(byId(p.champions, c)))) && !s.turn.silent) continue;
     for (const e of steps(at)) {
       if (!e.road) continue;
       const cost = best.get(at)! + leave(at);
@@ -91,7 +91,9 @@ export function reachable(p: Pack, s: PublicState, from: string): Map<string, nu
   return best;
 }
 
-export const leaveStress = (s: PublicState, tile: string): number => (tileOf(s, tile).champion && !s.turn.silent ? s.rules.championLeaveStress : 0);
+/** Leaving a tile costs stress for each champion there. */
+export const leaveStress = (p: Pack, s: PublicState, tile: string): number =>
+  s.turn.silent ? 0 : tileOf(s, tile).champions.reduce((n, c) => n + leaveCost(s.rules, byId(p.champions, c)), 0);
 
 /** Tiles one step away along any path. */
 export const adjacent = (p: Pack, s: PublicState, from: string): string[] =>
@@ -101,16 +103,30 @@ export const adjacent = (p: Pack, s: PublicState, from: string): string[] =>
 export const respiteTotal = (s: PublicState): number => s.rules.respiteAmount * (s.turn.actions > 0 ? 2 : 1);
 
 export function canRespite(s: PublicState, h: Hero): boolean {
-  return h.tile !== s.activeFlank && !tileOf(s, h.tile).champion;
+  return h.tile !== s.activeFlank && !tileOf(s, h.tile).champions.length;
 }
 
-export function playable(p: Pack, h: Hero, timing: Timing): { cards: string[]; powers: { power: string; uid: string }[] } {
+export function playable(p: Pack, s: PublicState, h: Hero, timing: Timing): { cards: string[]; powers: { power: string; uid: string }[] } {
   const cards = [...h.hand, ...h.equipment].filter((c) => cardDef(p, c.card).timing === timing).map((c) => c.uid);
-  const powers = byId(p.classes, h.classId).powers
+  const powers = classOf(p, s, h.classId).powers
     .filter((w) => w.timing === timing && !h.usedPowers.includes(w.id))
     .flatMap((w) => h.hand.filter((c) => cardDef(p, c.card).ability === w.ability).map((c) => ({ power: w.id, uid: c.uid })));
   return { cards, powers };
 }
+
+const tierRank = (t?: Tier) => TIERS.indexOf(t ?? "recruit");
+/** A class as it is at a tier: its own cards and powers plus those of every tier reached. */
+export function classAt(p: Pack, tier: Tier | undefined, id: string): ClassDef {
+  const c = byId(p.classes, id), extra = [tierRank(tier) >= 1 && c.veteran, tierRank(tier) >= 2 && c.legendary].filter((x) => !!x);
+  return { ...c, hand: [...c.hand, ...extra.flatMap((x) => x.hand)], powers: [...c.powers, ...extra.flatMap((x) => x.powers)] };
+}
+export const classOf = (p: Pack, s: PublicState, id: string): ClassDef => classAt(p, scenarioOf(p, s).tier, id);
+export const startTiles = (sc: ScenarioDef): string[] => (Array.isArray(sc.start) ? sc.start : [sc.start]);
+export const championsOf = (t: TileDef): string[] => (Array.isArray(t.champion) ? t.champion : t.champion ? [t.champion] : []);
+export const leaveCost = (r: RuleSet, c: ChampionDef): number => c.leaveStress ?? (tierRank(c.tier) ? 2 : r.championLeaveStress);
+export const stopsMovement = (c: ChampionDef): boolean => c.stop ?? tierRank(c.tier) === 2;
+/** The champions a random draw can give: any up to the scenario's tier. */
+export const championPool = (p: Pack, sc: ScenarioDef): ChampionDef[] => p.champions.filter((c) => tierRank(c.tier) <= tierRank(sc.tier));
 
 /** Cards in one side's deck for a line: the scenario's tier and every tier below it. */
 export const unitDeck = (p: Pack, sc: ScenarioDef, side: Side, line: Line): UnitCardDef[] =>
@@ -123,6 +139,9 @@ export function test(s: PublicState, c: Cond, tile?: string): boolean {
   if ("wilderness" in c) return !!tile && tileOf(s, tile).wilderness;
   if ("flag" in c) return (s.flags[c.flag] ?? 0) >= c.gte;
   if ("keyMoment" in c) return s.keyMoment >= c.keyMoment;
+  if ("defeated" in c) return (s.defeated ?? 0) >= c.defeated;
+  if ("round" in c) return s.round >= c.round;
+  if ("heroAt" in c) return s.heroes.filter((h) => h.tile === c.heroAt).length >= c.gte;
   if ("tile" in c) return tileOf(s, c.tile).controlled === c.controlledBy;
   return s.tiles.filter((t) => t.controlled === c.controlled).length >= c.gte;
 }

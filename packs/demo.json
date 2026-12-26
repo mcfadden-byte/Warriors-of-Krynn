@@ -26,51 +26,63 @@
     { "id": "barbarian", "name": "Barbarian", "mastered": ["con", "str"], "hand": ["constitution", "constitution", "strength", "wisdom"], "powers": [
       {"id": "awake", "name": "Awake", "ability": "con", "timing": "action", "text": "Take 1 stress. Refresh the allied commander on your tile.", "effects": [{"do": "stress", "who": "self", "amount": 1}, {"do": "commander", "side": "alliance", "set": "ready", "where": "here"}]},
       {"id": "rage", "name": "Rage", "ability": "str", "timing": "battleStart", "text": "Add 1 tactic token to any allied line, or 2 if you're on a wilderness tile.", "effects": [{"do": "if", "when": {"wilderness": true}, "then": [{"do": "token", "token": "tactic", "side": "alliance", "line": "choose", "amount": 1, "where": "choose"}, {"do": "token", "token": "tactic", "side": "alliance", "line": "choose", "amount": 1, "where": "choose"}], "else": [{"do": "token", "token": "tactic", "side": "alliance", "line": "choose", "amount": 1, "where": "choose"}]}]},
-      {"id": "dauntless", "name": "Dauntless", "ability": "con", "timing": "afterDice", "text": "Add hits equal to half your stress, rounded up.", "effects": [{"do": "addHits", "amount": "halfStress"}]}] },
+      {"id": "dauntless", "name": "Dauntless", "ability": "con", "timing": "afterDice", "text": "Add hits equal to half your stress, rounded up.", "effects": [{"do": "addHits", "amount": "halfStress"}]}],
+      "veteran": { "hand": ["constitution", "strength"], "powers": [] }, "legendary": { "hand": ["constitution", "strength"], "powers": [] } },
     { "id": "bard", "name": "Bard", "mastered": ["cha", "dex"], "hand": ["charisma", "charisma", "dexterity", "wisdom"], "powers": [
       {"id": "inspire", "name": "Inspire", "ability": "cha", "timing": "action", "text": "A hero of your choice returns 2 cards.", "effects": [{"do": "returnCards", "who": "choose", "amount": 2}]},
       {"id": "marching-song", "name": "Marching Song", "ability": "cha", "timing": "battleStart", "text": "Refresh 1 allied unit in every line here.", "effects": [{"do": "refreshUnits", "side": "alliance", "line": "all", "amount": 1, "where": "here"}]},
-      {"id": "quick-step", "name": "Quick Step", "ability": "dex", "timing": "free", "text": "Gain 2 actions.", "effects": [{"do": "gainActions", "amount": 2}]}] },
+      {"id": "quick-step", "name": "Quick Step", "ability": "dex", "timing": "free", "text": "Gain 2 actions.", "effects": [{"do": "gainActions", "amount": 2}]}],
+      "veteran": { "hand": ["charisma", "dexterity"], "powers": [] }, "legendary": { "hand": ["charisma", "dexterity"], "powers": [] } },
     { "id": "cleric", "name": "Cleric", "mastered": ["wis", "con"], "hand": ["wisdom", "wisdom", "constitution", "strength"], "powers": [
       {"id": "bless", "name": "Bless", "ability": "wis", "timing": "battleStart", "text": "Add 2 tactic tokens to your tile, or refresh 3 allied units there.", "effects": [{"do": "choose", "prompt": "Choose one", "options": [{"label": "Add 2 tactic tokens", "effects": [{"do": "token", "token": "tactic", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}, {"do": "token", "token": "tactic", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}]}, {"label": "Refresh 3 units", "effects": [{"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}, {"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}, {"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}]}]}]},
       {"id": "spiritual-hammer", "name": "Spiritual Hammer", "ability": "wis", "timing": "battleStart", "text": "Remove 1 enemy unit on your tile.", "effects": [{"do": "removeUnits", "side": "enemy", "line": "choose", "amount": 1, "where": "here"}]},
-      {"id": "field-medicine", "name": "Field Medicine", "ability": "con", "timing": "action", "text": "Reduce the stress of a hero on your tile to 0.", "effects": [{"do": "stress", "who": "chooseHere", "amount": -20}]}] },
+      {"id": "field-medicine", "name": "Field Medicine", "ability": "con", "timing": "action", "text": "Reduce the stress of a hero on your tile to 0.", "effects": [{"do": "stress", "who": "chooseHere", "amount": -20}]}],
+      "veteran": { "hand": ["wisdom", "constitution"], "powers": [] }, "legendary": { "hand": ["wisdom", "constitution"], "powers": [] } },
     { "id": "druid", "name": "Druid", "mastered": ["wis", "int"], "hand": ["wisdom", "wisdom", "intelligence", "constitution"], "powers": [
       {"id": "wild-strike", "name": "Wild Strike", "ability": "wis", "timing": "action", "text": "If your tile is wilderness, remove 1 enemy unit there.", "effects": [{"do": "if", "when": {"wilderness": true}, "then": [{"do": "removeUnits", "side": "enemy", "line": "choose", "amount": 1, "where": "here"}]}]},
       {"id": "overgrowth", "name": "Overgrowth", "ability": "wis", "timing": "action", "text": "Add a barricade to an allied line here.", "effects": [{"do": "token", "token": "barricade", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}]},
-      {"id": "animal-scouts", "name": "Animal Scouts", "ability": "int", "timing": "free", "text": "Move one tile without using an action.", "effects": [{"do": "step", "who": "self"}]}] },
+      {"id": "animal-scouts", "name": "Animal Scouts", "ability": "int", "timing": "free", "text": "Move one tile without using an action.", "effects": [{"do": "step", "who": "self"}]}],
+      "veteran": { "hand": ["wisdom", "intelligence"], "powers": [] }, "legendary": { "hand": ["wisdom", "intelligence"], "powers": [] } },
     { "id": "fighter", "name": "Fighter", "mastered": ["str", "con"], "hand": ["strength", "strength", "dexterity", "constitution"], "powers": [
       {"id": "cleave", "name": "Cleave", "ability": "str", "timing": "action", "text": "Roll 3 dice against an enemy line here.", "effects": [{"do": "roll", "dice": 3, "side": "enemy", "line": "choose", "where": "here"}]},
       {"id": "press-the-attack", "name": "Press the Attack", "ability": "str", "timing": "afterDice", "text": "Roll 2 more dice.", "effects": [{"do": "addDice", "amount": 2}]},
-      {"id": "hold-the-line", "name": "Hold the Line", "ability": "con", "timing": "battleStart", "text": "Refresh 2 allied foot units here.", "effects": [{"do": "refreshUnits", "side": "alliance", "line": "foot", "amount": 2, "where": "here"}]}] },
+      {"id": "hold-the-line", "name": "Hold the Line", "ability": "con", "timing": "battleStart", "text": "Refresh 2 allied foot units here.", "effects": [{"do": "refreshUnits", "side": "alliance", "line": "foot", "amount": 2, "where": "here"}]}],
+      "veteran": { "hand": ["strength", "constitution"], "powers": [] }, "legendary": { "hand": ["strength", "constitution"], "powers": [] } },
     { "id": "monk", "name": "Monk", "mastered": ["dex", "wis"], "hand": ["dexterity", "dexterity", "wisdom", "strength"], "powers": [
       {"id": "fleet-of-foot", "name": "Fleet of Foot", "ability": "dex", "timing": "free", "text": "Gain 2 actions.", "effects": [{"do": "gainActions", "amount": 2}]},
       {"id": "flurry", "name": "Flurry", "ability": "dex", "timing": "afterDice", "text": "Reroll up to 3 dice.", "effects": [{"do": "rerollDice", "amount": 3}]},
-      {"id": "stillness", "name": "Stillness", "ability": "wis", "timing": "action", "text": "Recover 3 stress.", "effects": [{"do": "stress", "who": "self", "amount": -3}]}] },
+      {"id": "stillness", "name": "Stillness", "ability": "wis", "timing": "action", "text": "Recover 3 stress.", "effects": [{"do": "stress", "who": "self", "amount": -3}]}],
+      "veteran": { "hand": ["dexterity", "wisdom"], "powers": [] }, "legendary": { "hand": ["dexterity", "wisdom"], "powers": [] } },
     { "id": "paladin", "name": "Paladin", "mastered": ["cha", "str"], "hand": ["charisma", "charisma", "strength", "constitution"], "powers": [
       {"id": "lay-on-hands", "name": "Lay on Hands", "ability": "cha", "timing": "action", "text": "A hero on your tile recovers 3 stress.", "effects": [{"do": "stress", "who": "chooseHere", "amount": -3}]},
       {"id": "banner-of-courage", "name": "Banner of Courage", "ability": "cha", "timing": "battleStart", "text": "Refresh 3 allied units here.", "effects": [{"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}, {"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}, {"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}]},
-      {"id": "smite", "name": "Smite", "ability": "str", "timing": "afterDice", "text": "Add 2 hits to the roll.", "effects": [{"do": "addHits", "amount": 2}]}] },
+      {"id": "smite", "name": "Smite", "ability": "str", "timing": "afterDice", "text": "Add 2 hits to the roll.", "effects": [{"do": "addHits", "amount": 2}]}],
+      "veteran": { "hand": ["charisma", "strength"], "powers": [] }, "legendary": { "hand": ["charisma", "strength"], "powers": [] } },
     { "id": "ranger", "name": "Ranger", "mastered": ["dex", "wis"], "hand": ["dexterity", "dexterity", "wisdom", "strength"], "powers": [
       {"id": "camouflage", "name": "Camouflage", "ability": "wis", "timing": "afterDice", "text": "Ignore 1 die, or up to 3 if you're on a wilderness tile.", "effects": [{"do": "if", "when": {"wilderness": true}, "then": [{"do": "ignoreDice", "amount": 3}], "else": [{"do": "ignoreDice", "amount": 1}]}]},
       {"id": "volley", "name": "Volley", "ability": "dex", "timing": "action", "text": "Roll 3 dice against an enemy line on any flank.", "effects": [{"do": "roll", "dice": 3, "side": "enemy", "line": "choose", "where": "choose"}]},
-      {"id": "pathfinder", "name": "Pathfinder", "ability": "dex", "timing": "free", "text": "Move one tile without using an action.", "effects": [{"do": "step", "who": "self"}]}] },
+      {"id": "pathfinder", "name": "Pathfinder", "ability": "dex", "timing": "free", "text": "Move one tile without using an action.", "effects": [{"do": "step", "who": "self"}]}],
+      "veteran": { "hand": ["dexterity", "wisdom"], "powers": [] }, "legendary": { "hand": ["dexterity", "wisdom"], "powers": [] } },
     { "id": "rogue", "name": "Rogue", "mastered": ["dex", "int"], "hand": ["dexterity", "dexterity", "intelligence", "constitution"], "powers": [
       {"id": "move-silently", "name": "Move Silently", "ability": "dex", "timing": "action", "text": "This turn you don't have to stop at stop tiles, and you take no stress for leaving a champion.", "effects": [{"do": "moveSilently"}]},
       {"id": "sneak-attack", "name": "Sneak Attack", "ability": "dex", "timing": "afterDice", "text": "Roll 2 more dice.", "effects": [{"do": "addDice", "amount": 2}]},
-      {"id": "dirty-fighting", "name": "Dirty Fighting", "ability": "int", "timing": "action", "text": "Take 2 stress. Defeat a champion on your tile.", "effects": [{"do": "defeatChampion"}, {"do": "stress", "who": "self", "amount": 2}]}] },
+      {"id": "dirty-fighting", "name": "Dirty Fighting", "ability": "int", "timing": "action", "text": "Take 2 stress. Defeat a champion on your tile.", "effects": [{"do": "defeatChampion"}, {"do": "stress", "who": "self", "amount": 2}]}],
+      "veteran": { "hand": ["dexterity", "intelligence"], "powers": [] }, "legendary": { "hand": ["dexterity", "intelligence"], "powers": [] } },
     { "id": "sorcerer", "name": "Sorcerer", "mastered": ["con", "cha"], "hand": ["constitution", "constitution", "charisma", "dexterity"], "powers": [
       {"id": "dark-presence", "name": "Dark Presence", "ability": "con", "timing": "action", "text": "Add 2 tactic tokens to your tile.", "effects": [{"do": "token", "token": "tactic", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}, {"do": "token", "token": "tactic", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}]},
       {"id": "tides-of-chaos", "name": "Tides of Chaos", "ability": "con", "timing": "action", "text": "Draw 3 equipment cards. Keep 1 and discard the others.", "effects": [{"do": "pickEquipment", "who": "self", "from": 3}]},
-      {"id": "fear", "name": "Fear", "ability": "cha", "timing": "battleStart", "text": "Shaken units in 1 enemy line here don't count toward combat strength this battle.", "effects": [{"do": "ignoreShaken", "side": "enemy", "line": "choose", "where": "here"}]}] },
+      {"id": "fear", "name": "Fear", "ability": "cha", "timing": "battleStart", "text": "Shaken units in 1 enemy line here don't count toward combat strength this battle.", "effects": [{"do": "ignoreShaken", "side": "enemy", "line": "choose", "where": "here"}]}],
+      "veteran": { "hand": ["constitution", "charisma"], "powers": [] }, "legendary": { "hand": ["constitution", "charisma"], "powers": [] } },
     { "id": "warlock", "name": "Warlock", "mastered": ["cha", "con"], "hand": ["charisma", "charisma", "constitution", "intelligence"], "powers": [
       {"id": "eldritch-bolt", "name": "Eldritch Bolt", "ability": "cha", "timing": "action", "text": "Apply 2 hits to an enemy line here.", "effects": [{"do": "hit", "side": "enemy", "line": "choose", "amount": 2, "where": "here"}]},
       {"id": "dread-whispers", "name": "Dread Whispers", "ability": "cha", "timing": "battleStart", "text": "Shake the enemy commander here.", "effects": [{"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]},
-      {"id": "dark-bargain", "name": "Dark Bargain", "ability": "con", "timing": "free", "text": "Take 1 stress. Gain 2 actions.", "effects": [{"do": "gainActions", "amount": 2}, {"do": "stress", "who": "self", "amount": 1}]}] },
+      {"id": "dark-bargain", "name": "Dark Bargain", "ability": "con", "timing": "free", "text": "Take 1 stress. Gain 2 actions.", "effects": [{"do": "gainActions", "amount": 2}, {"do": "stress", "who": "self", "amount": 1}]}],
+      "veteran": { "hand": ["charisma", "constitution"], "powers": [] }, "legendary": { "hand": ["charisma", "constitution"], "powers": [] } },
     { "id": "wizard", "name": "Wizard", "mastered": ["int", "wis"], "hand": ["intelligence", "intelligence", "wisdom", "dexterity"], "powers": [
       {"id": "firestorm", "name": "Firestorm", "ability": "int", "timing": "action", "text": "Apply 1 hit to every enemy line here.", "effects": [{"do": "hit", "side": "enemy", "line": "all", "amount": 1, "where": "here"}]},
       {"id": "blink", "name": "Blink", "ability": "int", "timing": "free", "text": "Move one tile without using an action.", "effects": [{"do": "step", "who": "self"}]},
-      {"id": "foresight", "name": "Foresight", "ability": "wis", "timing": "afterDice", "text": "Reroll up to 4 dice.", "effects": [{"do": "rerollDice", "amount": 4}]}] }
+      {"id": "foresight", "name": "Foresight", "ability": "wis", "timing": "afterDice", "text": "Reroll up to 4 dice.", "effects": [{"do": "rerollDice", "amount": 4}]}],
+      "veteran": { "hand": ["intelligence", "wisdom"], "powers": [] }, "legendary": { "hand": ["intelligence", "wisdom"], "powers": [] } }
   ],
 
   "commanders": [
@@ -85,6 +97,10 @@
   "champions": [
     { "id": "cinder-knight", "name": "Cinder Knight", "ability": "str", "difficulty": 3 },
     { "id": "grave-stalker", "name": "Grave Stalker", "ability": "dex", "difficulty": 2 }
+  ],
+
+  "warEngines": [
+    { "id": "siege-drums", "name": "Siege Drums", "tier": "recruit", "text": "Crewed: add 1 tactic token to the enemy foot line on every flank. Not crewed: a random champion arrives here.", "crewed": [{ "do": "token", "token": "tactic", "side": "enemy", "line": "foot", "amount": 1, "where": "all" }], "uncrewed": [{ "do": "champion", "tile": "here", "champion": "random" }] }
   ],
 
   "unitCards": [
@@ -133,6 +149,7 @@
     { "id": "burning-arrows", "name": "Burning Arrows", "text": "Set fire to the allied mounted line on the active flank.", "now": [{ "do": "token", "token": "fire", "side": "alliance", "line": "mounted", "amount": 1, "where": "active" }], "battle": "skirmish" },
     { "id": "stalker", "name": "Something in the Mill", "text": "A Grave Stalker appears at the Old Mill.", "now": [{ "do": "champion", "tile": "mill", "champion": "grave-stalker" }], "battle": "skirmish" },
     { "id": "lull", "name": "A Lull", "text": "Every hero recovers 1 stress.", "now": [{ "do": "stress", "who": "all", "amount": -1 }], "battle": "none" },
+    { "id": "engines-stir", "name": "The Drums Sound", "text": "Every war engine acts.", "now": [{ "do": "warEngines" }], "battle": "draw-again" },
     { "id": "key-moment", "name": "Key Moment", "text": "The battle turns.", "now": [], "battle": "all-out", "keyMoment": true }
   ],
 
@@ -141,6 +158,7 @@
       "id": "three-crossings",
       "name": "The Three Crossings",
       "intro": "Hold the river until the villagers are clear. Finish the evacuation, or control more flanks than the enemy.",
+      "goal": "Escort three groups of villagers from the Crossroads, or hold more flanks than the enemy when the fighting ends.",
       "tier": "recruit",
       "special": [
         { "id": "alliance-push", "text": "The line covers the evacuation: refresh 1 allied unit in every line here.", "effects": [{ "do": "refreshUnits", "side": "alliance", "line": "all", "amount": 1, "where": "here" }] },
@@ -161,7 +179,7 @@
           "alliance": { "foot": { "ready": 3 }, "missile": { "ready": 4 }, "mounted": { "ready": 2 } },
           "enemy": { "foot": { "ready": 4 }, "missile": { "ready": 3 }, "mounted": { "ready": 2 } },
           "commanders": ["warden-sile", "bone-piper"], "neighbors": ["ford"] } },
-        { "id": "mill", "name": "Old Mill", "kind": "adventure", "x": 0.433, "y": 0.951, "rotate": -14.9, "terrain": "road",
+        { "id": "mill", "name": "Old Mill", "kind": "adventure", "x": 0.433, "y": 0.951, "rotate": -14.9, "terrain": "road", "warEngine": "siege-drums",
           "power": { "name": "Raise the militia", "text": "Add 2 allied foot units to any flank.", "ability": "cha", "cost": 3, "effects": [{ "do": "addUnits", "side": "alliance", "line": "foot", "amount": 2, "where": "choose" }] } },
         { "id": "crossroads", "name": "Crossroads", "kind": "adventure", "x": 0.936, "y": 0.848, "rotate": 0, "terrain": "road",
           "objectives": [{ "id": "escort", "name": "Escort villagers", "text": "Move a group of villagers to safety. Three groups win the scenario.", "ability": "wis", "kind": "examine", "difficulty": 4, "repeatable": true, "effects": [{ "do": "flag", "flag": "evacuated", "add": 1 }] }] },
@@ -181,7 +199,7 @@
       ],
       "events": [
         { "event": "probe-west", "count": 2 }, { "event": "probe-east", "count": 2 }, { "event": "the-ford", "count": 2 }, { "event": "fresh-levies", "count": 2 },
-        { "event": "burning-arrows", "count": 1 }, { "event": "stalker", "count": 1 }, { "event": "lull", "count": 1 }, { "event": "key-moment", "count": 3 }
+        { "event": "burning-arrows", "count": 1 }, { "event": "stalker", "count": 1 }, { "event": "lull", "count": 1 }, { "event": "engines-stir", "count": 2 }, { "event": "key-moment", "count": 3 }
       ],
       "keyMoments": [
         { "text": "Enemy outriders arrive. Add 1 enemy mounted unit to the active flank.", "effects": [{ "do": "addUnits", "side": "enemy", "line": "mounted", "amount": 1, "where": "active" }] },

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/client/main.ts --bundle --format=esm --target=es2022 --minify --outfile=public/app.js",
+    "build": "esbuild app=src/client/main.ts editor=src/client/editor/main.ts --bundle --format=esm --target=es2022 --minify --outdir=public",
     "dev": "npm run build && wrangler dev",
     "deploy": "npm run check && npm run build && wrangler deploy",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",

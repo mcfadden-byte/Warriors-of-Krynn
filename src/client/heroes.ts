@@ -1,6 +1,6 @@
 // One panel per hero the player controls: stress, cards and powers as icons, plus that hero's actions on their turn.
 import { LINES, SIDES, type Ability, type Action, type Hero } from "../engine/types";
-import { byId, canRespite, cardDef, currentHero, playable, reachable, reduced, respiteTotal, test, tileDef, tileOf } from "../engine/rules";
+import { byId, canRespite, classOf, cardDef, currentHero, playable, reachable, reduced, respiteTotal, test, tileDef, tileOf } from "../engine/rules";
 import { btn, toggle } from "./cards";
 import { h, type Child } from "./dom";
 import { abilityClass, icon } from "./icons";
@@ -9,7 +9,7 @@ import { ui, type View } from "./view";
 export const isActing = (v: View, x: Hero) => !v.busy && !v.s.prompt && !v.s.over && x === currentHero(v.s) && v.mine.includes(x);
 
 export function heroPanel(v: View, x: Hero): HTMLElement {
-  const { p, s } = v, c = byId(p.classes, x.classId), acting = isActing(v, x), turn = x === currentHero(s);
+  const { p, s } = v, c = classOf(p, s, x.classId), acting = isActing(v, x), turn = x === currentHero(s);
   const resting = acting && s.turn.phase === "respite";
   const detail = ui.detail?.hero === x.id ? ui.detail : null;
   const look = (kind: "card" | "power", id: string) => { ui.detail = { hero: x.id, kind, id }; };
@@ -47,8 +47,8 @@ const WHEN = { action: "Costs 1 action", free: "Free", afterDice: "Response, aft
 function detailView(v: View, x: Hero, d: NonNullable<typeof ui.detail>, canAct: boolean) {
   const { p, s } = v, go = (a: Action) => v.act(x.id, a), cost = (t: string) => (t === "action" ? 1 : 0);
   if (d.kind === "power") {
-    const w = byId(byId(p.classes, x.classId).powers, d.id), used = x.usedPowers.includes(w.id);
-    const uses = canAct && (w.timing === "action" || w.timing === "free") ? playable(p, x, w.timing).powers.filter((k) => k.power === w.id) : [];
+    const w = byId(classOf(p, s, x.classId).powers, d.id), used = x.usedPowers.includes(w.id);
+    const uses = canAct && (w.timing === "action" || w.timing === "free") ? playable(p, s, x, w.timing).powers.filter((k) => k.power === w.id) : [];
     const uid = (uses.find((k) => ui.cards.has(k.uid)) ?? uses[0])?.uid;
     return h("div", { class: "detail" }, h("p", {}, h("strong", {}, `${w.name}. `), w.text), h("p", { class: "small muted" }, `${WHEN[w.timing]}. Discards a ${w.ability.toUpperCase()} card. ${used ? "Already used." : "Once per scenario."}`),
       uid && btn(`Use ${w.name}`, () => go({ type: "usePower", power: w.id, uid }), { class: "main", disabled: cost(w.timing) > s.turn.actions }));
@@ -76,19 +76,18 @@ function turnActions(v: View, x: Hero): Child {
   const def = tileDef(p, s, x.tile), st = tileOf(s, x.tile), left = s.turn.actions, reach = left > 0 ? reachable(p, s, x.tile) : new Map<string, number>();
   const matching = (a: Ability) => x.hand.filter((c) => ui.cards.has(c.uid) && cardDef(p, c.card).ability === a).map((c) => c.uid);
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-  const fight = (name: string, a: Ability, difficulty: number, objective?: string) => {
+  const fight = (name: string, a: Ability, difficulty: number, objective?: string, champion?: string) => {
     const cards = matching(a), cost = 1 + ui.extra;
-    return h("button", { class: `choice ${abilityClass(a)}`, disabled: cost > left, onclick: () => go({ type: "conflict", objective, actions: ui.extra, cards }) }, icon(a, 26),
+    return h("button", { class: `choice ${abilityClass(a)}`, disabled: cost > left, onclick: () => go({ type: "conflict", objective, champion, actions: ui.extra, cards }) }, icon(a, 26),
       h("span", {}, h("strong", {}, `Fight: ${name}`), h("span", { class: "small" }, `Roll ${plural(cost + cards.length, "die").replace("dies", "dice")}, needs ${plural(reduced(p, x, a, difficulty), "hit")}. ${plural(cost, "action")}${cards.length ? `, ${plural(cards.length, "card")}` : ""}.`)));
   };
   const encounter = (name: string, text: string, a: Ability, base: number, target: "power" | "commander" | "objective", id?: string) => {
     const cards = matching(a), cost = reduced(p, x, a, base, cards.length);
-    return h("button", { class: `choice ${abilityClass(a)}`, disabled: cost > left || s.turn.encounterUsed || !!st.champion, onclick: () => go({ type: "encounter", target, id, cards }) }, icon(a, 26),
-      h("span", {}, h("strong", {}, name), h("span", { class: "small" }, `${text} ${s.turn.encounterUsed ? "Only one encounter per turn." : st.champion ? "Blocked by the champion." : `${plural(cost, "action")}${cards.length ? `, ${plural(cards.length, "card")}` : ""}.`}`)));
+    return h("button", { class: `choice ${abilityClass(a)}`, disabled: cost > left || s.turn.encounterUsed || st.champions.length > 0, onclick: () => go({ type: "encounter", target, id, cards }) }, icon(a, 26),
+      h("span", {}, h("strong", {}, name), h("span", { class: "small" }, `${text} ${s.turn.encounterUsed ? "Only one encounter per turn." : st.champions.length ? "Blocked by the champion." : `${plural(cost, "action")}${cards.length ? `, ${plural(cards.length, "card")}` : ""}.`}`)));
   };
   const open = (def.objectives ?? []).filter((o) => (o.repeatable || !st.done.includes(o.id)) && (!o.requires || test(s, o.requires, x.tile)));
-  const champion = st.champion ? byId(p.champions, st.champion) : null;
-  const fights = [...(champion ? [fight(champion.name, champion.ability, champion.difficulty)] : []), ...open.filter((o) => o.kind === "conflict").map((o) => fight(o.name, o.ability, o.difficulty, o.id))];
+  const fights = [...[...new Set(st.champions)].map((id) => { const c = byId(p.champions, id); return fight(c.name, c.ability, c.difficulty, undefined, id); }), ...open.filter((o) => o.kind === "conflict").map((o) => fight(o.name, o.ability, o.difficulty, o.id))];
   const stress = ui.tile ? reach.get(ui.tile) : undefined;
   const mates = s.heroes.filter((o) => o !== x && o.tile === x.tile);
 

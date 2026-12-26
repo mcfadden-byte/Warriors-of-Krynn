@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import demo from "../packs/demo.json";
 import { addHero, createGame, publicView, reduce } from "../src/engine/engine";
-import { attackerOf, byId, reachable, tileOf, unitDeck, units } from "../src/engine/rules";
+import { attackerOf, byId, reachable, test as condition, tileOf, unitDeck, units } from "../src/engine/rules";
 import type { Action, Effect, Face, GameState, Line, Pack, Side, UnitCardDef } from "../src/engine/types";
 import { validatePack } from "../src/engine/validate";
 
@@ -38,7 +38,7 @@ describe("turns and movement", () => {
     expect([...r.keys()].sort()).toEqual(["crossroads", "ford", "mill", "tomb", "west-bank", "woods"]);
   });
   it("stops at stop tiles and charges stress for leaving a champion", () => {
-    const s = acting(base, (g) => { tileOf(g, "crossroads").stop = true; tileOf(g, "camp").champion = "grave-stalker"; });
+    const s = acting(base, (g) => { tileOf(g, "crossroads").stop = true; tileOf(g, "camp").champions = ["grave-stalker"]; });
     expect([...reachable(base, s, "camp").keys()].sort()).toEqual(["crossroads", "tomb", "woods"]);
     const t = reduce(base, s, "f", { type: "move", to: "crossroads" });
     expect(t.heroes[0]).toMatchObject({ tile: "crossroads", stress: 1 });
@@ -47,6 +47,15 @@ describe("turns and movement", () => {
 });
 
 describe("conflicts and encounters", () => {
+  it("gives no equipment for beating an objective's difficulty", () => {
+    const p = rigged("double");
+    const tile = p.scenarios[0].tiles.find((t) => t.objectives?.some((o) => o.id === "open-tomb"))!;
+    tile.objectives!.find((o) => o.id === "open-tomb")!.effects = [];
+    tile.champion = [];
+    const t = run(p, acting(p, (g) => { const x = g.tiles.find((y) => y.id === tile.id)!; x.champions = []; g.heroes[0].tile = tile.id; }), ["f", { type: "conflict", objective: "open-tomb", actions: 2, cards: [] }], ["f", { type: "pass" }]);
+    expect(t.log.join(" ")).toMatch(/success/);
+    expect(t.heroes[0].equipment).toHaveLength(0);
+  });
   const p = rigged("hit");
   it("buys dice with actions and cards, uses mastery, and rewards exceeding the difficulty", () => {
     // Cinder Knight: difficulty 3, minus 1 for mastery. 1 base die + 1 action + 1 card = 3 hits.
@@ -57,7 +66,7 @@ describe("conflicts and encounters", () => {
     expect(t.prompt).toMatchObject({ kind: "response", heroes: ["f"] });
     t = run(p, t, ["f", { type: "playCard", uid: b.uid }]);
     expect(t.roll!.faces).toHaveLength(4);
-    expect(tileOf(t, "shrine").champion).toBeNull();
+    expect(tileOf(t, "shrine").champions).toEqual([]);
     expect(t.heroes[0].equipment).toHaveLength(1);
     expect(t.turn.actions).toBe(2);
   });
@@ -66,7 +75,7 @@ describe("conflicts and encounters", () => {
     let t = reduce(w, acting(w, (g) => { g.heroes[0].tile = "shrine"; }), "f", { type: "conflict", actions: 1, cards: [] });
     t = reduce(w, t, "f", { type: "pass" });
     expect(t.heroes[0].stress).toBe(2);
-    expect(tileOf(t, "shrine").champion).toBe("cinder-knight");
+    expect(tileOf(t, "shrine").champions).toEqual(["cinder-knight"]);
   });
   it("resolves encounters without dice, at reduced cost, once per turn", () => {
     const s = acting(p, (g) => { g.heroes[0].tile = "crossroads"; g.turn.index = 2; g.heroes[2].tile = "crossroads"; });
@@ -88,7 +97,7 @@ describe("conflicts and encounters", () => {
 
 describe("ability cards", () => {
   it("Dexterity moves one tile for no action, not along a whole road, and still pays to leave a champion", () => {
-    const s = acting(base, (g) => { tileOf(g, "camp").champion = "grave-stalker"; });
+    const s = acting(base, (g) => { tileOf(g, "camp").champions = ["grave-stalker"]; });
     let t = reduce(base, s, "f", { type: "playCard", uid: uid(s, "f", "dexterity") });
     expect(t.prompt?.kind === "choose" && t.prompt.options.map((o) => o.label)).toEqual(["Crossroads", "Sunken Tomb", "Tangled Woods"]);
     t = reduce(base, t, "f", { type: "choose", option: 0 });
@@ -135,7 +144,7 @@ describe("classes", () => {
     expect(reachable(base, s, "shrine").get("crossroads")).toBe(0);
     expect(reachable(base, { ...s, heroes: s.heroes }, "camp").has("mill")).toBe(true); // passes the stop tile by road
     s = run(base, s, use("dirty-fighting", "int"));
-    expect(tileOf(s, "shrine").champion).toBeNull();
+    expect(tileOf(s, "shrine").champions).toEqual([]);
     expect(s.heroes[0].stress).toBe(2);
   });
   it("Sorcerer: keeps one of three equipment cards, and Fear discounts shaken units", () => {
@@ -300,7 +309,7 @@ describe("unit cards", () => {
   });
   it("runs the scenario's own rule for special cards", () => {
     const p = allied([{ do: "special", id: "enemy-push" }]);
-    expect(tileOf(run(p, stronger(p), ...endTurn), "crossroads").champion).toBe("grave-stalker");
+    expect(tileOf(run(p, stronger(p), ...endTurn), "crossroads").champions).toEqual(["grave-stalker"]);
   });
 });
 
@@ -316,8 +325,9 @@ describe("tokens", () => {
     const s = stronger(p, (g) => { withTokens(g); g.heroes[1].tile = "ford"; g.heroes[1].equipment = [{ uid: "e1", card: "war-banner" }]; });
     expect(tokens(run(p, s, ...endTurn, ["w", { type: "playCard", uid: "e1" }]))).toEqual([[1, 1], [0, 1]]);
   });
-  it("asks the group to place 2 tactic tokens during setup, never on an empty line", () => {
+  it("asks the group to place tactic tokens during setup if the scenario has them, never on an empty line", () => {
     const p = structuredClone(base);
+    p.rules = { ...p.rules, startingTactics: 2 };
     p.scenarios[0].tiles[0].battle!.alliance.mounted = {};
     let s = createGame(p, "three-crossings", party, [1, 2, 3, 4]);
     s = reduce(p, s, "f", { type: "choose", option: 0 });
@@ -354,7 +364,7 @@ describe("the enemy player", () => {
     const on = (side: Side, token: "tactic" | "barricade", amount: number): Effect => ({ do: "token", token, side, line: "choose", amount, where: "active" });
     expect(who(on("enemy", "barricade", 1))).toBe("enemy");
     expect(who(on("alliance", "barricade", 1))).toBe("f");
-    expect(who(fire("enemy"))).toBe("f");
+    expect(who(fire("enemy"))).toBe("enemy");
     expect(who({ do: "shakeUnits", side: "alliance", line: "choose", amount: 1, where: "active" })).toBe("enemy");
     expect(who({ do: "refreshUnits", side: "alliance", line: "choose", amount: 1, where: "choose" }) ).toBe("f");
   });
@@ -378,6 +388,71 @@ describe("the enemy player", () => {
     s.heroes[0].tile = "ford";
     s = reduce(p, s, "f", { type: "putOutFire", side: "alliance", line: "foot" });
     expect(line(s, "ford", "alliance", "foot")).toMatchObject({ fire: 0, slots: ["R", "r", "r", "", "", ""] });
+  });
+});
+
+describe("champions, war engines and event chains", () => {
+  const draw = (edit: (p: Pack) => void, deck: string[], setup?: (s: GameState) => void): [Pack, GameState] => {
+    const p = structuredClone(base); edit(p);
+    return [p, reduce(p, start(p, (g) => { g.secret.events = deck; setup?.(g); }), "f", { type: "drawEvent" })];
+  };
+  it("keeps drawing after a card that says to, and stops at one with a battle", () => {
+    const [, s] = draw(() => {}, ["lull", "engines-stir", "engines-stir"], (g) => { tileOf(g, "mill").champions = ["grave-stalker"]; });
+    expect(s.turn).toMatchObject({ phase: "action", event: "lull", actions: 4 });
+    // Crewed both times: the enemy foot line on every flank gains 2 tactic tokens.
+    expect(["west-bank", "ford", "east-ridge"].map((t) => line(s, t, "enemy", "foot").tactic)).toEqual([2, 2, 2]);
+  });
+  it("brings a champion to a war engine nobody crews", () => {
+    const [, s] = draw(() => {}, ["lull", "engines-stir"]);
+    expect(tileOf(s, "mill").champions).toHaveLength(1);
+  });
+  it("allows several champions on a tile, each costing stress and fought separately", () => {
+    const p = rigged("double");
+    const s = acting(p, (g) => { g.heroes[0].tile = "mill"; tileOf(g, "mill").champions = ["grave-stalker", "cinder-knight"]; });
+    expect(reachable(p, s, "mill").get("tomb")).toBe(2);
+    const t = run(p, s, ["f", { type: "conflict", champion: "cinder-knight", actions: 0, cards: [] }], ["f", { type: "pass" }]);
+    expect(tileOf(t, "mill").champions).toEqual(["grave-stalker"]);
+    expect(t.defeated).toBe(1);
+  });
+  it("makes higher champions costlier to leave, and legendary ones stop movement", () => {
+    const at = (tier: "recruit" | "veteran" | "legendary") => {
+      const p = structuredClone(base); p.champions[1].tier = tier;
+      const r = reachable(p, acting(p, (g) => { tileOf(g, "crossroads").champions = ["grave-stalker"]; }), "camp");
+      return r.get("ford") ?? "blocked";
+    };
+    expect([at("recruit"), at("veteran"), at("legendary")]).toEqual([1, 2, "blocked"]);
+  });
+});
+
+describe("tiers, starting tiles and goals", () => {
+  it("adds each tier's cards and powers to a class", () => {
+    const p = structuredClone(base), c = p.classes[0];
+    c.veteran!.powers = [{ ...c.powers[0], id: "vet-power" }];
+    const at = (tier: "recruit" | "veteran" | "legendary") => { p.scenarios[0].tier = tier; const s = createGame(p, "three-crossings", party.map((h) => ({ ...h, classId: c.id })), [1, 2, 3, 4]); return s.heroes[0].hand.length; };
+    expect([at("recruit"), at("veteran"), at("legendary")]).toEqual([4, 6, 8]);
+    p.rules = { startingTactics: 0 }; p.scenarios[0].tier = "veteran";
+    let s = createGame(p, "three-crossings", party.map((h) => ({ ...h, classId: c.id })), [1, 2, 3, 4]);
+    s.turn.phase = "action"; s.turn.actions = 4;
+    s = reduce(p, s, "f", { type: "usePower", power: "vet-power", uid: uid(s, "f", "constitution") });
+    expect(s.heroes[0].usedPowers).toEqual(["vet-power"]);
+  });
+  it("lets each player pick from several starting tiles, including late arrivals", () => {
+    const p = structuredClone(base); p.rules = { startingTactics: 0 }; p.scenarios[0].start = ["camp", "woods"];
+    expect(validatePack(p)).toEqual([]);
+    let s = createGame(p, "three-crossings", party, [1, 2, 3, 4]);
+    for (const [id, option] of [["f", 1], ["w", 0], ["c", 1]] as [string, number][]) { expect(s.prompt?.heroes).toEqual([id]); s = reduce(p, s, id, { type: "choose", option }); }
+    expect(s.heroes.map((h) => h.tile)).toEqual(["woods", "camp", "woods"]);
+    s = addHero(p, s, { id: "x", name: "Xan", classId: "bard" });
+    expect(s.prompt).toMatchObject({ heroes: ["x"], options: [{ tile: "camp" }, { tile: "woods" }] });
+  });
+  it("checks goals about champions, rounds and where heroes stand", () => {
+    const s = acting(base, (g) => { g.defeated = 2; g.round = 3; g.heroes[0].tile = "ford"; });
+    expect([test({ defeated: 2 }), test({ defeated: 3 }), test({ round: 3 }), test({ heroAt: "ford", gte: 1 }), test({ heroAt: "ford", gte: 2 })]).toEqual([true, false, true, true, false]);
+    function test(c: Parameters<typeof condition>[1]) { return condition(s, c); }
+  });
+  it("rejects a deck that would draw forever", () => {
+    const p = structuredClone(base); p.scenarios[0].events = [{ event: "engines-stir", count: 1 }];
+    expect(validatePack(p)[0]).toMatch(/drawing would never end/);
   });
 });
 
@@ -430,7 +505,7 @@ describe("respite and absorbing", () => {
     const p = rigged("miss");
     const s = acting(p, (g) => { Object.assign(g.heroes[0], { classId: "barbarian", tile: "shrine", stress: 3, hand: [{ uid: "k", card: "constitution" }] }); });
     const t = run(p, s, ["f", { type: "conflict", actions: 0, cards: [] }], ["f", { type: "usePower", power: "dauntless", uid: "k" }]);
-    expect(tileOf(t, "shrine").champion).toBeNull(); // 2 hits against 3 - 1 for mastery
+    expect(tileOf(t, "shrine").champions).toEqual([]); // 2 hits against 3 - 1 for mastery
   });
 });
 

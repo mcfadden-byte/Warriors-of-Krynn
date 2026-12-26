@@ -2,3 +2,4 @@ node_modules
 .wrangler
 .build
 public/app.js
+public/editor.js
