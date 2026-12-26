@@ -1,6 +1,6 @@
 // One panel per hero the player controls: stress, cards and powers as icons, plus that hero's actions on their turn.
 import { LINES, SIDES, type Ability, type Action, type Hero } from "../engine/types";
-import { byId, canRespite, cardDef, currentHero, playable, reachable, reduced, test, tileDef, tileOf } from "../engine/rules";
+import { byId, canRespite, cardDef, currentHero, playable, reachable, reduced, respiteTotal, test, tileDef, tileOf } from "../engine/rules";
 import { btn, toggle } from "./cards";
 import { h, type Child } from "./dom";
 import { abilityClass, icon } from "./icons";
@@ -15,11 +15,14 @@ export function heroPanel(v: View, x: Hero): HTMLElement {
   const look = (kind: "card" | "power", id: string) => { ui.detail = { hero: x.id, kind, id }; };
 
   const card = (uid: string, id: string, where: "hand" | "equipment" | "discard") => {
-    const d = cardDef(p, id), on = ui.cards.has(uid) || detail?.id === uid;
-    const pick = acting && (where === "discard" ? resting : !resting); // on your turn, cards can be selected to play or discard
+    const d = cardDef(p, id), pick = acting && (where === "discard" ? resting : !resting);
+    const on = pick ? ui.cards.has(uid) : detail?.id === uid; // on your turn, cards can be selected to play or discard
     return h("button", {
       class: `mini ${where} ${abilityClass(d.ability)}${on ? " on" : ""}`, "data-key": uid, title: `${d.name}: ${d.text}`, "aria-label": `${d.name}${where === "discard" ? ", discarded" : ""}. ${d.text}`, "aria-pressed": String(on),
-      onclick: () => { look("card", uid); if (pick) toggle(v, ui.cards, uid); else v.render(); },
+      onclick: () => {
+        if (on) ui.detail = null; else look("card", uid); // a second click puts the card back
+        if (pick) toggle(v, ui.cards, uid); else v.render();
+      },
     }, icon(d.ability ?? "equipment", where === "discard" ? 20 : 30), where !== "discard" && h("span", {}, d.ability ? d.ability.toUpperCase() : d.name));
   };
 
@@ -33,7 +36,7 @@ export function heroPanel(v: View, x: Hero): HTMLElement {
       x.discard.length > 0 && h("div", {}, h("h3", {}, "Discarded"), h("div", { class: "row" }, x.discard.map((k) => card(k.uid, k.card, "discard")))),
       h("div", {}, h("h3", {}, "Powers"), h("div", { class: "row" }, c.powers.map((w) => {
         const used = x.usedPowers.includes(w.id);
-        return h("button", { class: `power ${abilityClass(w.ability)}${used ? " used" : ""}${detail?.id === w.id ? " on" : ""}`, "data-key": `${x.id}-${w.id}`, title: `${w.name}: ${w.text}`, "aria-label": `${w.name}${used ? ", already used" : ""}. ${w.text}`, onclick: () => { look("power", w.id); v.render(); } },
+        return h("button", { class: `power ${abilityClass(w.ability)}${used ? " used" : ""}${detail?.id === w.id ? " on" : ""}`, "data-key": `${x.id}-${w.id}`, title: `${w.name}: ${w.text}`, "aria-label": `${w.name}${used ? ", already used" : ""}. ${w.text}`, onclick: () => { if (detail?.id === w.id) ui.detail = null; else look("power", w.id); v.render(); } },
           h("span", { class: "gem" }, icon(w.ability, 26)), h("span", { class: "small" }, w.name));
       })))),
     detail && detailView(v, x, detail, acting && s.turn.phase === "action"),
@@ -61,10 +64,14 @@ function turnActions(v: View, x: Hero): Child {
   const { p, s } = v, go = (a: Action) => v.act(x.id, a);
   if (s.turn.phase === "event") return btn("Draw an event card", () => go({ type: "drawEvent" }), { class: "main", "data-key": "event" });
   if (s.turn.phase === "respite") {
-    const total = s.rules.respiteAmount, cards = [...ui.cards].filter((u) => x.discard.some((c) => c.uid === u)), heal = Math.min(Math.max(0, total - cards.length), x.stress);
-    return [h("p", {}, `Respite: ${total} in total. Select discarded cards to take back; the rest removes stress.`),
-      btn(`Return ${cards.length} card(s) and recover ${heal} stress`, () => go({ type: "respite", stress: heal, cards }), { class: "main", disabled: cards.length > total })];
+    const total = respiteTotal(s), cards = [...ui.cards].filter((u) => x.discard.some((c) => c.uid === u)), heal = Math.min(Math.max(0, total - cards.length), x.stress);
+    return [h("p", {}, `Respite: ${total} in total${s.turn.actions > 0 ? ", because a leftover action lets you rest twice" : ""}. Select discarded cards to take back; the rest removes stress.`),
+      btn(`Return ${cards.length} card(s) and recover ${heal} stress`, () => go({ type: "respite", stress: heal, cards }), { class: "main", disabled: cards.length > total }),
+      s.back === x.id && btn(s.turn.actions > 0 ? `Back to actions (${s.turn.actions} left)` : "Back", () => go({ type: "back" }), { "data-key": "back" })];
   }
+
+  if (ui.ending) return [h("p", {}, "There is no respite on this tile, so ending your actions starts the battle phase. This can't be undone."),
+    h("div", { class: "row" }, btn("End actions", () => go({ type: "endActions" }), { class: "main" }), btn("Back", () => { ui.ending = false; v.render(); }, { "data-key": "back" }))];
 
   const def = tileDef(p, s, x.tile), st = tileOf(s, x.tile), left = s.turn.actions, reach = left > 0 ? reachable(p, s, x.tile) : new Map<string, number>();
   const matching = (a: Ability) => x.hand.filter((c) => ui.cards.has(c.uid) && cardDef(p, c.card).ability === a).map((c) => c.uid);
@@ -97,7 +104,7 @@ function turnActions(v: View, x: Hero): Child {
       st.lines && SIDES.flatMap((side) => LINES.filter((l) => st.lines![side][l].fire > 0).map((line) => btn(`Put out fire (${side} ${line}): 1 action`, () => go({ type: "putOutFire", side, line }), { disabled: left < 1 }))),
       mates.flatMap((o) => [...x.equipment.map((c) => btn(`Give ${cardDef(p, c.card).name} to ${o.name}: 1 action`, () => go({ type: "transfer", from: x.id, to: o.id, uid: c.uid }), { disabled: left < 1 })),
         ...o.equipment.map((c) => btn(`Take ${cardDef(p, c.card).name} from ${o.name}: 1 action`, () => go({ type: "transfer", from: o.id, to: x.id, uid: c.uid }), { disabled: left < 1 }))]),
-      btn(canRespite(s, x) ? "End actions and rest" : "End actions (no respite here)", () => go({ type: "endActions" }), { "data-key": "end" })),
+      btn(canRespite(s, x) ? "End actions and rest" : "End actions (no respite here)", () => { if (canRespite(s, x)) return go({ type: "endActions" }); ui.ending = true; v.render(); }, { "data-key": "end" })),
   ];
 }
 

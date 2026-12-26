@@ -16,6 +16,7 @@ export const DEFAULT_RULES: RuleSet = {
   lineCapacity: 6,
   fireSpaces: 3,
   respiteAmount: 2,
+  heroesAbsorb: true,
   championLeaveStress: 1,
   battleDie: ["woe", "miss", "miss", "hit", "hit", "double"],
   skirmishDie: [
@@ -95,6 +96,9 @@ export const leaveStress = (s: PublicState, tile: string): number => (tileOf(s, 
 /** Tiles one step away along any path. */
 export const adjacent = (p: Pack, s: PublicState, from: string): string[] =>
   scenarioOf(p, s).paths.flatMap((e) => (e.a === from ? [e.b] : e.b === from ? [e.a] : []));
+
+/** How much a respite is worth: double if an action is left to rest a second time. */
+export const respiteTotal = (s: PublicState): number => s.rules.respiteAmount * (s.turn.actions > 0 ? 2 : 1);
 
 export function canRespite(s: PublicState, h: Hero): boolean {
   return h.tile !== s.activeFlank && !tileOf(s, h.tile).champion;

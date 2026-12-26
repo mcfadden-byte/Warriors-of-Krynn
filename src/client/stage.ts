@@ -136,6 +136,7 @@ export function draw(v: View | null = view) {
     picture && scene!.lines.length > 0 && h("div", { class: "results" }, scene!.lines.map((l) => h("p", {}, l))),
     answers,
     playing() && h("div", { class: "row center" }, btn("Next", step, { "data-key": "next" }), queue.some(isVisual) && btn("Skip to the end", skip, { "data-key": "skip" })),
+    q && s.back && (s.back === ENEMY ? v.enemy : v.mine.some((x) => x.id === s.back)) && btn("Back", () => v.act(s.back!, { type: "back" }), { "data-key": "back" }),
     q && scene && btn(ui.boardFirst ? "Show the card or dice" : "Look at the board", () => { ui.boardFirst = !ui.boardFirst; v.render(); }, { class: "quiet" })));
 }
 export const stageNodes = () => [stage, live];

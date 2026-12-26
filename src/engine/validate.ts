@@ -57,7 +57,7 @@ const EFFECTS: Record<string, Record<string, Check>> = {
   commander: { side, set: one(["ready", "shaken"]), where },
   stress: { who, amount: delta }, returnCards: { who, amount }, drawEquipment: { who, amount: int(1, 5) },
   gainActions: { amount: int(-10, 10) }, moveHero: { who, tile }, step: { who },
-  addDice: { amount }, rerollDice: { amount }, addHits: { amount }, ignoreDice: { amount }, moveSilently: {}, defeatChampion: {}, pickEquipment: { who, from: int(2, 6) },
+  addDice: { amount }, rerollDice: { amount }, addHits: { amount: (v, at, c) => { if (v !== "halfStress") amount(v, at, c); } }, ignoreDice: { amount }, moveSilently: {}, defeatChampion: {}, pickEquipment: { who, from: int(2, 6) },
   activeFlank: { tile: ref("battle tile") },
   champion: { tile, champion: (v, at, c) => { if (v !== null) ref("champion")(v, at, c); } },
   stopToken: { tile, on: bool }, wilderness: { tile, on: bool }, keepTactics: { side }, special: { id }, flag: { flag: id, "add?": int(-999, 999), "set?": int(-999, 999) },
@@ -75,7 +75,7 @@ const effects: Check = list(effect, 0, 30);
 
 const rules: Check = obj({
   "actionsPerTurn?": int(1, 20), "maxStress?": int(1, 30), "minHeroes?": int(1, 8), "maxHeroes?": int(1, 8),
-  "lineCapacity?": int(1, 20), "fireSpaces?": int(1, 20), "respiteAmount?": int(0, 10), "championLeaveStress?": int(0, 10),
+  "lineCapacity?": int(1, 20), "fireSpaces?": int(1, 20), "respiteAmount?": int(0, 10), "heroesAbsorb?": bool, "championLeaveStress?": int(0, 10),
   "battleDie?": list(one(FACES), 1, 20), "skirmishDie?": list(obj({ line, commander: bool }), 1, 20), "tacticTokens?": one(["persist", "spent"]), "startingTactics?": int(0, 20),
 });
 const card = { id, name: str, text: str, timing: one(["action", "free", "afterDice", "battleStart", "unitCard"]), effects };

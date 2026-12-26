@@ -381,6 +381,59 @@ describe("the enemy player", () => {
   });
 });
 
+describe("going back", () => {
+  it("returns from respite to the action phase with actions intact", () => {
+    const s = reduce(base, acting(base), "f", { type: "endActions" });
+    expect(s).toMatchObject({ back: "f", turn: { phase: "respite" } });
+    const t = reduce(base, s, "f", { type: "back" });
+    expect(t.turn).toMatchObject({ phase: "action", actions: 4 });
+    expect(t.back).toBeUndefined();
+    expect(() => reduce(base, t, "f", { type: "back" })).toThrow(/nothing to go back to/);
+  });
+  it("steps back through nested menus and returns the card", () => {
+    const s = acting(base, (g) => { g.heroes[0].hand = [{ uid: "h", card: "strength" }]; g.heroes[0].equipment = [{ uid: "e", card: "signal-horn" }]; g.tiles.forEach((t) => { if (t.lines) Object.assign(t.lines.alliance.foot, { ready: 1, shaken: 2 }); }); });
+    let t = run(base, s, ["f", { type: "playCard", uid: "e" }], ["f", { type: "choose", option: 0 }]);
+    expect(t.prompt).toMatchObject({ text: expect.stringMatching(/line/) });
+    t = reduce(base, t, "f", { type: "back" });
+    expect(t.prompt).toMatchObject({ text: "Choose a flank" });
+    expect(() => reduce(base, t, "w", { type: "back" })).toThrow();
+    t = reduce(base, t, "f", { type: "back" });
+    expect(t.prompt).toBeNull();
+    expect(t.heroes[0].equipment).toHaveLength(1);
+    expect(t.turn.actions).toBe(4);
+  });
+  it("never undoes a roll or a drawn card, and never leaks the saved state", () => {
+    const p = rigged("hit");
+    const s = acting(p, (g) => { g.heroes[0].tile = "shrine"; });
+    expect(reduce(p, s, "f", { type: "conflict", actions: 0, cards: [] }).back).toBeUndefined(); // dice are on the table
+    const d = acting(base, (g) => { Object.assign(g.heroes[0], { classId: "sorcerer", hand: [{ uid: "k", card: "constitution" }] }); });
+    expect(reduce(base, d, "f", { type: "usePower", power: "tides-of-chaos", uid: "k" }).back).toBeUndefined();
+    expect(publicView(reduce(base, acting(base), "f", { type: "endActions" }))).not.toHaveProperty("secret");
+  });
+});
+
+describe("respite and absorbing", () => {
+  it("is worth double when an action is left", () => {
+    const rest = (actions: number, stress: number) => run(base, acting(base, (g) => { g.turn.actions = actions; g.heroes[0].stress = 4; g.secret.events = []; g.turn.event = "lull"; }), ["f", { type: "endActions" }], ["f", { type: "respite", stress, cards: [] }]).heroes[0].stress;
+    expect([rest(0, 2), rest(1, 4)]).toEqual([2, 0]);
+    expect(() => rest(0, 3)).toThrow(/worth 2/);
+  });
+  it("only lets heroes absorb hits on the active flank, and only if the rules allow it", () => {
+    const hit = (tile: string, allow = true) => {
+      const p = structuredClone(base);
+      p.events.push({ id: "test", name: "Test", text: "", now: [{ do: "hit", side: "alliance", line: "foot", amount: 1, where: { tile } }], battle: "none" });
+      return reduce(p, start(p, (g) => { g.secret.events = ["test"]; g.heroes[1].tile = tile; g.rules.heroesAbsorb = allow; }), "f", { type: "drawEvent" }).prompt?.kind;
+    };
+    expect([hit("ford"), hit("west-bank"), hit("ford", false)]).toEqual(["absorb", undefined, undefined]);
+  });
+  it("Barbarian: Dauntless adds half the hero's stress", () => {
+    const p = rigged("miss");
+    const s = acting(p, (g) => { Object.assign(g.heroes[0], { classId: "barbarian", tile: "shrine", stress: 3, hand: [{ uid: "k", card: "constitution" }] }); });
+    const t = run(p, s, ["f", { type: "conflict", actions: 0, cards: [] }], ["f", { type: "usePower", power: "dauntless", uid: "k" }]);
+    expect(tileOf(t, "shrine").champion).toBeNull(); // 2 hits against 3 - 1 for mastery
+  });
+});
+
 describe("joining a game in progress", () => {
   it("adds a hero with a full hand, up to the limit", () => {
     let s = acting(base);

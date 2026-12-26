@@ -89,7 +89,7 @@ Each scenario has `tiles` and `paths`.
 | `moveSilently`, `defeatChampion` | none |
 | `moveHero` | who, tile |
 | `step` | who; that hero moves one tile of their choice without an action |
-| `addDice`, `rerollDice`, `addHits`, `ignoreDice` | amount; `afterDice` cards only |
+| `addDice`, `rerollDice`, `addHits`, `ignoreDice` | amount (`addHits` also takes `"halfStress"`); `afterDice` cards only |
 | `activeFlank` | tile |
 | `champion` | tile, champion (`null` removes) |
 | `stopToken`, `wilderness` | tile, on |
@@ -111,4 +111,4 @@ To add a new kind of effect, add it to `Effect` in `types.ts`, `EFFECTS` in `val
 
 ## Rules
 
-Set `rules` on the pack or a scenario: `actionsPerTurn`, `maxStress`, `minHeroes`, `maxHeroes`, `lineCapacity`, `fireSpaces`, `respiteAmount`, `championLeaveStress`, `battleDie`, `skirmishDie`, `tacticTokens` (`spent` or `persist`), `startingTactics`.
+Set `rules` on the pack or a scenario: `actionsPerTurn`, `maxStress`, `minHeroes`, `maxHeroes`, `lineCapacity`, `fireSpaces`, `respiteAmount`, `heroesAbsorb` (`false` stops heroes taking hits for units), `championLeaveStress`, `battleDie`, `skirmishDie`, `tacticTokens` (`spent` or `persist`), `startingTactics`.

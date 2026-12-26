@@ -4,7 +4,7 @@ import { LINES, SIDES } from "./types";
 import type { Prompt, Action, Amount, Beat, Option, CardInst, Ctx, Effect, GameState, Hero, HitTarget, Line, LineRef, LineState, Pack, PublicState, Result, Side, Task, TileState, UnitSetup, Where, Who } from "./types";
 import { pick, shuffle, type Rng } from "./rng";
 import * as lines from "./lines";
-import { ENEMY, MAX_KEY_MOMENT, adjacent, attackerOf, battleStrength, byId, canRespite, capacity, cardDef, currentHero, leaveStress, need, playable, reachable, reduced, rulesFor, scenarioOf, test, tileDef, tileOf, unitDeck, units } from "./rules";
+import { ENEMY, MAX_KEY_MOMENT, adjacent, attackerOf, battleStrength, byId, canRespite, capacity, cardDef, currentHero, leaveStress, need, playable, reachable, reduced, respiteTotal, rulesFor, scenarioOf, test, tileDef, tileOf, unitDeck, units } from "./rules";
 
 export interface HeroSetup { id: string; name: string; classId: string }
 
@@ -54,6 +54,21 @@ export function publicView(s: GameState): PublicState {
   return open;
 }
 
+/** A menu can be left again only if opening it revealed nothing: no dice rolled and no cards drawn. */
+function allowBack(before: GameState, s: GameState, by: string) {
+  delete s.back;
+  delete s.secret.back;
+  const known = ({ secret: k }: GameState) => JSON.stringify([k.rng, k.events.length, k.equipment.length, k.units]);
+  const menu = s.prompt ? s.prompt.heroes.length === 1 && s.prompt.heroes[0] === by : s.turn.phase === "respite" && currentHero(s).id === by;
+  if (s.over || !menu || known(before) !== known(s)) return;
+  s.back = by;
+  const { beats: _shown, ...saved } = structuredClone(before);
+  s.secret.back = saved;
+  let at: GameState | undefined = s; // menus can nest, but keep the saved chain short
+  for (let i = 0; at && i < 8; i++) at = at.secret.back;
+  if (at) { delete at.back; delete at.secret.back; }
+}
+
 /** Adds a hero to a game in progress. They start on the start tile and act last in the round. */
 export function addHero(pack: Pack, state: GameState, hero: HeroSetup): GameState {
   const s = structuredClone(state), sc = byId(pack.scenarios, s.scenario);
@@ -63,6 +78,8 @@ export function addHero(pack: Pack, state: GameState, hero: HeroSetup): GameStat
     ...hero, tile: sc.start, stress: 0, discard: [], equipment: [], usedPowers: [],
     hand: byId(pack.classes, hero.classId).hand.map((card) => ({ uid: `c${s.secret.nextUid++}`, card })),
   });
+  delete s.back; // the saved state doesn't know this hero
+  delete s.secret.back;
   s.log.push(`${hero.name} joins the battle.`);
   return s;
 }
@@ -70,9 +87,14 @@ export function addHero(pack: Pack, state: GameState, hero: HeroSetup): GameStat
 /** Applies one action by one hero, or an answer by ENEMY. Throws RuleError and changes nothing if it is illegal. */
 export function reduce(pack: Pack, state: GameState, heroId: string, action: Action): GameState {
   const s = structuredClone(state);
+  if (action.type === "back") {
+    need(s.back === heroId && s.secret.back, "There is nothing to go back to.");
+    return { ...s.secret.back, ...(s.beats ? { beats: s.beats } : {}) }; // events keep their numbering
+  }
   const e = new Engine(pack, s);
   e.act(heroId, action);
   e.run();
+  allowBack(state, s, heroId);
   return s;
 }
 
@@ -269,7 +291,7 @@ class Engine {
 
   private respite(h: Hero, stress: number, cards: string[]) {
     need(this.s.turn.phase === "respite", "Respite comes after your actions.");
-    need(Number.isInteger(stress) && stress >= 0 && stress + cards.length <= this.s.rules.respiteAmount, `Respite is worth ${this.s.rules.respiteAmount} in total.`);
+    need(Number.isInteger(stress) && stress >= 0 && stress + cards.length <= respiteTotal(this.s), `This respite is worth ${respiteTotal(this.s)} in total.`);
     const healed = Math.min(h.stress, stress);
     h.stress -= healed;
     for (const uid of cards) h.hand.push(this.take(h.discard, uid));
@@ -436,7 +458,7 @@ class Engine {
     const l = this.line(t.target);
     const n = Math.min(t.n, l.barricade + l.ready * 2 + l.shaken);
     if (n <= 0) return;
-    const absorbers = this.heroesOn(t.target.tile);
+    const absorbers = t.target.tile === this.s.activeFlank && this.s.rules.heroesAbsorb !== false ? this.heroesOn(t.target.tile) : [];
     if (t.target.side === "alliance" && !t.asked && absorbers.length) {
       this.s.prompt = { kind: "absorb", target: t.target, n, heroes: absorbers.map((h) => h.id) };
       return;
@@ -695,7 +717,12 @@ class Engine {
         return;
       case "rerollDice": if (s.roll?.open) s.prompt = { kind: "dice", heroes: [chooser], max: e.amount }; return;
       case "ignoreDice": if (s.roll?.open) s.prompt = { kind: "dice", heroes: [chooser], max: e.amount, ignore: true }; return;
-      case "addHits": if (s.roll?.open) { s.roll.bonus += e.amount; this.showDice(`+${e.amount} hits.`, `+${e.amount} hits`); } return;
+      case "addHits": if (s.roll?.open) {
+          const n = e.amount === "halfStress" ? Math.ceil(this.hero(hero).stress / 2) : e.amount;
+          s.roll.bonus += n;
+          this.showDice(`+${n} hits.`, `+${n} hits`);
+        }
+        return;
       case "activeFlank":
         if (this.inPlay(e.tile)) { s.activeFlank = e.tile; this.log(`${this.tileName(e.tile)} is now the active flank.`); }
         return;

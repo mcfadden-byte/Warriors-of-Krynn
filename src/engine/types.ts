@@ -20,7 +20,8 @@ export interface RuleSet {
   maxHeroes: number;
   lineCapacity: number;
   fireSpaces: number;
-  respiteAmount: number;
+  respiteAmount: number; // a leftover action lets a hero rest twice, for double this
+  heroesAbsorb: boolean; // heroes on the active flank may take stress in place of hits
   championLeaveStress: number;
   battleDie: Face[];
   skirmishDie: { line: Line; commander: boolean }[];
@@ -57,7 +58,7 @@ export type Effect =
   | { do: "step"; who: Who } // the hero moves to an adjacent tile of their choice without spending an action
   | { do: "addDice"; amount: number } // afterDice only
   | { do: "rerollDice"; amount: number } // afterDice only
-  | { do: "addHits"; amount: number } // afterDice only
+  | { do: "addHits"; amount: number | "halfStress" } // afterDice only; halfStress = half the hero's stress, rounded up
   | { do: "ignoreDice"; amount: number } // afterDice only: remove chosen dice from the roll
   | { do: "moveSilently" } // this turn the hero passes stop tiles and leaves champions freely
   | { do: "defeatChampion" } // the champion on the hero's tile
@@ -214,9 +215,11 @@ export interface PublicState {
   log: string[];
   beats?: { n: number; beat: Beat }[]; // the most recent ones, numbered without gaps
   over: { result: Result; text: string } | null;
+  back?: string; // the hero (or ENEMY) who may go back to the previous menu
 }
 export interface GameState extends PublicState {
   secret: {
+    back?: GameState; // the state "back" returns to
     rng: [number, number, number, number]; nextUid: number;
     events: string[]; eventDiscard: string[]; equipment: string[];
     units: Record<Side, Record<Line, string[]>>; unitDiscard: Record<Side, Record<Line, string[]>>;
@@ -233,6 +236,7 @@ export type Action =
   | { type: "putOutFire"; side: Side; line: Line }
   | { type: "transfer"; from: string; to: string; uid: string }
   | { type: "endActions" }
+  | { type: "back" } // return to the previous menu, if nothing was rolled or revealed since
   | { type: "respite"; stress: number; cards: string[] }
   // answers to prompts
   | { type: "pass" }

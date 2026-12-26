@@ -70,7 +70,7 @@ If nobody holds the role, or that player is offline, whoever's turn it is decide
 | Class | Source |
 | --- | --- |
 | Cleric, Rogue, Sorcerer | Real powers, read from a photo. Guessed: the Rogue's Dirty Fighting stress (2), the Cleric's STR card and the Sorcerer's DEX card |
-| Barbarian | Real hand, Awake and Rage. Shrug It Off is a placeholder |
+| Barbarian | Real hand and powers. Dauntless isn't labeled as the Barbarian's in the source, but it fits the pattern and sits beside their other cards |
 | Fighter | Real hand. Powers and mastered abilities are placeholders |
 | Ranger, Druid | Camouflage and Wild Strike follow a news article. The rest are placeholders |
 | Bard, Monk, Paladin, Warlock, Wizard | Placeholders |
