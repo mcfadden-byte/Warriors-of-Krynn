@@ -1,0 +1,108 @@
+// Read-only rule questions. Both the server and the browser use these, so highlighted moves match enforced moves.
+import { TIERS } from "./types";
+import type { Ability, CardDef, Cond, Hero, Line, LineState, Pack, PublicState, RuleSet, ScenarioDef, Side, TileDef, TileState, Timing, UnitCardDef } from "./types";
+
+export const DEFAULT_RULES: RuleSet = {
+  actionsPerTurn: 4,
+  maxStress: 4,
+  minHeroes: 3,
+  maxHeroes: 5,
+  lineCapacity: 6,
+  fireSpaces: 3,
+  respiteAmount: 2,
+  championLeaveStress: 1,
+  battleDie: ["woe", "miss", "miss", "hit", "hit", "double"],
+  skirmishDie: [
+    { line: "foot", commander: false }, { line: "missile", commander: false }, { line: "mounted", commander: false },
+    { line: "foot", commander: true }, { line: "missile", commander: true }, { line: "mounted", commander: true },
+  ],
+  tacticTokens: "spent",
+  startingTactics: 2,
+};
+
+export class RuleError extends Error {}
+export function need(ok: unknown, message: string): asserts ok { if (!ok) throw new RuleError(message); }
+
+export function byId<T extends { id: string }>(list: T[], id: string): T {
+  const found = list.find((x) => x.id === id);
+  if (!found) throw new RuleError(`Unknown id: ${id}`);
+  return found;
+}
+
+export const scenarioOf = (p: Pack, s: PublicState): ScenarioDef => byId(p.scenarios, s.scenario);
+export const tileDef = (p: Pack, s: PublicState, id: string): TileDef => byId(scenarioOf(p, s).tiles, id);
+export const tileOf = (s: PublicState, id: string): TileState => byId(s.tiles, id);
+export const currentHero = (s: PublicState): Hero => s.heroes[s.turn.index];
+export const units = (l: LineState): number => l.ready + l.shaken;
+export const strength = (l: LineState): number => (units(l) ? units(l) + l.tactic : 0);
+export const capacity = (r: RuleSet, l: LineState): number => Math.max(0, r.lineCapacity - l.fire * r.fireSpaces);
+export const cardDef = (p: Pack, id: string): CardDef & { ability?: Ability } =>
+  p.abilityCards.find((c) => c.id === id) ?? byId(p.equipment, id);
+
+/** The bigger line attacks; the enemy wins ties. */
+export function attackerOf(t: TileState, line: Line): Side | null {
+  const a = strength(t.lines!.alliance[line]), e = strength(t.lines!.enemy[line]);
+  return a === 0 && e === 0 ? null : a > e ? "alliance" : "enemy";
+}
+
+/** Difficulty or cost after mastery and matching discards, never below 1. */
+export function reduced(p: Pack, h: Hero, ability: Ability, base: number, discards = 0): number {
+  const mastery = byId(p.classes, h.classId).mastered.includes(ability) ? 1 : 0;
+  return Math.max(1, base - mastery - discards);
+}
+
+/**
+ * Tiles reachable with one action, mapped to the stress it costs. A move is one step along any path,
+ * or any distance along connected roads. Stop tiles end the move. Leaving a champion's tile costs stress.
+ */
+export function reachable(p: Pack, s: PublicState, from: string): Map<string, number> {
+  const paths = scenarioOf(p, s).paths;
+  const steps = (id: string) => paths.flatMap((e) => e.a === id ? [{ to: e.b, road: !!e.road }] : e.b === id ? [{ to: e.a, road: !!e.road }] : []);
+  const leave = (id: string) => (tileOf(s, id).champion ? s.rules.championLeaveStress : 0);
+  const best = new Map<string, number>([[from, 0]]);
+  const queue = [from];
+  while (queue.length) {
+    const at = queue.shift()!;
+    if (at !== from && tileOf(s, at).stop) continue;
+    for (const e of steps(at)) {
+      if (!e.road) continue;
+      const cost = best.get(at)! + leave(at);
+      if (cost < (best.get(e.to) ?? Infinity)) { best.set(e.to, cost); queue.push(e.to); }
+    }
+  }
+  for (const e of steps(from)) best.set(e.to, Math.min(best.get(e.to) ?? Infinity, leave(from)));
+  best.delete(from);
+  return best;
+}
+
+/** Tiles one step away along any path. */
+export const adjacent = (p: Pack, s: PublicState, from: string): string[] =>
+  scenarioOf(p, s).paths.flatMap((e) => (e.a === from ? [e.b] : e.b === from ? [e.a] : []));
+
+export function canRespite(s: PublicState, h: Hero): boolean {
+  return h.tile !== s.activeFlank && !tileOf(s, h.tile).champion;
+}
+
+export function playable(p: Pack, h: Hero, timing: Timing): { cards: string[]; powers: { power: string; uid: string }[] } {
+  const cards = [...h.hand, ...h.equipment].filter((c) => cardDef(p, c.card).timing === timing).map((c) => c.uid);
+  const powers = byId(p.classes, h.classId).powers
+    .filter((w) => w.timing === timing && !h.usedPowers.includes(w.id))
+    .flatMap((w) => h.hand.filter((c) => cardDef(p, c.card).ability === w.ability).map((c) => ({ power: w.id, uid: c.uid })));
+  return { cards, powers };
+}
+
+/** Cards in one side's deck for a line: the scenario's tier and every tier below it. */
+export const unitDeck = (p: Pack, sc: ScenarioDef, side: Side, line: Line): UnitCardDef[] =>
+  p.unitCards.filter((c) => c.side === side && c.line === line && TIERS.indexOf(c.tier) <= TIERS.indexOf(sc.tier ?? "recruit") && (!c.scenarios || c.scenarios.includes(sc.id)));
+
+export function test(s: PublicState, c: Cond, tile?: string): boolean {
+  if ("all" in c) return c.all.every((x) => test(s, x, tile));
+  if ("any" in c) return c.any.some((x) => test(s, x, tile));
+  if ("not" in c) return !test(s, c.not, tile);
+  if ("wilderness" in c) return !!tile && tileOf(s, tile).wilderness;
+  if ("flag" in c) return (s.flags[c.flag] ?? 0) >= c.gte;
+  if ("keyMoment" in c) return s.keyMoment >= c.keyMoment;
+  if ("tile" in c) return tileOf(s, c.tile).controlled === c.controlledBy;
+  return s.tiles.filter((t) => t.controlled === c.controlled).length >= c.gte;
+}
+
