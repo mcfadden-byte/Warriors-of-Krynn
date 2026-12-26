@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "battle-lines",
+  "name": "warriors-of-krynn",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-11-01",
   // The client is static; only /api/* runs Worker code.
