@@ -52,7 +52,8 @@ I worked from public summaries, not the full rulebook. These points were missing
 | Attack on an empty line | Still rolls, so woe can hurt the attacker | `fight()` |
 | Both sides out of ready units | The enemy takes the flank | `control()` |
 | After a flank is won | The loser's units are removed. The victor may move up to 2 units from each line to adjacent flanks and split them freely. The rest stay | Pack: `advanceUnits` |
-| Commanders and the active flank after a win | They go together to one adjacent flank, which the victor picks | `control()`, `advance()` |
+| Active flank after a win | Moves to an adjacent flank, which the victor picks | `control()` |
+| Commanders after a flank falls | They stay there and have no more effect | `control()` |
 | Where units stand | Spread evenly over both halves of a line. Fire removes the units on the half it burns | `lines.ts` |
 | Barricades | Assumed to be on ready units first | `shakeUnits` effect |
 | Veteran and Legendary class cards | Each class gets 2 more ability cards per tier (its mastered abilities, as a placeholder) and no new powers yet | Editor: Classes |

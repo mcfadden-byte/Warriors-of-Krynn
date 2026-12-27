@@ -254,10 +254,10 @@ describe("battle", () => {
     t = run(p, t, ["enemy", { type: "choose", option: 0 }], ["enemy", { type: "choose", option: 1 }], ["enemy", { type: "choose", option: 2 }]);
     expect(t.prompt).toBeNull();
     expect(line(t, "west-bank", "enemy", "infantry").ready).toBe(1);
-    expect(tileOf(t, "west-bank")).toMatchObject({ controlled: "enemy", stop: true, commanders: [] });
+    expect(tileOf(t, "west-bank")).toMatchObject({ controlled: "enemy", stop: true });
     expect(t.activeFlank).toBe("ford");
     expect(["infantry", "missile", "mounted"].map((l) => line(t, "ford", "enemy", l as Line).ready - (l === "infantry" ? 4 : 3))).toEqual([2, 1, 0]);
-    expect(tileOf(t, "ford").commanders.map((c) => c.id)).toContain("ash-reaver");
+    expect([tileOf(t, "west-bank"), tileOf(t, "ford")].map((x) => x.commanders)).toEqual([tileOf(s, "west-bank"), tileOf(s, "ford")].map((x) => x.commanders)); // commanders never move
   });
   it("lets the victor split units between adjacent flanks, as far as there is room", () => {
     const p = rigged("miss");

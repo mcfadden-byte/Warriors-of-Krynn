@@ -129,7 +129,8 @@ function home() {
           history.replaceState(null, "", `#${ui.code.trim().toUpperCase()}`); join();
         })),
       ]),
-    h("p", {}, h("a", { href: "/editor" }, "Scenario editor"), h("span", { class: "muted" }, ": build your own maps, cards and goals.")));
+    h("p", {}, h("a", { href: "/editor" }, "Scenario editor"), h("span", { class: "muted" }, ": build your own maps, cards and goals.")),
+    h("p", { class: "small muted" }, "This is an unofficial fan project. It is not affiliated with or endorsed by the makers of Dragonlance: Warriors of Krynn."));
 }
 
 function lobbyView(p: Pack, l: Lobby) {
@@ -239,7 +240,7 @@ function tileInfo(p: Pack, s: PublicState, id: string) {
     st.warEngine && (() => { const e = byId(p.warEngines ?? [], st.warEngine!); return h("p", { class: "enemy-text" }, `${e.name} (war engine, ${st.champions.length ? "active" : "does nothing without a champion"}): ${e.text}`); })(),
     t.power && h("p", {}, `${t.power.name}: ${t.power.text} Costs ${tally(t.power.cost, "action")} (${t.power.ability.toUpperCase()}).`),
     t.objectives?.map((o) => h("p", {}, `${o.name}: ${o.text} ${o.ability.toUpperCase()}, ${o.kind === "conflict" ? `difficulty ${o.difficulty}` : `costs ${tally(o.difficulty, "action")}`}.`)),
-    st.commanders.map((c) => { const d = byId(p.commanders, c.id); return h("p", { class: `${d.side}-text` }, `${d.name}${c.ready ? "" : " (shaken)"}: ${d.text}${d.refresh ? ` Refresh: ${tally(d.refresh.cost, "action")} (${d.refresh.ability.toUpperCase()}).` : ""}`); }),
+    st.commanders.map((c) => { const d = byId(p.commanders, c.id); return h("p", { class: `${d.side}-text` }, `${d.name}${st.controlled ? " (no effect, flank decided)" : c.ready ? "" : " (shaken)"}: ${d.text}${d.refresh ? ` Refresh: ${tally(d.refresh.cost, "action")} (${d.refresh.ability.toUpperCase()}).` : ""}`); }),
     !!t.tags?.length && h("p", { class: "muted" }, cap(t.tags.join(", "))));
 }
 

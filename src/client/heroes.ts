@@ -96,7 +96,7 @@ function turnActions(v: View, x: Hero): Child {
     h("div", { class: "choices" }, fights,
       def.power && encounter(def.power.name, def.power.text, def.power.ability, def.power.cost, "power"),
       open.filter((o) => o.kind === "examine").map((o) => encounter(o.name, o.text, o.ability, o.difficulty, "objective", o.id)),
-      st.commanders.filter((c) => !c.ready).map((c) => { const d = byId(p.commanders, c.id); return d.side === "alliance" && d.refresh ? encounter(`Rally ${d.name}`, "Makes this commander ready.", d.refresh.ability, d.refresh.cost, "commander", c.id) : null; })),
+      st.commanders.filter((c) => !c.ready && !st.controlled).map((c) => { const d = byId(p.commanders, c.id); return d.side === "alliance" && d.refresh ? encounter(`Rally ${d.name}`, "Makes this commander ready.", d.refresh.ability, d.refresh.cost, "commander", c.id) : null; })),
     fights.length > 0 && h("div", { class: "row small" }, "Extra actions for more dice", btn("-", () => { ui.extra--; v.render(); }, { disabled: ui.extra < 1, "aria-label": "Fewer", "data-key": "less" }), String(ui.extra), btn("+", () => { ui.extra++; v.render(); }, { disabled: ui.extra + 2 > left, "aria-label": "More", "data-key": "more" })),
     (fights.length > 0 || def.power || open.length > 0) && x.hand.length > 0 && h("p", { class: "small muted" }, "Select matching cards above to add dice or lower a cost."),
     h("div", { class: "row" },

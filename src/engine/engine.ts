@@ -249,6 +249,7 @@ class Engine {
     } else if (a.target === "commander") {
       const c = tile.commanders.find((x) => x.id === a.id);
       const def = c && byId(this.p.commanders, c.id);
+      need(!tile.controlled, "This flank has fallen, so its commanders have no more effect.");
       need(c && def?.side === "alliance" && def.refresh && !c.ready, "There is no shaken allied commander to refresh.");
       pay(def.refresh.ability, def.refresh.cost);
       c.ready = true;
@@ -455,7 +456,7 @@ class Engine {
       }
       case "fight": return this.fight(t.line);
       case "control": return this.control();
-      case "advance": return this.advance(t);
+      case "advance": if (s.activeFlank === t.from) s.activeFlank = t.to; return; // only in games saved by older versions
       case "spread": return this.spread(t);
       case "march": return this.march(t);
       case "phase":
@@ -583,34 +584,23 @@ class Engine {
       this.show({ kind: "card", deck: "flank", title: this.tileName(t.id), text: `${this.side(side)} takes control of this flank.`, side }, `${this.side(side)} takes control of ${this.tileName(t.id)}.`);
       const loser: Side = side === "alliance" ? "enemy" : "alliance";
       for (const l of LINES) t.lines[loser][l] = { ready: 0, shaken: 0, tactic: 0, barricade: 0, fire: 0 };
-      t.commanders = t.commanders.filter((c) => byId(this.p.commanders, c.id).side === side);
 
       const open = s.tiles.filter((x) => x.lines && !x.controlled).map((x) => x.id);
       if (!open.length) return this.finish();
       this.push({ t: "control" }); // other flanks may also have fallen
       this.push(...LINES.map((line): Task => ({ t: "spread", from: t.id, side, line })));
-      // The commanders move together, and the battle follows them if this was the active flank.
-      const active = s.activeFlank === t.id;
-      if (!active && !t.commanders.length) return;
+      // Commanders stay on the fallen flank, where they have no more effect. Only the battle moves on.
+      if (s.activeFlank !== t.id) return;
       const near = this.adjacent(t.id), dests = near.length ? near : open;
-      const go = (to: string): Task => ({ t: "advance", from: t.id, to, side });
+      const go = (tile: string): Task => ({ t: "effect", effect: { do: "activeFlank", tile }, ctx: {} });
       if (dests.length === 1) this.push(go(dests[0]));
-      else this.ask(this.victor(side), active ? `Which flank becomes active?${t.commanders.length ? " Your commanders go there too." : ""}` : "Where do your commanders go?", dests.map((to) => ({ label: this.tileName(to), tile: to, tasks: [go(to)] })));
+      else this.ask(this.victor(side), "Which flank becomes active?", dests.map((to) => ({ label: this.tileName(to), tile: to, tasks: [go(to)] })));
       return;
     }
   }
   /** Who decides for the side that took a flank. */
   private victor(side: Side) { return side === "enemy" ? ENEMY : currentHero(this.s).id; }
   private adjacent(id: string) { return tileDef(this.p, this.s, id).battle!.neighbors.filter((x) => this.inPlay(x)); }
-
-  private advance(t: Extract<Task, { t: "advance" }>) {
-    const s = this.s, from = tileOf(s, t.from), to = tileOf(s, t.to);
-    to.commanders.push(...from.commanders);
-    from.commanders = [];
-    if (s.activeFlank !== from.id) return this.log(`${this.side(t.side)} commanders move to ${this.tileName(t.to)}.`);
-    s.activeFlank = to.id;
-    this.log(`${this.tileName(t.to)} is now the active flank.`);
-  }
 
   /** The victor may split a few units of each line between the adjacent flanks. The rest stay behind. */
   private spread(t: Extract<Task, { t: "spread" }>) {
