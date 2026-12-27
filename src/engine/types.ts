@@ -2,7 +2,7 @@
 
 export const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
 export type Ability = (typeof ABILITIES)[number];
-export const LINES = ["foot", "missile", "mounted"] as const; // also the all-out battle order
+export const LINES = ["infantry", "missile", "mounted"] as const; // also the all-out battle order
 export type Line = (typeof LINES)[number];
 export const SIDES = ["alliance", "enemy"] as const;
 export type Side = (typeof SIDES)[number];
@@ -26,6 +26,7 @@ export interface RuleSet {
   battleDie: Face[];
   skirmishDie: { line: Line; commander: boolean }[];
   tacticTokens: "persist" | "spent"; // spent = removed as soon as that line's combat strength is counted
+  advanceUnits: number; // units of each line that may move to adjacent flanks when their side takes a flank
   startingTactics: number; // tokens the group places on allied lines during setup
 }
 
@@ -111,7 +112,7 @@ export interface ChampionDef { id: string; name: string; ability: Ability; diffi
   leaveStress?: number; stop?: boolean; // override the tier
 }
 /** A weapon on an adventure tile. It is crewed while a champion is there, and acts when an event says so. */
-export interface WarEngineDef { id: string; name: string; tier?: Tier; text: string; crewed: Effect[]; uncrewed: Effect[] }
+export interface WarEngineDef { id: string; name: string; tier?: Tier; text: string; crewed: Effect[] }
 export interface UnitCardDef {
   id: string; side: Side; line: Line; tier: Tier; count: number; text: string; effects: Effect[];
   scenarios?: string[]; // only in the decks of these scenarios
@@ -198,6 +199,8 @@ export type Task =
   | { t: "fight"; line: Line }
   | { t: "control" }
   | { t: "advance"; from: string; to: string; side: Side }
+  | { t: "spread"; from: string; side: Side; line: Line } // asks where a line's units go
+  | { t: "march"; from: string; to: string; side: Side; line: Line; n: number }
   | { t: "phase"; phase: Phase }
   | { t: "endTurn" };
 

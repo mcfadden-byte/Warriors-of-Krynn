@@ -1,10 +1,10 @@
 // The stage sits over the board. It plays what just happened, one step at a time, then asks the next question.
 import type { Beat, Hero, PublicState } from "../engine/types";
-import { ENEMY, byId, playable, tileDef } from "../engine/rules";
+import { ENEMY, FACE_NAME, LINE_NAME, byId, tally, playable, tileDef } from "../engine/rules";
 import { btn, cardButton, powerButton, selected, toggle } from "./cards";
 import { h } from "./dom";
-import { FACE_TEXT, LINE_ICON, abilityClass, faceIcons, icon, type IconName } from "./icons";
-import { nameOf, ui, type View } from "./view";
+import { LINE_ICON, abilityClass, faceIcons, icon, type IconName } from "./icons";
+import { nameOf, sideName, ui, type View } from "./view";
 
 type Card = Extract<Beat, { kind: "card" }>;
 type Dice = Extract<Beat, { kind: "dice" }>;
@@ -74,9 +74,9 @@ function say(b: Beat): string {
   switch (b.kind) {
     case "line": return b.text;
     case "card": return `${b.title}. ${b.text}`;
-    case "dice": return `${b.note ?? b.label}: ${b.faces.map((f) => FACE_TEXT[f]).join(", ")}`;
+    case "dice": return `${b.note ?? b.label}: ${b.faces.map((f) => FACE_NAME[f]).join(", ")}`;
     case "keyMoment": return `Key moment ${b.value}. ${b.text}`;
-    case "battle": return `${b.allOut ? "All-out battle" : "Skirmish"} at ${b.tile}: ${b.lines.join(", ")}`;
+    case "battle": return `${b.allOut ? "All-out battle" : "Skirmish"} at ${b.tile}: ${b.lines.map((l) => LINE_NAME[l]).join(", ")}`;
   }
 }
 function animate(b: Beat) {
@@ -94,7 +94,7 @@ const DECK: Record<Card["deck"], string> = { event: "Event card", unit: "Unit ca
 function topView(t: NonNullable<Scene["top"]>) {
   if (t.kind === "keyMoment") return h("div", { class: "drawn moment" }, h("span", { class: "small" }, "Key moment"), h("span", { class: "huge" }, t.value), h("p", {}, t.text));
   if (t.kind === "battle") return h("div", { class: "drawn" }, h("span", { class: "small" }, t.tile), h("h2", {}, t.allOut ? "All-out battle" : "Skirmish"),
-    h("div", { class: "row center" }, t.lines.map((l) => h("span", { class: "fighter" }, icon(LINE_ICON[l], 34), l)), t.commanders && h("span", { class: "fighter" }, icon("cha", 34), "commanders")));
+    h("div", { class: "row center" }, t.lines.map((l) => h("span", { class: "fighter" }, icon(LINE_ICON[l], 34), LINE_NAME[l])), t.commanders && h("span", { class: "fighter" }, icon("cha", 34), "Commanders")));
   const glyph: IconName = t.ability ?? (t.deck === "equipment" ? "equipment" : t.deck === "commander" ? "cha" : t.deck === "champion" || t.deck === "engine" ? "stress" : "hit");
   return h("div", { class: `drawn ${abilityClass(t.ability)} ${t.side ?? ""}` }, h("span", { class: "small" }, DECK[t.deck]), t.deck !== "event" && t.deck !== "flank" && icon(glyph, 30), h("h2", {}, t.title), h("p", {}, t.text), t.sub && h("p", { class: "small sub" }, t.sub));
 }
@@ -103,16 +103,16 @@ function diceView(d: Dice, v: View | null) {
   const hits = d.faces.reduce((n, f) => n + (f === "hit" ? 1 : f === "double" ? 2 : 0), d.bonus), woe = d.faces.filter((f) => f === "woe").length;
   return h("div", { class: "rolled" }, h("h3", {}, d.label), d.note && h("p", { class: "small" }, d.note),
     h("div", { class: "dice" }, d.faces.map((f, i) => {
-      const on = ui.dice.has(i), props = { class: `die ${f}${on ? " on" : ""}`, title: FACE_TEXT[f], "aria-label": FACE_TEXT[f] };
+      const on = ui.dice.has(i), props = { class: `die ${f}${on ? " on" : ""}`, title: FACE_NAME[f], "aria-label": FACE_NAME[f] };
       return picking ? h("button", { ...props, "data-key": `die${i}`, "aria-pressed": String(on), onclick: () => toggle(v!, ui.dice, i) }, faceIcons(f)) : h("span", { ...props, role: "img" }, faceIcons(f));
     })),
-    h("p", {}, `${hits} hit${hits === 1 ? "" : "s"}${d.bonus ? ` (${d.bonus} added)` : ""}${woe ? `, ${woe} woe` : ""}${d.needs ? `. Needs ${d.needs}.` : "."}`));
+    h("p", {}, `${tally(hits, "hit")}${d.bonus ? ` (${d.bonus} added)` : ""}${woe ? `, ${woe} woe` : ""}${d.needs ? `. Needs ${d.needs}.` : "."}`));
 }
 /** After a reload there is no playback, so an open question is rebuilt from the state. */
 function fromState(v: View): Scene | null {
   const s: PublicState = v.s, r = s.roll, k = s.battle?.card;
   const c = k && byId(v.p.unitCards, k.id);
-  const top: Scene["top"] = c ? { kind: "card", deck: "unit", title: `${v.p.sideNames?.[c.side] ?? c.side} ${c.line} attack`, text: c.text, sub: `Strength difference: ${k.difference}`, side: c.side } : null;
+  const top: Scene["top"] = c ? { kind: "card", deck: "unit", title: `${sideName(v.p, c.side)} ${LINE_NAME[c.line]} attack`, text: c.text, sub: `Strength difference: ${k.difference}`, side: c.side } : null;
   const dice: Dice | null = r ? { kind: "dice", label: r.label, faces: r.faces, bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}) } : null;
   return top || dice ? { top, dice, lines: [] } : null;
 }
@@ -148,7 +148,7 @@ function promptView(v: View) {
   const enemy = v.enemy && q.heroes.includes(ENEMY);
   if (!heroes.length && !enemy) return h("p", { class: "muted" }, `Waiting for ${q.heroes.map((id) => nameOf(v, id)).join(", ")}.`);
   const pick = (who: string) => q.kind === "choose" && [h("p", {}, q.text + (q.options.some((o) => o.tile) ? " (or click it on the board)" : "")), h("div", { class: "row" }, q.options.map((o, i) => btn(o.label, () => act(who, { type: "choose", option: i }))))];
-  if (enemy) return h("div", { class: "stack" }, h("h3", { class: "enemy-text" }, `${nameOf(v, ENEMY)}: you decide`), pick(ENEMY));
+  if (enemy) return h("div", { class: "stack" }, h("h3", { class: "enemy-text" }, `${nameOf(v, ENEMY)}: You decide`), pick(ENEMY));
   const body = (x: Hero) => {
     switch (q.kind) {
       case "response": {
@@ -159,11 +159,11 @@ function promptView(v: View) {
             powers.map(([power, uid]) => powerButton(p, s, x, power, () => act(x.id, { type: "usePower", power, uid })))),
           btn("Pass", () => act(x.id, { type: "pass" }), { class: "main", "data-key": `pass-${x.id}` })];
       }
-      case "absorb": return [h("p", {}, `${q.n} hit(s) on the allied ${q.target.line} line at ${tileDef(p, s, q.target.tile).name}. Each hit you absorb costs 1 stress (you have ${x.stress} of ${s.rules.maxStress}).`),
+      case "absorb": return [h("p", {}, `${tally(q.n, "hit")} on the allied ${LINE_NAME[q.target.line]} line at ${tileDef(p, s, q.target.tile).name}. Each hit you absorb costs 1 stress (you have ${x.stress} of ${s.rules.maxStress}).`),
         h("div", { class: "row" }, Array.from({ length: Math.min(q.n, 12) + 1 }, (_, n) => btn(n ? `Absorb ${n}` : "Absorb none", () => act(x.id, { type: "absorb", n }))))];
-      case "overflow": return [h("p", {}, `Stress is at its limit. Discard ${q.n} card(s).`), h("div", { class: "choices" }, [...x.hand, ...x.equipment].map((c) => cardButton(p, c, () => act(x.id, { type: "discard", uid: c.uid }))))];
+      case "overflow": return [h("p", {}, `Stress is at its limit. Discard ${tally(q.n, "card")}.`), h("div", { class: "choices" }, [...x.hand, ...x.equipment].map((c) => cardButton(p, c, () => act(x.id, { type: "discard", uid: c.uid }))))];
       case "dice": return [h("p", {}, `Select up to ${q.max} dice.`), btn(`${q.ignore ? "Ignore" : "Reroll"} ${ui.dice.size}`, () => act(x.id, { type: "pickDice", dice: [...ui.dice] }), { class: "main", disabled: ui.dice.size > q.max })];
-      case "returnCards": return [h("p", {}, `Return up to ${q.max} card(s) to your hand.`), h("div", { class: "choices" }, x.discard.map((c) => cardButton(p, c, () => toggle(v, ui.cards, c.uid), selected(c.uid)))),
+      case "returnCards": return [h("p", {}, `Return up to ${tally(q.max, "card")} to your hand.`), h("div", { class: "choices" }, x.discard.map((c) => cardButton(p, c, () => toggle(v, ui.cards, c.uid), selected(c.uid)))),
         btn(`Return ${ui.cards.size}`, () => act(x.id, { type: "pickCards", cards: [...ui.cards] }), { class: "main", disabled: ui.cards.size > q.max })];
       case "choose": return pick(x.id);
     }

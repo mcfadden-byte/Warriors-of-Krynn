@@ -8,7 +8,7 @@ A pack is one JSON file with everything specific to your game. Copy `packs/demo.
 
 The checker names the exact location of each mistake. To play it, the host loads the file in the lobby. No redeploy is needed.
 
-Ids use lowercase letters, digits and dashes. Abilities are `str dex con int wis cha`. Lines are `foot missile mounted`. Sides are `alliance enemy`.
+Ids use lowercase letters, digits and dashes. Abilities are `str dex con int wis cha`. Lines are `infantry missile mounted`. Sides are `alliance enemy`.
 
 ## Enemy commander
 
@@ -52,7 +52,8 @@ Each scenario has `tiles` and `paths`.
 - A scenario's `tier` sets the stress limit (4, 5 or 6), the unit cards, and the class cards.
 - A class can have `veteran` and `legendary` sections, each with a `hand` and `powers`. Heroes keep the lower ones too.
 - A champion's `tier` decides what leaving its tile costs (1 stress at recruit, 2 above) and whether it stops movement (legendary only). `leaveStress` and `stop` override that.
-- `warEngines` holds cards with `crewed` and `uncrewed` effects. An engine is crewed while a champion is on its tile.
+- `warEngines` holds cards with `crewed` effects, used while a champion is on the engine's tile. Without one, the engine does nothing.
+- Champions arrive in three ways: on a tile from the start (`champion`), from an event's `now`, or from a key moment's `effects`.
 
 ## Unit cards
 
@@ -105,7 +106,7 @@ Each scenario has `tiles` and `paths`.
 | `addDice`, `rerollDice`, `addHits`, `ignoreDice` | amount (`addHits` also takes `"halfStress"`); `afterDice` cards only |
 | `activeFlank` | tile |
 | `champion` | tile (or `here`), champion (`random` picks one, `null` removes all) |
-| `warEngines` | none; every war engine acts |
+| `warEngines` | none; every war engine with a champion acts |
 | `warEngine` | tile, engine (`null` removes) |
 | `stopToken`, `wilderness` | tile, on |
 | `keepTactics` | side; use it on `battleStart` cards so it applies before lines fight |
@@ -126,4 +127,4 @@ To add a new kind of effect, add it to `Effect` in `types.ts`, `EFFECTS` in `val
 
 ## Rules
 
-Set `rules` on the pack or a scenario: `actionsPerTurn`, `maxStress`, `minHeroes`, `maxHeroes`, `lineCapacity`, `fireSpaces`, `respiteAmount`, `heroesAbsorb` (`false` stops heroes taking hits for units), `championLeaveStress`, `battleDie`, `skirmishDie`, `tacticTokens` (`spent` or `persist`), `startingTactics`.
+Set `rules` on the pack or a scenario: `actionsPerTurn`, `maxStress`, `minHeroes`, `maxHeroes`, `lineCapacity`, `fireSpaces`, `respiteAmount`, `heroesAbsorb` (`false` stops heroes taking hits for units), `championLeaveStress`, `battleDie`, `skirmishDie`, `tacticTokens` (`spent` or `persist`), `startingTactics`, `advanceUnits` (units per line that may move on after a win).

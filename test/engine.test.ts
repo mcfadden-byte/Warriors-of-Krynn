@@ -3,6 +3,7 @@ import demo from "../packs/demo.json";
 import { addHero, createGame, publicView, reduce } from "../src/engine/engine";
 import { attackerOf, byId, reachable, test as condition, tileOf, unitDeck, units } from "../src/engine/rules";
 import type { Action, Effect, Face, GameState, Line, Pack, Side, UnitCardDef } from "../src/engine/types";
+import { upgrade } from "../src/engine/migrate";
 import { validatePack } from "../src/engine/validate";
 
 const base = demo as unknown as Pack;
@@ -11,7 +12,7 @@ const party = [["f", "fighter"], ["w", "wizard"], ["c", "cleric"]].map(([id, cla
 /** A pack whose dice always show the given face, so results are exact. */
 function rigged(face: Face, edit?: (p: Pack) => void): Pack {
   const p = structuredClone(base);
-  p.rules = { battleDie: [face], skirmishDie: [{ line: "foot", commander: false }] };
+  p.rules = { battleDie: [face], skirmishDie: [{ line: "infantry", commander: false }] };
   edit?.(p);
   return p;
 }
@@ -53,7 +54,7 @@ describe("conflicts and encounters", () => {
     tile.objectives!.find((o) => o.id === "open-tomb")!.effects = [];
     tile.champion = [];
     const t = run(p, acting(p, (g) => { const x = g.tiles.find((y) => y.id === tile.id)!; x.champions = []; g.heroes[0].tile = tile.id; }), ["f", { type: "conflict", objective: "open-tomb", actions: 2, cards: [] }], ["f", { type: "pass" }]);
-    expect(t.log.join(" ")).toMatch(/success/);
+    expect(t.log.join(" ")).toMatch(/Success/);
     expect(t.heroes[0].equipment).toHaveLength(0);
   });
   const p = rigged("hit");
@@ -112,9 +113,9 @@ describe("ability cards", () => {
     expect(reduce(base, s, "f", { type: "playCard", uid: uid(s, "f", "constitution") }).heroes[0].stress).toBe(1);
   });
   it("Charisma refreshes 2 units, which may be in different lines", () => {
-    const s = acting(base, (g) => { g.turn.index = 2; g.heroes[2].tile = "ford"; g.heroes[2].hand = [{ uid: "cha", card: "charisma" }]; for (const l of ["foot", "missile"] as Line[]) Object.assign(line(g, "ford", "alliance", l), { ready: 1, shaken: 2 }); });
+    const s = acting(base, (g) => { g.turn.index = 2; g.heroes[2].tile = "ford"; g.heroes[2].hand = [{ uid: "cha", card: "charisma" }]; for (const l of ["infantry", "missile"] as Line[]) Object.assign(line(g, "ford", "alliance", l), { ready: 1, shaken: 2 }); });
     const t = run(base, s, ["c", { type: "playCard", uid: uid(s, "c", "charisma") }], ["c", { type: "choose", option: 0 }], ["c", { type: "choose", option: 1 }]);
-    expect(line(t, "ford", "alliance", "foot")).toMatchObject({ ready: 2, shaken: 1 });
+    expect(line(t, "ford", "alliance", "infantry")).toMatchObject({ ready: 2, shaken: 1 });
     expect(line(t, "ford", "alliance", "missile")).toMatchObject({ ready: 2, shaken: 1 });
     expect(t.turn.actions).toBe(4);
   });
@@ -155,9 +156,9 @@ describe("classes", () => {
     expect(s.secret.equipment).toHaveLength(before - 3);
 
     const p = rigged("miss");
-    s = solo(p, "sorcerer", "ford", (g) => { g.heroes[0].hand = [{ uid: "cha", card: "charisma" }]; Object.assign(line(g, "ford", "enemy", "foot"), { ready: 3, shaken: 3 }); g.secret.units.alliance.foot = ["alliance-foot-c"]; });
+    s = solo(p, "sorcerer", "ford", (g) => { g.heroes[0].hand = [{ uid: "cha", card: "charisma" }]; Object.assign(line(g, "ford", "enemy", "infantry"), { ready: 3, shaken: 3 }); g.secret.units.alliance.infantry = ["alliance-infantry-c"]; });
     s = run(p, s, ["f", { type: "endActions" }], use("fear", "cha"), ["f", { type: "choose", option: 0 }]);
-    expect(s.secret.unitDiscard.alliance.foot).toEqual(["alliance-foot-c"]); // 5 vs 3, so the Alliance attacks
+    expect(s.secret.unitDiscard.alliance.infantry).toEqual(["alliance-infantry-c"]); // 5 vs 3, so the Alliance attacks
   });
   it("Cleric: removes a unit and clears a hero's stress", () => {
     const p = rigged("miss");
@@ -203,26 +204,26 @@ describe("stress", () => {
 describe("battle", () => {
   it("lets the bigger line attack and gives ties to the enemy", () => {
     const s = start(base), t = tileOf(s, "west-bank");
-    expect(attackerOf(s, t, "foot")).toBe("enemy"); // 4 vs 4
+    expect(attackerOf(s, t, "infantry")).toBe("enemy"); // 4 vs 4
     expect(attackerOf(s, t, "missile")).toBe("alliance"); // 3 vs 2
-    line(s, "west-bank", "alliance", "foot").tactic = 1;
-    expect(attackerOf(s, t, "foot")).toBe("alliance");
+    line(s, "west-bank", "alliance", "infantry").tactic = 1;
+    expect(attackerOf(s, t, "infantry")).toBe("alliance");
   });
   const fightWith = (dice: number) => (p: Pack) => {
-    p.unitCards = [card("alliance", [{ do: "roll", dice, side: "enemy", line: "foot", where: "here" }]), card("enemy", [{ do: "roll", dice, side: "alliance", line: "foot", where: "here" }])];
+    p.unitCards = [card("alliance", [{ do: "roll", dice, side: "enemy", line: "infantry", where: "here" }]), card("enemy", [{ do: "roll", dice, side: "alliance", line: "infantry", where: "here" }])];
   };
   it("hits a barricade first, then shakes units, then removes them", () => {
     const p = rigged("double", fightWith(4)); // 8 hits
-    let s = acting(p, (g) => { line(g, "ford", "enemy", "foot").ready = 6; });
+    let s = acting(p, (g) => { line(g, "ford", "enemy", "infantry").ready = 6; });
     s = run(p, s, ["f", { type: "endActions" }], ["f", { type: "respite", stress: 0, cards: [] }]);
     // 1 barricade, 5 units shaken, 2 removed
-    expect(line(s, "ford", "alliance", "foot")).toMatchObject({ barricade: 0, ready: 0, shaken: 3 });
+    expect(line(s, "ford", "alliance", "infantry")).toMatchObject({ barricade: 0, ready: 0, shaken: 3 });
     expect(s.turn).toMatchObject({ index: 1, phase: "event" });
   });
   it("turns woe against the attacking line", () => {
     const p = rigged("woe", fightWith(2));
     const s = run(p, acting(p), ["f", { type: "endActions" }], ["f", { type: "respite", stress: 0, cards: [] }]);
-    expect(line(s, "ford", "enemy", "foot")).toMatchObject({ ready: 3, shaken: 2 });
+    expect(line(s, "ford", "enemy", "infantry")).toMatchObject({ ready: 3, shaken: 2 });
   });
   it("lets heroes on the flank absorb hits, and denies them respite", () => {
     const p = rigged("hit", fightWith(3));
@@ -231,10 +232,10 @@ describe("battle", () => {
     expect(t.prompt).toMatchObject({ kind: "absorb", n: 3 });
     t = reduce(p, t, "f", { type: "absorb", n: 2 });
     expect(t.heroes[0].stress).toBe(2);
-    expect(line(t, "ford", "alliance", "foot")).toMatchObject({ barricade: 0, ready: 5 });
+    expect(line(t, "ford", "alliance", "infantry")).toMatchObject({ barricade: 0, ready: 5 });
   });
   it("uses commanders only while they are ready, enemy first", () => {
-    const p = rigged("miss", (x) => { x.rules!.skirmishDie = [{ line: "foot", commander: true }]; });
+    const p = rigged("miss", (x) => { x.rules!.skirmishDie = [{ line: "infantry", commander: true }]; });
     const s = acting(p, (g) => { g.activeFlank = "east-ridge"; line(g, "east-ridge", "enemy", "missile").barricade = 0; });
     const t = run(p, s, ["f", { type: "endActions" }], ["f", { type: "respite", stress: 0, cards: [] }]);
     // The Bone Piper shakes Warden Sile before she can shoot.
@@ -244,46 +245,68 @@ describe("battle", () => {
   it("hands over a flank with no ready defenders and sends reinforcements on", () => {
     const p = rigged("miss");
     const s = acting(p, (g) => {
-      g.activeFlank = "west-bank"; line(g, "ford", "enemy", "foot").ready = 4;
-      for (const l of ["foot", "missile", "mounted"] as Line[]) Object.assign(line(g, "west-bank", "alliance", l), { ready: 0, shaken: 1 });
+      g.activeFlank = "west-bank"; line(g, "ford", "enemy", "infantry").ready = 4;
+      for (const l of ["infantry", "missile", "mounted"] as Line[]) Object.assign(line(g, "west-bank", "alliance", l), { ready: 0, shaken: 1 });
     });
-    const t = run(p, s, ["f", { type: "endActions" }], ["f", { type: "respite", stress: 0, cards: [] }]);
+    line(s, "west-bank", "enemy", "infantry").ready = 3;
+    let t = run(p, s, ...endTurn);
+    expect(t.prompt).toMatchObject({ heroes: ["enemy"], text: "Move up to 2 Infantry units from West Bank", options: [{ label: "2 to The Ford" }, { label: "1 to The Ford" }, { label: "Keep them here" }] });
+    t = run(p, t, ["enemy", { type: "choose", option: 0 }], ["enemy", { type: "choose", option: 1 }], ["enemy", { type: "choose", option: 2 }]);
+    expect(t.prompt).toBeNull();
+    expect(line(t, "west-bank", "enemy", "infantry").ready).toBe(1);
     expect(tileOf(t, "west-bank")).toMatchObject({ controlled: "enemy", stop: true, commanders: [] });
     expect(t.activeFlank).toBe("ford");
-    expect(line(t, "ford", "enemy", "foot").ready).toBe(5);
+    expect(["infantry", "missile", "mounted"].map((l) => line(t, "ford", "enemy", l as Line).ready - (l === "infantry" ? 4 : 3))).toEqual([2, 1, 0]);
     expect(tileOf(t, "ford").commanders.map((c) => c.id)).toContain("ash-reaver");
+  });
+  it("lets the victor split units between adjacent flanks, as far as there is room", () => {
+    const p = rigged("miss");
+    const s = acting(p, (g) => {
+      g.activeFlank = "ford"; g.secret.units.alliance.infantry = ["alliance-infantry-a"];
+      for (const l of ["infantry", "missile", "mounted"] as Line[]) { line(g, "ford", "enemy", l).ready = 0; line(g, "ford", "alliance", l).ready = l === "infantry" ? 3 : 0; }
+      Object.assign(line(g, "west-bank", "alliance", "infantry"), { ready: 5 });
+    });
+    let t = run(p, s, ...endTurn);
+    expect(t.prompt).toMatchObject({ heroes: ["f"], text: expect.stringMatching(/becomes active/) });
+    t = reduce(p, t, "f", { type: "choose", option: 0 });
+    const labels = (t.prompt as { options: { label: string }[] }).options.map((o) => o.label);
+    expect(labels).toHaveLength(5); // the full line has one space, so 2 can't go there
+    expect(labels).not.toContain("2 to West Bank");
+    const before = line(t, "east-ridge", "alliance", "infantry").ready;
+    t = reduce(p, t, "f", { type: "choose", option: labels.findIndex((l) => l.includes(",")) });
+    expect([line(t, "west-bank", "alliance", "infantry").ready, line(t, "east-ridge", "alliance", "infantry").ready - before, line(t, "ford", "alliance", "infantry").ready]).toEqual([6, 1, 1]);
   });
   it("ends when every flank is controlled, using the scenario's outcomes", () => {
     const p = rigged("miss");
     const s = acting(p, (g) => {
       for (const id of ["west-bank", "ford"]) tileOf(g, id).controlled = "alliance";
-      g.activeFlank = "east-ridge"; g.secret.units.alliance.foot = ["alliance-foot-c"];
-      for (const l of ["foot", "missile", "mounted"] as Line[]) line(g, "east-ridge", "enemy", l).ready = 0;
+      g.activeFlank = "east-ridge"; g.secret.units.alliance.infantry = ["alliance-infantry-c"];
+      for (const l of ["infantry", "missile", "mounted"] as Line[]) line(g, "east-ridge", "enemy", l).ready = 0;
     });
     const t = run(p, s, ["f", { type: "endActions" }], ["f", { type: "respite", stress: 0, cards: [] }]);
     expect(t.over).toMatchObject({ result: "win", text: "The river line holds." });
   });
 });
 
-const card = (side: Side, effects: Effect[]): UnitCardDef => ({ id: `${side}-x`, side, line: "foot", tier: "recruit", count: 1, text: "", effects });
+const card = (side: Side, effects: Effect[]): UnitCardDef => ({ id: `${side}-x`, side, line: "infantry", tier: "recruit", count: 1, text: "", effects });
 const endTurn: [string, Action][] = [["f", { type: "endActions" }], ["f", { type: "respite", stress: 0, cards: [] }]];
-/** Alliance foot attack 5 vs 3 at the Ford, with one known unit card. */
+/** Alliance Infantry attack 5 vs 3 at the Ford, with one known unit card. */
 const allied = (effects: Effect[], face: Face = "miss") => rigged(face, (p) => { p.unitCards = [card("alliance", effects)]; });
-const stronger = (p: Pack, edit?: (s: GameState) => void) => acting(p, (g) => { line(g, "ford", "enemy", "foot").ready = 3; edit?.(g); });
+const stronger = (p: Pack, edit?: (s: GameState) => void) => acting(p, (g) => { line(g, "ford", "enemy", "infantry").ready = 3; edit?.(g); });
 
 describe("unit cards", () => {
   const known = (id: string) => byId(base.unitCards, id).effects;
   it("builds a deck per side and line, adding higher tiers in later scenarios", () => {
     const sc = structuredClone(base.scenarios[0]);
-    const size = (side: Side) => unitDeck(base, sc, side, "foot").reduce((n, c) => n + c.count, 0);
+    const size = (side: Side) => unitDeck(base, sc, side, "infantry").reduce((n, c) => n + c.count, 0);
     expect([size("alliance"), size("enemy")]).toEqual([8, 8]);
     sc.tier = "veteran"; expect(size("alliance")).toBe(10);
     sc.tier = "legendary"; expect(size("alliance")).toBe(12);
   });
   it("draws from the attacker's own deck", () => {
-    const s = run(base, acting(base, (g) => { g.battle = null; g.rules.skirmishDie = [{ line: "foot", commander: false }]; g.secret.units.enemy.foot = ["enemy-foot-c"]; }), ...endTurn);
-    expect(s.secret.unitDiscard.enemy.foot).toEqual(["enemy-foot-c"]); // 5 vs 5: the enemy wins ties
-    expect(s.secret.unitDiscard.alliance.foot).toEqual([]);
+    const s = run(base, acting(base, (g) => { g.battle = null; g.rules.skirmishDie = [{ line: "infantry", commander: false }]; g.secret.units.enemy.infantry = ["enemy-infantry-c"]; }), ...endTurn);
+    expect(s.secret.unitDiscard.enemy.infantry).toEqual(["enemy-infantry-c"]); // 5 vs 5: the enemy wins ties
+    expect(s.secret.unitDiscard.alliance.infantry).toEqual([]);
   });
   it("offers a choice, then a line", () => {
     const p = allied(known("known-1"));
@@ -298,24 +321,25 @@ describe("unit cards", () => {
   it("applies hits equal to the strength difference, counting tactic tokens", () => {
     const p = allied(known("known-2"));
     // 5 units + 1 token vs 3 = 3 hits on 3 missile units.
-    const s = run(p, stronger(p, (g) => { line(g, "ford", "alliance", "foot").tactic = 1; }), ...endTurn, ["f", { type: "choose", option: 1 }]);
+    const s = run(p, stronger(p, (g) => { line(g, "ford", "alliance", "infantry").tactic = 1; }), ...endTurn, ["f", { type: "choose", option: 1 }]);
     expect(line(s, "ford", "enemy", "missile")).toMatchObject({ ready: 0, shaken: 3 });
   });
   it("turns woe on the attacking line even when the card targets another line", () => {
     const p = allied(known("known-3"), "woe");
     const s = run(p, stronger(p), ...endTurn);
-    expect(line(s, "ford", "alliance", "foot")).toMatchObject({ barricade: 0, ready: 3, shaken: 2 });
+    expect(line(s, "ford", "alliance", "infantry")).toMatchObject({ barricade: 0, ready: 3, shaken: 2 });
     expect(line(s, "ford", "enemy", "mounted").ready).toBe(3);
   });
   it("runs the scenario's own rule for special cards", () => {
     const p = allied([{ do: "special", id: "enemy-push" }]);
+    p.scenarios[0].special!.find((x) => x.id === "enemy-push")!.effects = [{ do: "champion", tile: "crossroads", champion: "grave-stalker" }];
     expect(tileOf(run(p, stronger(p), ...endTurn), "crossroads").champions).toEqual(["grave-stalker"]);
   });
 });
 
 describe("tokens", () => {
-  const withTokens = (g: GameState) => { for (const x of ["alliance", "enemy"] as Side[]) for (const l of ["foot", "missile"] as Line[]) line(g, "ford", x, l).tactic = 1; };
-  const tokens = (s: GameState) => (["alliance", "enemy"] as Side[]).map((x) => [line(s, "ford", x, "foot").tactic, line(s, "ford", x, "missile").tactic]);
+  const withTokens = (g: GameState) => { for (const x of ["alliance", "enemy"] as Side[]) for (const l of ["infantry", "missile"] as Line[]) line(g, "ford", x, l).tactic = 1; };
+  const tokens = (s: GameState) => (["alliance", "enemy"] as Side[]).map((x) => [line(s, "ford", x, "infantry").tactic, line(s, "ford", x, "missile").tactic]);
   it("removes tactic tokens only from the lines that fought", () => {
     const p = allied([]);
     expect(tokens(run(p, stronger(p, withTokens), ...endTurn))).toEqual([[0, 1], [0, 1]]);
@@ -331,14 +355,14 @@ describe("tokens", () => {
     p.scenarios[0].tiles[0].battle!.alliance.mounted = {};
     let s = createGame(p, "three-crossings", party, [1, 2, 3, 4]);
     s = reduce(p, s, "f", { type: "choose", option: 0 });
-    expect(s.prompt).toMatchObject({ options: [{ label: "foot" }, { label: "missile" }] });
+    expect(s.prompt).toMatchObject({ options: [{ label: "Infantry" }, { label: "Missile" }] });
     s = run(p, s, ["f", { type: "choose", option: 0 }], ["f", { type: "choose", option: 0 }], ["f", { type: "choose", option: 0 }]);
-    expect(line(s, "west-bank", "alliance", "foot").tactic).toBe(2);
+    expect(line(s, "west-bank", "alliance", "infantry").tactic).toBe(2);
     expect(s.prompt).toBeNull();
   });
   it("limits barricades to one per unit, and they block shaking", () => {
-    const token = allied([{ do: "token", token: "barricade", side: "enemy", line: "foot", amount: 9, where: "here" }, { do: "shakeUnits", side: "enemy", line: "foot", amount: 2, where: "here" }]);
-    expect(line(run(token, stronger(token), ...endTurn), "ford", "enemy", "foot")).toMatchObject({ ready: 3, shaken: 0, barricade: 3 });
+    const token = allied([{ do: "token", token: "barricade", side: "enemy", line: "infantry", amount: 9, where: "here" }, { do: "shakeUnits", side: "enemy", line: "infantry", amount: 2, where: "here" }]);
+    expect(line(run(token, stronger(token), ...endTurn), "ford", "enemy", "infantry")).toMatchObject({ ready: 3, shaken: 0, barricade: 3 });
   });
 });
 
@@ -348,14 +372,14 @@ describe("the enemy player", () => {
     const p = event(now);
     return [p, reduce(p, start(p, (g) => { g.secret.events = ["test"]; edit?.(g); }), "f", { type: "drawEvent" })];
   };
-  const fire = (side: Side): Effect => ({ do: "token", token: "fire", side, line: "foot", amount: 1, where: "active" });
+  const fire = (side: Side): Effect => ({ do: "token", token: "fire", side, line: "infantry", amount: 1, where: "active" });
 
   it("chooses which half of an allied line burns, removing the units there", () => {
     const [p, s] = drawn([fire("alliance")]);
     // 5 units spread over two halves: 3 and 2.
     expect(s.prompt).toMatchObject({ heroes: ["enemy"], options: [{ label: "The left half: 3 units there" }, { label: "The right half: 2 units there" }] });
     expect(() => reduce(p, s, "f", { type: "choose", option: 0 })).toThrow(/nothing to answer/);
-    const l = line(reduce(p, s, "enemy", { type: "choose", option: 0 }), "ford", "alliance", "foot");
+    const l = line(reduce(p, s, "enemy", { type: "choose", option: 0 }), "ford", "alliance", "infantry");
     expect(l).toMatchObject({ ready: 2, fire: 1, barricade: 0 }); // the barricade stood on the left
     expect(l.slots).toEqual(["f", "f", "f", "r", "r", ""]);
   });
@@ -370,7 +394,7 @@ describe("the enemy player", () => {
   });
   it("makes the choices on enemy commander cards, but not on allied ones", () => {
     const ask: Effect[] = [{ do: "hit", side: "alliance", line: "choose", amount: 1, where: "here" }];
-    const p = rigged("miss", (x) => { x.rules!.skirmishDie = [{ line: "foot", commander: true }]; for (const c of x.commanders) c.effects = c.id === "gate-breaker" || c.id === "marshal-tove" ? ask : []; });
+    const p = rigged("miss", (x) => { x.rules!.skirmishDie = [{ line: "infantry", commander: true }]; for (const c of x.commanders) c.effects = c.id === "gate-breaker" || c.id === "marshal-tove" ? ask : []; });
     let s = run(p, acting(p), ...endTurn);
     expect(s.prompt).toMatchObject({ heroes: ["enemy"] });
     s = reduce(p, s, "enemy", { type: "choose", option: 0 });
@@ -382,12 +406,12 @@ describe("the enemy player", () => {
     expect([by("enemy"), by("heroes")]).toEqual(["enemy", "f"]);
   });
   it("can't add units to burning spaces, and putting the fire out frees them", () => {
-    let [p, s] = drawn([fire("alliance"), { do: "addUnits", side: "alliance", line: "foot", amount: 6, where: "active" }]);
+    let [p, s] = drawn([fire("alliance"), { do: "addUnits", side: "alliance", line: "infantry", amount: 6, where: "active" }]);
     s = reduce(p, s, "enemy", { type: "choose", option: 1 });
-    expect(units(line(s, "ford", "alliance", "foot"))).toBe(3);
+    expect(units(line(s, "ford", "alliance", "infantry"))).toBe(3);
     s.heroes[0].tile = "ford";
-    s = reduce(p, s, "f", { type: "putOutFire", side: "alliance", line: "foot" });
-    expect(line(s, "ford", "alliance", "foot")).toMatchObject({ fire: 0, slots: ["R", "r", "r", "", "", ""] });
+    s = reduce(p, s, "f", { type: "putOutFire", side: "alliance", line: "infantry" });
+    expect(line(s, "ford", "alliance", "infantry")).toMatchObject({ fire: 0, slots: ["R", "r", "r", "", "", ""] });
   });
 });
 
@@ -399,12 +423,24 @@ describe("champions, war engines and event chains", () => {
   it("keeps drawing after a card that says to, and stops at one with a battle", () => {
     const [, s] = draw(() => {}, ["lull", "engines-stir", "engines-stir"], (g) => { tileOf(g, "mill").champions = ["grave-stalker"]; });
     expect(s.turn).toMatchObject({ phase: "action", event: "lull", actions: 4 });
-    // Crewed both times: the enemy foot line on every flank gains 2 tactic tokens.
-    expect(["west-bank", "ford", "east-ridge"].map((t) => line(s, t, "enemy", "foot").tactic)).toEqual([2, 2, 2]);
+    // A champion is there both times: the enemy Infantry line on every flank gains 2 tactic tokens.
+    expect(["west-bank", "ford", "east-ridge"].map((t) => line(s, t, "enemy", "infantry").tactic)).toEqual([2, 2, 2]);
   });
-  it("brings a champion to a war engine nobody crews", () => {
+  it("leaves a war engine idle without a champion", () => {
     const [, s] = draw(() => {}, ["lull", "engines-stir"]);
-    expect(tileOf(s, "mill").champions).toHaveLength(1);
+    expect(tileOf(s, "mill").champions).toHaveLength(0);
+    expect(["west-bank", "ford", "east-ridge"].map((t) => line(s, t, "enemy", "infantry").tactic)).toEqual([0, 0, 0]);
+    expect(s.log.join(" ")).toMatch(/no champion at Old Mill, so it does nothing/);
+  });
+  it("updates packs made before infantry had its name", () => {
+    const old = JSON.parse(JSON.stringify(base).replaceAll('"infantry"', '"foot"').replaceAll("Infantry line", "foot line")) as Pack;
+    Object.assign(old.warEngines![0], { text: "Crewed: add 1 token. Not crewed: a champion arrives.", uncrewed: [{ do: "champion", tile: "here", champion: "random" }] });
+    expect(validatePack(old).length).toBeGreaterThan(0);
+    const now = upgrade(old);
+    expect(validatePack(now)).toEqual([]);
+    expect(now.warEngines![0].text).toBe("Add 1 token.");
+    expect(now.unitCards).toEqual(base.unitCards);
+    expect(upgrade(base)).toEqual(base);
   });
   it("allows several champions on a tile, each costing stress and fought separately", () => {
     const p = rigged("double");
@@ -466,7 +502,7 @@ describe("going back", () => {
     expect(() => reduce(base, t, "f", { type: "back" })).toThrow(/nothing to go back to/);
   });
   it("steps back through nested menus and returns the card", () => {
-    const s = acting(base, (g) => { g.heroes[0].hand = [{ uid: "h", card: "strength" }]; g.heroes[0].equipment = [{ uid: "e", card: "signal-horn" }]; g.tiles.forEach((t) => { if (t.lines) Object.assign(t.lines.alliance.foot, { ready: 1, shaken: 2 }); }); });
+    const s = acting(base, (g) => { g.heroes[0].hand = [{ uid: "h", card: "strength" }]; g.heroes[0].equipment = [{ uid: "e", card: "signal-horn" }]; g.tiles.forEach((t) => { if (t.lines) Object.assign(t.lines.alliance.infantry, { ready: 1, shaken: 2 }); }); });
     let t = run(base, s, ["f", { type: "playCard", uid: "e" }], ["f", { type: "choose", option: 0 }]);
     expect(t.prompt).toMatchObject({ text: expect.stringMatching(/line/) });
     t = reduce(base, t, "f", { type: "back" });
@@ -496,7 +532,7 @@ describe("respite and absorbing", () => {
   it("only lets heroes absorb hits on the active flank, and only if the rules allow it", () => {
     const hit = (tile: string, allow = true) => {
       const p = structuredClone(base);
-      p.events.push({ id: "test", name: "Test", text: "", now: [{ do: "hit", side: "alliance", line: "foot", amount: 1, where: { tile } }], battle: "none" });
+      p.events.push({ id: "test", name: "Test", text: "", now: [{ do: "hit", side: "alliance", line: "infantry", amount: 1, where: { tile } }], battle: "none" });
       return reduce(p, start(p, (g) => { g.secret.events = ["test"]; g.heroes[1].tile = tile; g.rules.heroesAbsorb = allow; }), "f", { type: "drawEvent" }).prompt?.kind;
     };
     expect([hit("ford"), hit("west-bank"), hit("ford", false)]).toEqual(["absorb", undefined, undefined]);
@@ -524,7 +560,7 @@ describe("joining a game in progress", () => {
 describe("what players are shown", () => {
   const beats = (s: GameState) => s.beats!.map((b) => b.beat);
   it("lists a fight as card, dice, then results, in order", () => {
-    const p = allied([{ do: "roll", dice: 2, side: "enemy", line: "foot", where: "here" }], "hit");
+    const p = allied([{ do: "roll", dice: 2, side: "enemy", line: "infantry", where: "here" }], "hit");
     const got = beats(run(p, stronger(p), ...endTurn));
     expect(got.map((b) => b.kind)).toEqual(["battle", "card", "dice", "line"]);
     expect(got[1]).toMatchObject({ deck: "unit", side: "alliance", sub: "Strength: Alliance 5, Ashen Host 3" });
@@ -536,7 +572,7 @@ describe("what players are shown", () => {
     expect(s.beats!.map((b) => b.n)).toEqual(s.beats!.map((_, i) => i + 1));
   });
   it("skips a commander shaken by an earlier one", () => {
-    const p = rigged("miss", (x) => { x.rules!.skirmishDie = [{ line: "foot", commander: true }]; });
+    const p = rigged("miss", (x) => { x.rules!.skirmishDie = [{ line: "infantry", commander: true }]; });
     const s = run(p, acting(p, (g) => { g.activeFlank = "east-ridge"; g.heroes[0].tile = "mill"; }), ...endTurn);
     const shown = beats(s).flatMap((b) => (b.kind === "card" && b.deck === "commander" ? [b.title] : []));
     expect(shown).toEqual(["The Bone Piper"]);
@@ -566,7 +602,7 @@ describe("scenario content", () => {
     k = reduce(base, k, "f", { type: "drawEvent" });
     expect(k.prompt).toMatchObject({ kind: "choose" });
     k = reduce(base, k, "f", { type: "choose", option: 0 });
-    expect(line(k, "ford", "alliance", "foot").barricade).toBe(2);
+    expect(line(k, "ford", "alliance", "infantry").barricade).toBe(2);
     expect(k.turn.phase).toBe("action");
   });
   it("never sends decks or RNG state to players", () => {

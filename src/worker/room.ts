@@ -5,6 +5,7 @@ import { addHero, createGame, publicView, reduce } from "../engine/engine";
 import { ENEMY, RuleError, byId, currentHero, need, rulesFor } from "../engine/rules";
 import type { Rng } from "../engine/rng";
 import type { GameState, Pack } from "../engine/types";
+import { upgrade } from "../engine/migrate";
 import { validatePack } from "../engine/validate";
 import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 
@@ -34,8 +35,8 @@ export class Room extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.meta = await ctx.storage.get<Meta>("meta");
-      this.pack = (await ctx.storage.get<Pack>("pack")) ?? (demo as unknown as Pack);
-      this.game = (await ctx.storage.get<GameState>("game")) ?? null;
+      this.pack = upgrade(await ctx.storage.get<Pack>("pack")) ?? (demo as unknown as Pack);
+      this.game = upgrade(await ctx.storage.get<GameState>("game")) ?? null;
       // Games saved before tiles could hold several champions.
       for (const t of (this.game?.tiles ?? []) as (GameState["tiles"][number] & { champion?: string | null })[]) t.champions ??= t.champion ? [t.champion] : [];
     });
@@ -154,9 +155,9 @@ export class Room extends DurableObject<Env> {
           need(isHost, "Only the host can do that.");
           if (msg.t === "scenario") m.scenario = byId(this.pack.scenarios, msg.id).id;
           else if (msg.t === "pack") {
-            const problems = validatePack(msg.pack);
+            const sent = upgrade(msg.pack), problems = validatePack(sent);
             if (problems.length) return this.send(ws, { t: "error", message: "That pack has problems.", details: problems.slice(0, 20) });
-            this.pack = msg.pack as Pack;
+            this.pack = sent as Pack;
             m.packVersion++;
             m.scenario = this.pack.scenarios[0].id;
             m.seats = m.seats.filter((x) => this.pack.classes.some((c) => c.id === x.classId));

@@ -1,7 +1,8 @@
 import { LINES, type Line, type Pack, type PublicState, type Side, type Terrain, type TileDef } from "../engine/types";
-import { byId, currentHero, scenarioOf, battleStrength } from "../engine/rules";
+import { LINE_NAME, byId, cap, currentHero, scenarioOf, battleStrength } from "../engine/rules";
 import { slotsOf } from "../engine/lines";
 import { h, svg } from "./dom";
+import { sideName as nameOfSide } from "./view";
 
 // The board is one SVG. Tiles are polygons placed by their center and turned freely, like the pieces on a table.
 export type Pt = [number, number];
@@ -11,7 +12,7 @@ const TRAPEZOID: Pt[] = [[-101, -64], [101, -64], [84, 64], [-84, 64]];
 const HEXAGON: Pt[] = [[-62, -64], [62, -64], [100, 0], [62, 64], [-62, 64], [-100, 0]];
 const TERRAIN: Record<Terrain, string> = { field: "#34472f", forest: "#1f4030", rock: "#454549", water: "#27485a", road: "#4b4331", ruin: "#41394a" };
 const ICON: Record<Line, string> = {
-  foot: "M-9-8L-4-5H4L9-8V8L4 5H-4L-9 8Z", missile: "M-11 0L-5-8H9L5 0L9 8H-5Z", mounted: "M-10 0L-5-8H5L10 0L5 8H-5Z",
+  infantry: "M-9-8L-4-5H4L9-8V8L4 5H-4L-9 8Z", missile: "M-11 0L-5-8H9L5 0L9 8H-5Z", mounted: "M-10 0L-5-8H5L10 0L5 8H-5Z",
 };
 
 export const outline = (t: TileDef) => (t.kind === "battle" ? BATTLE : t.shape === "hexagon" ? HEXAGON : TRAPEZOID);
@@ -41,7 +42,7 @@ const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…
 
 export function board(p: Pack, s: PublicState, selected: string | null, reach: Set<string>, onSelect: (id: string) => void, changed: Set<string>, edit: { viewBox?: string; over?: SVGElement[] } = {}): HTMLElement {
   const sc = scenarioOf(p, s);
-  const sideName = (x: Side) => p.sideNames?.[x] ?? x;
+  const sideName = (x: Side) => nameOfSide(p, x);
 
   const lineRow = (t: TileDef, side: Side, line: Line, y: number): SVGElement[] => {
     const st = byId(s.tiles, t.id), l = st.lines![side][line], cap = s.rules.lineCapacity;
@@ -55,7 +56,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
     const fires: SVGElement[] = [], n = s.rules.fireSpaces;
     for (let i = 0; i < cap; i += n) if (spaces[i] === "f") {
       const x0 = at(i) - step / 2 + 2, x1 = at(Math.min(cap, i + n) - 1) + step / 2 - 2;
-      fires.push(svg("rect", { x: x0, y: y - 8, width: x1 - x0, height: 16, rx: 8, class: "fire" }), text("fire", (x0 + x1) / 2, y + 4, "fire-label"));
+      fires.push(svg("rect", { x: x0, y: y - 8, width: x1 - x0, height: 16, rx: 8, class: "fire" }), text("Fire", (x0 + x1) / 2, y + 4, "fire-label"));
     }
     return [...slots, ...fires,
       text(String(battleStrength(s, st, side, line)), -138, y + 4, `count ${side}`),
@@ -63,11 +64,11 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
   };
   const summary = (t: TileDef): string => {
     const st = byId(s.tiles, t.id);
-    const parts = [t.name, st.controlled ? `held by ${sideName(st.controlled)}` : "", s.activeFlank === t.id && !st.controlled ? "active flank" : "", st.stop ? "stop" : "", st.wilderness ? "wilderness" : "",
-      ...st.champions.map((c) => `champion ${byId(p.champions, c).name}`), st.warEngine ? `war engine ${byId(p.warEngines ?? [], st.warEngine).name}, ${st.champions.length ? "crewed" : "not crewed"}` : "", ...s.heroes.filter((x) => x.tile === t.id).map((x) => `${x.name} is here`)];
+    const parts = [t.name, st.controlled ? `Held by ${sideName(st.controlled)}` : "", s.activeFlank === t.id && !st.controlled ? "Active flank" : "", st.stop ? "Stop" : "", st.wilderness ? "Wilderness" : "",
+      ...st.champions.map((c) => `Champion: ${byId(p.champions, c).name}`), st.warEngine ? `War engine: ${byId(p.warEngines ?? [], st.warEngine).name}, ${st.champions.length ? "active" : "no champion"}` : "", ...s.heroes.filter((x) => x.tile === t.id).map((x) => `${x.name} is here`)];
     if (st.lines && !st.controlled) for (const side of ["alliance", "enemy"] as Side[]) for (const l of LINES) {
       const n = st.lines[side][l];
-      parts.push(`${sideName(side)} ${l}: ${n.ready} ready, ${n.shaken} shaken${n.barricade ? `, ${n.barricade} barricades` : ""}${n.tactic ? `, ${n.tactic} tactic tokens` : ""}${n.fire ? ", on fire" : ""}`);
+      parts.push(`${sideName(side)} ${LINE_NAME[l]}: ${n.ready} ready, ${n.shaken} shaken${n.barricade ? `, ${n.barricade} barricades` : ""}${n.tactic ? `, ${n.tactic} tactic tokens` : ""}${n.fire ? ", on fire" : ""}`);
     }
     return parts.filter(Boolean).join(". ");
   };
@@ -76,7 +77,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
   const tile = (t: TileDef): SVGElement => {
     const st = byId(s.tiles, t.id), battle = t.kind === "battle", active = s.activeFlank === t.id && !st.controlled;
     const inside: SVGElement[] = [];
-    const marks = [active && "active flank", st.stop && "stop", st.wilderness && "wilderness"].filter(Boolean).join(", ");
+    const marks = cap([active && "active flank", st.stop && "stop", st.wilderness && "wilderness"].filter(Boolean).join(", "));
     if (battle) {
       if (st.controlled) inside.push(text(t.name, 0, -14, "title big"), text(`Held by ${sideName(st.controlled)}`, 0, 14, `held ${st.controlled}`));
       else {
@@ -84,7 +85,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
           const names = st.commanders.filter((c) => byId(p.commanders, c.id).side === side);
           names.forEach((c, i) => inside.push(text(short(byId(p.commanders, c.id).name, 28 / names.length), (i - (names.length - 1) / 2) * (260 / names.length), side === "enemy" ? -111 : 107, `commander ${side}${c.ready ? "" : " off"}`)));
         }
-        (["mounted", "missile", "foot"] as Line[]).forEach((l, i) => inside.push(...lineRow(t, "enemy", l, -90 + i * 25)));
+        (["mounted", "missile", "infantry"] as Line[]).forEach((l, i) => inside.push(...lineRow(t, "enemy", l, -90 + i * 25)));
         LINES.forEach((l, i) => inside.push(...lineRow(t, "alliance", l, 34 + i * 25)));
         inside.push(text(t.name, 0, marks ? -6 : 3, "title"));
       }
@@ -98,7 +99,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
         rows.push(svg("rect", { x: -78, y: y - 13, width: 156, height: 19, rx: 9.5, class: "champion" }), text(`${short(c.name, 17)} ${c.difficulty} ${c.ability.toUpperCase()}`, 0, y + 1, "champion-label"));
         y += 20;
       }
-      if (st.warEngine) { rows.push(text(short(`${byId(p.warEngines ?? [], st.warEngine).name} (${st.champions.length ? "crewed" : "not crewed"})`, 27), 0, y, "note engine")); y += 15; }
+      if (st.warEngine) { rows.push(text(short(`${byId(p.warEngines ?? [], st.warEngine).name} (${st.champions.length ? "active" : "no champion"})`, 27), 0, y, "note engine")); y += 15; }
       if (t.power) { rows.push(text(short(`${t.power.name}, ${t.power.cost} ${t.power.ability.toUpperCase()}`, 27), 0, y, "note")); y += 15; }
       for (const o of t.objectives ?? []) { rows.push(text(short(st.done.includes(o.id) ? `${o.name} (done)` : `${o.name}, ${o.difficulty} ${o.ability.toUpperCase()}`, 27), 0, y, "note")); y += 15; }
       inside.push(...rows);

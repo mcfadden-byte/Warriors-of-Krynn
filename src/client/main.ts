@@ -1,5 +1,5 @@
 import type { Pack, PublicState } from "../engine/types";
-import { ENEMY, MAX_KEY_MOMENT, byId, classAt, leaveCost, stopsMovement, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
+import { ENEMY, MAX_KEY_MOMENT, byId, cap, tally, words, classAt, leaveCost, stopsMovement, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
 import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 import { board } from "./board";
 import { PACK_KEY, PLAY_KEY } from "./keys";
@@ -120,7 +120,7 @@ const field = (key: "name" | "code" | "heroName", label: string, max: number) =>
 
 function home() {
   return h("div", { class: "lobby" },
-    h("h1", {}, "Battle Lines"), h("p", { class: "muted" }, "Cooperative battles for 3 to 5 heroes. One player can run several heroes."),
+    h("h1", {}, "Warriors of Krynn"), h("p", { class: "muted" }, "Cooperative battles for 3 to 5 heroes. One player can run several heroes."),
     h("div", { class: "panel stack" }, field("name", "Your name", 24),
       code() ? btn(`Join room ${code()}`, join, { class: "main" }) : [
         btn("Create a room", createRoom, { class: "main" }),
@@ -146,7 +146,7 @@ function lobbyView(p: Pack, l: Lobby) {
   return h("div", { class: "lobby" },
     h("h1", {}, "Muster"),
     h("div", { class: "panel row" }, h("span", { class: "code" }, l.code), btn("Copy invite link", () => navigator.clipboard.writeText(location.href).then(() => toast("Link copied."), () => toast(location.href, 15000)))),
-    h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), sc.goal && h("p", {}, `Goal: ${sc.goal}`), h("p", { class: "small muted" }, `${(sc.tier ?? "recruit").replace(/^./, (c) => c.toUpperCase())} tier. Pack: ${p.name}`),
+    h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), sc.goal && h("p", {}, `Goal: ${sc.goal}`), h("p", { class: "small muted" }, `${cap(sc.tier ?? "recruit")} tier. Pack: ${p.name}`),
       host && p.scenarios.length > 1 && selectBox("scenario", "Scenario", p.scenarios, l.scenario, (id) => send({ t: "scenario", id })),
       host && h("label", { class: "stack small" }, "Load a custom pack (JSON)", h("input", { type: "file", accept: ".json,application/json", onchange: upload })),
       host && h("div", { class: "row" }, store.get(PACK_KEY) && btn("Use my pack from the editor", useEdited), h("a", { href: "/editor" }, "Open the scenario editor"))),
@@ -206,7 +206,7 @@ function game(p: Pack, s: PublicState) {
     render();
   };
   const event = s.turn.event && byId(p.events, s.turn.event), sc = byId(p.scenarios, s.scenario), others = s.heroes.filter((x) => !seats.has(x.id));
-  const status = s.over ? "The scenario is over." : v.busy ? "" : q ? `Waiting for ${q.heroes.map((id) => nameOf(v, id)).join(", ")}` : `${cur.name}: ${{ event: "draw an event card", action: "take actions", respite: "take a respite", battle: "battle" }[s.turn.phase]}`;
+  const status = s.over ? "The scenario is over." : v.busy ? "" : q ? `Waiting for ${q.heroes.map((id) => nameOf(v, id)).join(", ")}` : `${cur.name}: ${{ event: "Draw an event card", action: "Take actions", respite: "Take a respite", battle: "Battle" }[s.turn.phase]}`;
   const panels = [...mine].sort((a, b) => Number(b === cur) - Number(a === cur)); // the acting hero comes first
   draw(v);
   return h("div", { class: "game" },
@@ -216,7 +216,7 @@ function game(p: Pack, s: PublicState) {
       requests(p, lobby!),
       ui.tile && tileInfo(p, s, ui.tile),
       event && h("div", { class: "panel" }, h("h2", {}, event.name), h("p", {}, event.text), h("p", { class: "small muted" }, event.battle === "draw-again" ? "Reveals another event." : event.battle === "none" ? "No battle this turn." : `Ends with ${event.battle === "all-out" ? "an all-out battle" : "a skirmish"}.`)),
-      (sc.goal || Object.keys(s.flags).length > 0) && h("div", { class: "panel" }, h("h2", {}, sc.goal ? "Goal" : "Scenario"), sc.goal && h("p", {}, sc.goal), Object.entries(s.flags).map(([k, n]) => h("p", {}, `${k}: ${n}`))),
+      (sc.goal || Object.keys(s.flags).length > 0) && h("div", { class: "panel" }, h("h2", {}, sc.goal ? "Goal" : "Scenario"), sc.goal && h("p", {}, sc.goal), Object.entries(s.flags).map(([k, n]) => h("p", {}, `${words(k)}: ${n}`))),
       others.length > 0 && h("div", { class: "panel stack" }, h("h2", {}, "Other heroes"), others.map((x) => allyRow(v, x))),
       h("div", { class: "panel stack" }, h("h2", {}, "Players"), roles(p, lobby!),
         s.heroes.length < s.rules.maxHeroes && !s.over && [h("h3", {}, "Add a hero"), heroForm(p)]),
@@ -236,11 +236,11 @@ function tileInfo(p: Pack, s: PublicState, id: string) {
   const t = tileDef(p, s, id), st = tileOf(s, id);
   return h("div", { class: "panel stack small" }, h("h2", {}, t.name),
     st.champions.map((id) => { const c = byId(p.champions, id); return h("p", {}, `${c.name}: ${c.ability.toUpperCase()} conflict, difficulty ${c.difficulty}. Leaving costs ${leaveCost(s.rules, c)} stress.${stopsMovement(c) ? " Stops movement." : ""} ${c.text ?? ""}`); }),
-    st.warEngine && (() => { const e = byId(p.warEngines ?? [], st.warEngine!); return h("p", { class: "enemy-text" }, `${e.name} (war engine, ${st.champions.length ? "crewed" : "not crewed"}): ${e.text}`); })(),
-    t.power && h("p", {}, `${t.power.name}: ${t.power.text} Costs ${t.power.cost} actions (${t.power.ability.toUpperCase()}).`),
-    t.objectives?.map((o) => h("p", {}, `${o.name}: ${o.text} ${o.ability.toUpperCase()}, ${o.kind === "conflict" ? `difficulty ${o.difficulty}` : `costs ${o.difficulty} actions`}.`)),
-    st.commanders.map((c) => { const d = byId(p.commanders, c.id); return h("p", { class: `${d.side}-text` }, `${d.name}${c.ready ? "" : " (shaken)"}: ${d.text}${d.refresh ? ` Refresh: ${d.refresh.cost} actions (${d.refresh.ability.toUpperCase()}).` : ""}`); }),
-    !!t.tags?.length && h("p", { class: "muted" }, t.tags.join(", ")));
+    st.warEngine && (() => { const e = byId(p.warEngines ?? [], st.warEngine!); return h("p", { class: "enemy-text" }, `${e.name} (war engine, ${st.champions.length ? "active" : "does nothing without a champion"}): ${e.text}`); })(),
+    t.power && h("p", {}, `${t.power.name}: ${t.power.text} Costs ${tally(t.power.cost, "action")} (${t.power.ability.toUpperCase()}).`),
+    t.objectives?.map((o) => h("p", {}, `${o.name}: ${o.text} ${o.ability.toUpperCase()}, ${o.kind === "conflict" ? `difficulty ${o.difficulty}` : `costs ${tally(o.difficulty, "action")}`}.`)),
+    st.commanders.map((c) => { const d = byId(p.commanders, c.id); return h("p", { class: `${d.side}-text` }, `${d.name}${c.ready ? "" : " (shaken)"}: ${d.text}${d.refresh ? ` Refresh: ${tally(d.refresh.cost, "action")} (${d.refresh.ability.toUpperCase()}).` : ""}`); }),
+    !!t.tags?.length && h("p", { class: "muted" }, cap(t.tags.join(", "))));
 }
 
 render();

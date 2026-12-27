@@ -61,6 +61,11 @@ export const refresh = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) =
 export const shake = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => change(a, n, [["r", "s"]]));
 /** Direct removal ignores the barricade, which goes too. */
 export const remove = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => change(a, n, [["s", ""], ["S", ""], ["r", ""], ["R", ""]]));
+/** Takes up to n units off a line to move them elsewhere, ready ones first. Barricades stay behind. */
+export const take = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => {
+  const ready = change(a, n, [["r", ""], ["R", ""]]);
+  return { ready, shaken: change(a, n - ready, [["s", ""], ["S", ""]]) };
+});
 export const barricade = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => (n < 0 ? -change(a, -n, [["S", "s"], ["R", "r"]]) : change(a, n, [["r", "R"], ["s", "S"]])));
 /** Barricades fall first, then ready units are shaken, then shaken units are removed. */
 export const takeHits = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => {

@@ -1,4 +1,4 @@
-import type { Action, Hero, Pack, PublicState } from "../engine/types";
+import type { Action, Hero, Pack, PublicState, Side } from "../engine/types";
 import { ENEMY, byId } from "../engine/rules";
 import type { ClientMessage, Lobby } from "../protocol";
 
@@ -21,6 +21,7 @@ export interface View {
   render: () => void;
 }
 
-export const enemyName = (p: Pack) => p.sideNames?.enemy ?? "Enemy";
+export const sideName = (p: Pack, s: Side) => p.sideNames?.[s] ?? (s === "enemy" ? "Enemy" : "Alliance");
+export const enemyName = (p: Pack) => sideName(p, "enemy");
 /** The name of whoever must answer: a hero, or the enemy side. */
 export const nameOf = (v: View, id: string) => (id === ENEMY ? enemyName(v.p) : byId(v.s.heroes, id).name);

@@ -46,7 +46,7 @@
     { "id": "fighter", "name": "Fighter", "mastered": ["str", "con"], "hand": ["strength", "strength", "dexterity", "constitution"], "powers": [
       {"id": "cleave", "name": "Cleave", "ability": "str", "timing": "action", "text": "Roll 3 dice against an enemy line here.", "effects": [{"do": "roll", "dice": 3, "side": "enemy", "line": "choose", "where": "here"}]},
       {"id": "press-the-attack", "name": "Press the Attack", "ability": "str", "timing": "afterDice", "text": "Roll 2 more dice.", "effects": [{"do": "addDice", "amount": 2}]},
-      {"id": "hold-the-line", "name": "Hold the Line", "ability": "con", "timing": "battleStart", "text": "Refresh 2 allied foot units here.", "effects": [{"do": "refreshUnits", "side": "alliance", "line": "foot", "amount": 2, "where": "here"}]}],
+      {"id": "hold-the-line", "name": "Hold the Line", "ability": "con", "timing": "battleStart", "text": "Refresh 2 allied Infantry units here.", "effects": [{"do": "refreshUnits", "side": "alliance", "line": "infantry", "amount": 2, "where": "here"}]}],
       "veteran": { "hand": ["strength", "constitution"], "powers": [] }, "legendary": { "hand": ["strength", "constitution"], "powers": [] } },
     { "id": "monk", "name": "Monk", "mastered": ["dex", "wis"], "hand": ["dexterity", "dexterity", "wisdom", "strength"], "powers": [
       {"id": "fleet-of-foot", "name": "Fleet of Foot", "ability": "dex", "timing": "free", "text": "Gain 2 actions.", "effects": [{"do": "gainActions", "amount": 2}]},
@@ -86,12 +86,12 @@
   ],
 
   "commanders": [
-    { "id": "captain-orrel", "name": "Captain Orrel", "side": "alliance", "text": "Refresh 1 allied foot unit.", "effects": [{ "do": "refreshUnits", "side": "alliance", "line": "foot", "amount": 1, "where": "here" }], "refresh": { "ability": "cha", "cost": 3 } },
-    { "id": "warden-sile", "name": "Warden Sile", "side": "alliance", "text": "1 hit to the enemy missile line.", "effects": [{ "do": "hit", "side": "enemy", "line": "missile", "amount": 1, "where": "here" }], "refresh": { "ability": "wis", "cost": 3 } },
-    { "id": "marshal-tove", "name": "Marshal Tove", "side": "alliance", "text": "Add 1 allied mounted unit.", "effects": [{ "do": "addUnits", "side": "alliance", "line": "mounted", "amount": 1, "where": "here" }], "refresh": { "ability": "str", "cost": 3 } },
-    { "id": "ash-reaver", "name": "The Ash Reaver", "side": "enemy", "text": "Roll 2 dice against the allied foot line.", "effects": [{ "do": "roll", "dice": 2, "side": "alliance", "line": "foot", "where": "here" }] },
+    { "id": "captain-orrel", "name": "Captain Orrel", "side": "alliance", "text": "Refresh 1 allied Infantry unit.", "effects": [{ "do": "refreshUnits", "side": "alliance", "line": "infantry", "amount": 1, "where": "here" }], "refresh": { "ability": "cha", "cost": 3 } },
+    { "id": "warden-sile", "name": "Warden Sile", "side": "alliance", "text": "1 hit to the enemy Missile line.", "effects": [{ "do": "hit", "side": "enemy", "line": "missile", "amount": 1, "where": "here" }], "refresh": { "ability": "wis", "cost": 3 } },
+    { "id": "marshal-tove", "name": "Marshal Tove", "side": "alliance", "text": "Add 1 allied Mounted unit.", "effects": [{ "do": "addUnits", "side": "alliance", "line": "mounted", "amount": 1, "where": "here" }], "refresh": { "ability": "str", "cost": 3 } },
+    { "id": "ash-reaver", "name": "The Ash Reaver", "side": "enemy", "text": "Roll 2 dice against the allied Infantry line.", "effects": [{ "do": "roll", "dice": 2, "side": "alliance", "line": "infantry", "where": "here" }] },
     { "id": "bone-piper", "name": "The Bone Piper", "side": "enemy", "text": "Shake the allied commander.", "effects": [{ "do": "commander", "side": "alliance", "set": "shaken", "where": "here" }] },
-    { "id": "gate-breaker", "name": "The Gate Breaker", "side": "enemy", "text": "Add 1 enemy mounted unit. Heroes here take 1 stress.", "effects": [{ "do": "addUnits", "side": "enemy", "line": "mounted", "amount": 1, "where": "here" }, { "do": "stress", "who": "here", "amount": 1 }] }
+    { "id": "gate-breaker", "name": "The Gate Breaker", "side": "enemy", "text": "Add 1 enemy Mounted unit. Heroes here take 1 stress.", "effects": [{ "do": "addUnits", "side": "enemy", "line": "mounted", "amount": 1, "where": "here" }, { "do": "stress", "who": "here", "amount": 1 }] }
   ],
 
   "champions": [
@@ -100,53 +100,53 @@
   ],
 
   "warEngines": [
-    { "id": "siege-drums", "name": "Siege Drums", "tier": "recruit", "text": "Crewed: add 1 tactic token to the enemy foot line on every flank. Not crewed: a random champion arrives here.", "crewed": [{ "do": "token", "token": "tactic", "side": "enemy", "line": "foot", "amount": 1, "where": "all" }], "uncrewed": [{ "do": "champion", "tile": "here", "champion": "random" }] }
+    { "id": "siege-drums", "name": "Siege Drums", "tier": "recruit", "text": "Add 1 tactic token to the enemy Infantry line on every flank.", "crewed": [{ "do": "token", "token": "tactic", "side": "enemy", "line": "infantry", "amount": 1, "where": "all" }] }
   ],
 
   "unitCards": [
-    {"id": "known-1", "side": "alliance", "line": "foot", "tier": "recruit", "count": 1, "text": "Choose one: apply 2 hits to any line, or shake the enemy commander.", "effects": [{"do": "choose", "prompt": "Choose one", "options": [{"label": "2 hits to any line", "effects": [{"do": "hit", "side": "enemy", "line": "choose", "amount": 2, "where": "here"}]}, {"label": "Shake the enemy commander", "effects": [{"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]}]}]},
-    {"id": "alliance-foot-special", "side": "alliance", "line": "foot", "tier": "recruit", "count": 1, "text": "Follow this scenario's special rule.", "effects": [{"do": "special", "id": "alliance-push"}]},
-    {"id": "alliance-foot-a", "side": "alliance", "line": "foot", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the foot line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "foot", "where": "here"}]},
-    {"id": "alliance-foot-b", "side": "alliance", "line": "foot", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the mounted line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "mounted", "where": "here"}]},
-    {"id": "alliance-foot-c", "side": "alliance", "line": "foot", "tier": "recruit", "count": 1, "text": "Apply 1 hit to the foot line.", "effects": [{"do": "hit", "side": "enemy", "line": "foot", "amount": 1, "where": "here"}]},
-    {"id": "alliance-foot-vet", "side": "alliance", "line": "foot", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the foot line.", "effects": [{"do": "roll", "dice": 4, "side": "enemy", "line": "foot", "where": "here"}]},
-    {"id": "alliance-foot-leg", "side": "alliance", "line": "foot", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the foot line and shake the opposing commander.", "effects": [{"do": "hit", "side": "enemy", "line": "foot", "amount": 2, "where": "here"}, {"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]},
-    {"id": "known-2", "side": "alliance", "line": "missile", "tier": "recruit", "count": 1, "text": "Choose one: apply 1 hit to the missile line, apply hits to the missile line equal to the difference in combat strength, or shake the enemy commander.", "effects": [{"do": "choose", "prompt": "Choose one", "options": [{"label": "1 hit to the missile line", "effects": [{"do": "hit", "side": "enemy", "line": "missile", "amount": 1, "where": "here"}]}, {"label": "Hits to the missile line equal to the difference", "effects": [{"do": "hit", "side": "enemy", "line": "missile", "amount": "strengthDifference", "where": "here"}]}, {"label": "Shake the enemy commander", "effects": [{"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]}]}]},
-    {"id": "alliance-missile-a", "side": "alliance", "line": "missile", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the missile line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "missile", "where": "here"}]},
-    {"id": "alliance-missile-b", "side": "alliance", "line": "missile", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the foot line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "foot", "where": "here"}]},
-    {"id": "alliance-missile-c", "side": "alliance", "line": "missile", "tier": "recruit", "count": 2, "text": "Apply 1 hit to the missile line.", "effects": [{"do": "hit", "side": "enemy", "line": "missile", "amount": 1, "where": "here"}]},
-    {"id": "alliance-missile-vet", "side": "alliance", "line": "missile", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the missile line.", "effects": [{"do": "roll", "dice": 4, "side": "enemy", "line": "missile", "where": "here"}]},
-    {"id": "alliance-missile-leg", "side": "alliance", "line": "missile", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the missile line and shake the opposing commander.", "effects": [{"do": "hit", "side": "enemy", "line": "missile", "amount": 2, "where": "here"}, {"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]},
-    {"id": "known-3", "side": "alliance", "line": "mounted", "tier": "recruit", "count": 1, "text": "Roll 3 battle dice. Apply hits to the mounted line.", "effects": [{"do": "roll", "dice": 3, "side": "enemy", "line": "mounted", "where": "here"}]},
-    {"id": "alliance-mounted-a", "side": "alliance", "line": "mounted", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the mounted line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "mounted", "where": "here"}]},
-    {"id": "alliance-mounted-b", "side": "alliance", "line": "mounted", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the missile line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "missile", "where": "here"}]},
-    {"id": "alliance-mounted-c", "side": "alliance", "line": "mounted", "tier": "recruit", "count": 2, "text": "Apply 1 hit to the mounted line.", "effects": [{"do": "hit", "side": "enemy", "line": "mounted", "amount": 1, "where": "here"}]},
-    {"id": "alliance-mounted-vet", "side": "alliance", "line": "mounted", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the mounted line.", "effects": [{"do": "roll", "dice": 4, "side": "enemy", "line": "mounted", "where": "here"}]},
-    {"id": "alliance-mounted-leg", "side": "alliance", "line": "mounted", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the mounted line and shake the opposing commander.", "effects": [{"do": "hit", "side": "enemy", "line": "mounted", "amount": 2, "where": "here"}, {"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]},
-    {"id": "enemy-foot-special", "side": "enemy", "line": "foot", "tier": "recruit", "count": 1, "text": "Follow this scenario's special rule.", "effects": [{"do": "special", "id": "enemy-push"}]},
-    {"id": "enemy-foot-a", "side": "enemy", "line": "foot", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the foot line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "foot", "where": "here"}]},
-    {"id": "enemy-foot-b", "side": "enemy", "line": "foot", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the mounted line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "mounted", "where": "here"}]},
-    {"id": "enemy-foot-c", "side": "enemy", "line": "foot", "tier": "recruit", "count": 2, "text": "Apply 1 hit to the foot line.", "effects": [{"do": "hit", "side": "alliance", "line": "foot", "amount": 1, "where": "here"}]},
-    {"id": "enemy-foot-vet", "side": "enemy", "line": "foot", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the foot line.", "effects": [{"do": "roll", "dice": 4, "side": "alliance", "line": "foot", "where": "here"}]},
-    {"id": "enemy-foot-leg", "side": "enemy", "line": "foot", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the foot line and shake the opposing commander.", "effects": [{"do": "hit", "side": "alliance", "line": "foot", "amount": 2, "where": "here"}, {"do": "commander", "side": "alliance", "set": "shaken", "where": "here"}]},
-    {"id": "enemy-missile-a", "side": "enemy", "line": "missile", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the missile line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "missile", "where": "here"}]},
-    {"id": "enemy-missile-b", "side": "enemy", "line": "missile", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the foot line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "foot", "where": "here"}]},
-    {"id": "enemy-missile-c", "side": "enemy", "line": "missile", "tier": "recruit", "count": 3, "text": "Apply 1 hit to the missile line.", "effects": [{"do": "hit", "side": "alliance", "line": "missile", "amount": 1, "where": "here"}]},
-    {"id": "enemy-missile-vet", "side": "enemy", "line": "missile", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the missile line.", "effects": [{"do": "roll", "dice": 4, "side": "alliance", "line": "missile", "where": "here"}]},
-    {"id": "enemy-missile-leg", "side": "enemy", "line": "missile", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the missile line and shake the opposing commander.", "effects": [{"do": "hit", "side": "alliance", "line": "missile", "amount": 2, "where": "here"}, {"do": "commander", "side": "alliance", "set": "shaken", "where": "here"}]},
-    {"id": "enemy-mounted-a", "side": "enemy", "line": "mounted", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the mounted line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "mounted", "where": "here"}]},
-    {"id": "enemy-mounted-b", "side": "enemy", "line": "mounted", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the missile line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "missile", "where": "here"}]},
-    {"id": "enemy-mounted-c", "side": "enemy", "line": "mounted", "tier": "recruit", "count": 3, "text": "Apply 1 hit to the mounted line.", "effects": [{"do": "hit", "side": "alliance", "line": "mounted", "amount": 1, "where": "here"}]},
-    {"id": "enemy-mounted-vet", "side": "enemy", "line": "mounted", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the mounted line.", "effects": [{"do": "roll", "dice": 4, "side": "alliance", "line": "mounted", "where": "here"}]},
-    {"id": "enemy-mounted-leg", "side": "enemy", "line": "mounted", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the mounted line and shake the opposing commander.", "effects": [{"do": "hit", "side": "alliance", "line": "mounted", "amount": 2, "where": "here"}, {"do": "commander", "side": "alliance", "set": "shaken", "where": "here"}]}
+    {"id": "known-1", "side": "alliance", "line": "infantry", "tier": "recruit", "count": 1, "text": "Choose one: apply 2 hits to any line, or shake the enemy commander.", "effects": [{"do": "choose", "prompt": "Choose one", "options": [{"label": "2 hits to any line", "effects": [{"do": "hit", "side": "enemy", "line": "choose", "amount": 2, "where": "here"}]}, {"label": "Shake the enemy commander", "effects": [{"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]}]}]},
+    {"id": "alliance-infantry-special", "side": "alliance", "line": "infantry", "tier": "recruit", "count": 1, "text": "Follow this scenario's special rule.", "effects": [{"do": "special", "id": "alliance-push"}]},
+    {"id": "alliance-infantry-a", "side": "alliance", "line": "infantry", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the Infantry line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "infantry", "where": "here"}]},
+    {"id": "alliance-infantry-b", "side": "alliance", "line": "infantry", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the Mounted line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "mounted", "where": "here"}]},
+    {"id": "alliance-infantry-c", "side": "alliance", "line": "infantry", "tier": "recruit", "count": 1, "text": "Apply 1 hit to the Infantry line.", "effects": [{"do": "hit", "side": "enemy", "line": "infantry", "amount": 1, "where": "here"}]},
+    {"id": "alliance-infantry-vet", "side": "alliance", "line": "infantry", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the Infantry line.", "effects": [{"do": "roll", "dice": 4, "side": "enemy", "line": "infantry", "where": "here"}]},
+    {"id": "alliance-infantry-leg", "side": "alliance", "line": "infantry", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the Infantry line and shake the opposing commander.", "effects": [{"do": "hit", "side": "enemy", "line": "infantry", "amount": 2, "where": "here"}, {"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]},
+    {"id": "known-2", "side": "alliance", "line": "missile", "tier": "recruit", "count": 1, "text": "Choose one: apply 1 hit to the Missile line, apply hits to the Missile line equal to the difference in combat strength, or shake the enemy commander.", "effects": [{"do": "choose", "prompt": "Choose one", "options": [{"label": "1 hit to the Missile line", "effects": [{"do": "hit", "side": "enemy", "line": "missile", "amount": 1, "where": "here"}]}, {"label": "Hits to the Missile line equal to the difference", "effects": [{"do": "hit", "side": "enemy", "line": "missile", "amount": "strengthDifference", "where": "here"}]}, {"label": "Shake the enemy commander", "effects": [{"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]}]}]},
+    {"id": "alliance-missile-a", "side": "alliance", "line": "missile", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the Missile line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "missile", "where": "here"}]},
+    {"id": "alliance-missile-b", "side": "alliance", "line": "missile", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the Infantry line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "infantry", "where": "here"}]},
+    {"id": "alliance-missile-c", "side": "alliance", "line": "missile", "tier": "recruit", "count": 2, "text": "Apply 1 hit to the Missile line.", "effects": [{"do": "hit", "side": "enemy", "line": "missile", "amount": 1, "where": "here"}]},
+    {"id": "alliance-missile-vet", "side": "alliance", "line": "missile", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the Missile line.", "effects": [{"do": "roll", "dice": 4, "side": "enemy", "line": "missile", "where": "here"}]},
+    {"id": "alliance-missile-leg", "side": "alliance", "line": "missile", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the Missile line and shake the opposing commander.", "effects": [{"do": "hit", "side": "enemy", "line": "missile", "amount": 2, "where": "here"}, {"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]},
+    {"id": "known-3", "side": "alliance", "line": "mounted", "tier": "recruit", "count": 1, "text": "Roll 3 battle dice. Apply hits to the Mounted line.", "effects": [{"do": "roll", "dice": 3, "side": "enemy", "line": "mounted", "where": "here"}]},
+    {"id": "alliance-mounted-a", "side": "alliance", "line": "mounted", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the Mounted line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "mounted", "where": "here"}]},
+    {"id": "alliance-mounted-b", "side": "alliance", "line": "mounted", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the Missile line.", "effects": [{"do": "roll", "dice": 2, "side": "enemy", "line": "missile", "where": "here"}]},
+    {"id": "alliance-mounted-c", "side": "alliance", "line": "mounted", "tier": "recruit", "count": 2, "text": "Apply 1 hit to the Mounted line.", "effects": [{"do": "hit", "side": "enemy", "line": "mounted", "amount": 1, "where": "here"}]},
+    {"id": "alliance-mounted-vet", "side": "alliance", "line": "mounted", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the Mounted line.", "effects": [{"do": "roll", "dice": 4, "side": "enemy", "line": "mounted", "where": "here"}]},
+    {"id": "alliance-mounted-leg", "side": "alliance", "line": "mounted", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the Mounted line and shake the opposing commander.", "effects": [{"do": "hit", "side": "enemy", "line": "mounted", "amount": 2, "where": "here"}, {"do": "commander", "side": "enemy", "set": "shaken", "where": "here"}]},
+    {"id": "enemy-infantry-special", "side": "enemy", "line": "infantry", "tier": "recruit", "count": 1, "text": "Follow this scenario's special rule.", "effects": [{"do": "special", "id": "enemy-push"}]},
+    {"id": "enemy-infantry-a", "side": "enemy", "line": "infantry", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the Infantry line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "infantry", "where": "here"}]},
+    {"id": "enemy-infantry-b", "side": "enemy", "line": "infantry", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the Mounted line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "mounted", "where": "here"}]},
+    {"id": "enemy-infantry-c", "side": "enemy", "line": "infantry", "tier": "recruit", "count": 2, "text": "Apply 1 hit to the Infantry line.", "effects": [{"do": "hit", "side": "alliance", "line": "infantry", "amount": 1, "where": "here"}]},
+    {"id": "enemy-infantry-vet", "side": "enemy", "line": "infantry", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the Infantry line.", "effects": [{"do": "roll", "dice": 4, "side": "alliance", "line": "infantry", "where": "here"}]},
+    {"id": "enemy-infantry-leg", "side": "enemy", "line": "infantry", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the Infantry line and shake the opposing commander.", "effects": [{"do": "hit", "side": "alliance", "line": "infantry", "amount": 2, "where": "here"}, {"do": "commander", "side": "alliance", "set": "shaken", "where": "here"}]},
+    {"id": "enemy-missile-a", "side": "enemy", "line": "missile", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the Missile line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "missile", "where": "here"}]},
+    {"id": "enemy-missile-b", "side": "enemy", "line": "missile", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the Infantry line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "infantry", "where": "here"}]},
+    {"id": "enemy-missile-c", "side": "enemy", "line": "missile", "tier": "recruit", "count": 3, "text": "Apply 1 hit to the Missile line.", "effects": [{"do": "hit", "side": "alliance", "line": "missile", "amount": 1, "where": "here"}]},
+    {"id": "enemy-missile-vet", "side": "enemy", "line": "missile", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the Missile line.", "effects": [{"do": "roll", "dice": 4, "side": "alliance", "line": "missile", "where": "here"}]},
+    {"id": "enemy-missile-leg", "side": "enemy", "line": "missile", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the Missile line and shake the opposing commander.", "effects": [{"do": "hit", "side": "alliance", "line": "missile", "amount": 2, "where": "here"}, {"do": "commander", "side": "alliance", "set": "shaken", "where": "here"}]},
+    {"id": "enemy-mounted-a", "side": "enemy", "line": "mounted", "tier": "recruit", "count": 3, "text": "Roll 2 battle dice. Apply hits to the Mounted line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "mounted", "where": "here"}]},
+    {"id": "enemy-mounted-b", "side": "enemy", "line": "mounted", "tier": "recruit", "count": 2, "text": "Roll 2 battle dice. Apply hits to the Missile line.", "effects": [{"do": "roll", "dice": 2, "side": "alliance", "line": "missile", "where": "here"}]},
+    {"id": "enemy-mounted-c", "side": "enemy", "line": "mounted", "tier": "recruit", "count": 3, "text": "Apply 1 hit to the Mounted line.", "effects": [{"do": "hit", "side": "alliance", "line": "mounted", "amount": 1, "where": "here"}]},
+    {"id": "enemy-mounted-vet", "side": "enemy", "line": "mounted", "tier": "veteran", "count": 2, "text": "Roll 4 battle dice. Apply hits to the Mounted line.", "effects": [{"do": "roll", "dice": 4, "side": "alliance", "line": "mounted", "where": "here"}]},
+    {"id": "enemy-mounted-leg", "side": "enemy", "line": "mounted", "tier": "legendary", "count": 2, "text": "Apply 2 hits to the Mounted line and shake the opposing commander.", "effects": [{"do": "hit", "side": "alliance", "line": "mounted", "amount": 2, "where": "here"}, {"do": "commander", "side": "alliance", "set": "shaken", "where": "here"}]}
   ],
 
   "events": [
     { "id": "probe-west", "name": "Probing Attack", "text": "The West Bank becomes the active flank.", "now": [{ "do": "activeFlank", "tile": "west-bank" }], "battle": "skirmish" },
     { "id": "probe-east", "name": "Movement on the Ridge", "text": "The East Ridge becomes the active flank.", "now": [{ "do": "activeFlank", "tile": "east-ridge" }], "battle": "skirmish" },
     { "id": "the-ford", "name": "Across the Water", "text": "The Ford becomes the active flank.", "now": [{ "do": "activeFlank", "tile": "ford" }], "battle": "all-out" },
-    { "id": "fresh-levies", "name": "Fresh Levies", "text": "Add 2 enemy foot units to the active flank.", "now": [{ "do": "addUnits", "side": "enemy", "line": "foot", "amount": 2, "where": "active" }], "battle": "skirmish" },
-    { "id": "burning-arrows", "name": "Burning Arrows", "text": "Set fire to the allied mounted line on the active flank.", "now": [{ "do": "token", "token": "fire", "side": "alliance", "line": "mounted", "amount": 1, "where": "active" }], "battle": "skirmish" },
+    { "id": "fresh-levies", "name": "Fresh Levies", "text": "Add 2 enemy Infantry units to the active flank.", "now": [{ "do": "addUnits", "side": "enemy", "line": "infantry", "amount": 2, "where": "active" }], "battle": "skirmish" },
+    { "id": "burning-arrows", "name": "Burning Arrows", "text": "Set fire to the allied Mounted line on the active flank.", "now": [{ "do": "token", "token": "fire", "side": "alliance", "line": "mounted", "amount": 1, "where": "active" }], "battle": "skirmish" },
     { "id": "stalker", "name": "Something in the Mill", "text": "A Grave Stalker appears at the Old Mill.", "now": [{ "do": "champion", "tile": "mill", "champion": "grave-stalker" }], "battle": "skirmish" },
     { "id": "lull", "name": "A Lull", "text": "Every hero recovers 1 stress.", "now": [{ "do": "stress", "who": "all", "amount": -1 }], "battle": "none" },
     { "id": "engines-stir", "name": "The Drums Sound", "text": "Every war engine acts.", "now": [{ "do": "warEngines" }], "battle": "draw-again" },
@@ -162,33 +162,33 @@
       "tier": "recruit",
       "special": [
         { "id": "alliance-push", "text": "The line covers the evacuation: refresh 1 allied unit in every line here.", "effects": [{ "do": "refreshUnits", "side": "alliance", "line": "all", "amount": 1, "where": "here" }] },
-        { "id": "enemy-push", "text": "The enemy threatens the road: a Grave Stalker appears at the Crossroads.", "effects": [{ "do": "champion", "tile": "crossroads", "champion": "grave-stalker" }] }
+        { "id": "enemy-push", "text": "The enemy presses hard: every hero here takes 1 stress.", "effects": [{ "do": "stress", "who": "here", "amount": 1 }] }
       ],
       "start": "camp",
       "activeFlank": "ford",
       "tiles": [
         { "id": "west-bank", "name": "West Bank", "kind": "battle", "x": 0, "y": 0.28, "rotate": -22, "terrain": "field", "battle": {
-          "alliance": { "foot": { "ready": 4 }, "missile": { "ready": 3 }, "mounted": { "ready": 2 } },
-          "enemy": { "foot": { "ready": 4 }, "missile": { "ready": 2 }, "mounted": { "ready": 3 } },
+          "alliance": { "infantry": { "ready": 4 }, "missile": { "ready": 3 }, "mounted": { "ready": 2 } },
+          "enemy": { "infantry": { "ready": 4 }, "missile": { "ready": 2 }, "mounted": { "ready": 3 } },
           "commanders": ["captain-orrel", "ash-reaver"], "neighbors": ["ford"] } },
         { "id": "ford", "name": "The Ford", "kind": "battle", "x": 0.936, "y": 0, "rotate": 0, "terrain": "water", "battle": {
-          "alliance": { "foot": { "ready": 5, "barricade": 1 }, "missile": { "ready": 3 }, "mounted": { "ready": 2 } },
-          "enemy": { "foot": { "ready": 5 }, "missile": { "ready": 3 }, "mounted": { "ready": 3 } },
+          "alliance": { "infantry": { "ready": 5, "barricade": 1 }, "missile": { "ready": 3 }, "mounted": { "ready": 2 } },
+          "enemy": { "infantry": { "ready": 5 }, "missile": { "ready": 3 }, "mounted": { "ready": 3 } },
           "commanders": ["marshal-tove", "gate-breaker"], "neighbors": ["west-bank", "east-ridge"] } },
         { "id": "east-ridge", "name": "East Ridge", "kind": "battle", "x": 1.872, "y": 0.28, "rotate": 22, "terrain": "rock", "wilderness": true, "battle": {
-          "alliance": { "foot": { "ready": 3 }, "missile": { "ready": 4 }, "mounted": { "ready": 2 } },
-          "enemy": { "foot": { "ready": 4 }, "missile": { "ready": 3 }, "mounted": { "ready": 2 } },
+          "alliance": { "infantry": { "ready": 3 }, "missile": { "ready": 4 }, "mounted": { "ready": 2 } },
+          "enemy": { "infantry": { "ready": 4 }, "missile": { "ready": 3 }, "mounted": { "ready": 2 } },
           "commanders": ["warden-sile", "bone-piper"], "neighbors": ["ford"] } },
         { "id": "mill", "name": "Old Mill", "kind": "adventure", "x": 0.433, "y": 0.951, "rotate": -14.9, "terrain": "road", "warEngine": "siege-drums",
-          "power": { "name": "Raise the militia", "text": "Add 2 allied foot units to any flank.", "ability": "cha", "cost": 3, "effects": [{ "do": "addUnits", "side": "alliance", "line": "foot", "amount": 2, "where": "choose" }] } },
+          "power": { "name": "Raise the Militia", "text": "Add 2 allied Infantry units to any flank.", "ability": "cha", "cost": 3, "effects": [{ "do": "addUnits", "side": "alliance", "line": "infantry", "amount": 2, "where": "choose" }] } },
         { "id": "crossroads", "name": "Crossroads", "kind": "adventure", "x": 0.936, "y": 0.848, "rotate": 0, "terrain": "road",
-          "objectives": [{ "id": "escort", "name": "Escort villagers", "text": "Move a group of villagers to safety. Three groups win the scenario.", "ability": "wis", "kind": "examine", "difficulty": 4, "repeatable": true, "effects": [{ "do": "flag", "flag": "evacuated", "add": 1 }] }] },
+          "objectives": [{ "id": "escort", "name": "Escort Villagers", "text": "Move a group of villagers to safety. Three groups win the scenario.", "ability": "wis", "kind": "examine", "difficulty": 4, "repeatable": true, "effects": [{ "do": "flag", "flag": "evacuated", "add": 1 }] }] },
         { "id": "shrine", "name": "Hill Shrine", "kind": "adventure", "x": 1.439, "y": 0.951, "rotate": 14.9, "terrain": "ruin", "champion": "cinder-knight",
-          "power": { "name": "Quiet prayer", "text": "Recover 2 stress and return 1 card.", "ability": "wis", "cost": 2, "effects": [{ "do": "stress", "who": "self", "amount": -2 }, { "do": "returnCards", "who": "self", "amount": 1 }] } },
+          "power": { "name": "Quiet Prayer", "text": "Recover 2 stress and return 1 card.", "ability": "wis", "cost": 2, "effects": [{ "do": "stress", "who": "self", "amount": -2 }, { "do": "returnCards", "who": "self", "amount": 1 }] } },
         { "id": "tomb", "name": "Sunken Tomb", "kind": "adventure", "x": 0.436, "y": 1.538, "rotate": -18.2, "terrain": "ruin", "wilderness": true,
-          "objectives": [{ "id": "open-tomb", "name": "Open the vault", "text": "Draw 2 equipment cards.", "ability": "int", "kind": "conflict", "difficulty": 2, "effects": [{ "do": "drawEquipment", "who": "self", "amount": 2 }] }] },
+          "objectives": [{ "id": "open-tomb", "name": "Open the Vault", "text": "Draw 2 equipment cards.", "ability": "int", "kind": "conflict", "difficulty": 2, "effects": [{ "do": "drawEquipment", "who": "self", "amount": 2 }] }] },
         { "id": "camp", "name": "Command Camp", "kind": "adventure", "x": 0.936, "y": 1.413, "rotate": 0, "terrain": "field",
-          "power": { "name": "Call reserves", "text": "Refresh 3 allied units in a line on any flank.", "ability": "str", "cost": 3, "effects": [{ "do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 3, "where": "choose" }] } },
+          "power": { "name": "Call Reserves", "text": "Refresh 3 allied units in a line on any flank.", "ability": "str", "cost": 3, "effects": [{ "do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 3, "where": "choose" }] } },
         { "id": "woods", "name": "Tangled Woods", "kind": "adventure", "x": 1.436, "y": 1.538, "rotate": 18.2, "terrain": "forest", "wilderness": true }
       ],
       "paths": [
@@ -202,7 +202,7 @@
         { "event": "burning-arrows", "count": 1 }, { "event": "stalker", "count": 1 }, { "event": "lull", "count": 1 }, { "event": "engines-stir", "count": 2 }, { "event": "key-moment", "count": 3 }
       ],
       "keyMoments": [
-        { "text": "Enemy outriders arrive. Add 1 enemy mounted unit to the active flank.", "effects": [{ "do": "addUnits", "side": "enemy", "line": "mounted", "amount": 1, "where": "active" }] },
+        { "text": "Enemy outriders arrive. Add 1 enemy Mounted unit to the active flank.", "effects": [{ "do": "addUnits", "side": "enemy", "line": "mounted", "amount": 1, "where": "active" }] },
         { "text": "A choice of ground.", "effects": [{ "do": "choose", "prompt": "Dig in or press forward?", "options": [
           { "label": "Dig in: barricade every allied line on the active flank", "effects": [{ "do": "token", "token": "barricade", "side": "alliance", "line": "all", "amount": 1, "where": "active" }] },
           { "label": "Press forward: 1 hit to every enemy line on the active flank", "effects": [{ "do": "hit", "side": "enemy", "line": "all", "amount": 1, "where": "active" }] }] }] },

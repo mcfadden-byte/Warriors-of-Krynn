@@ -1,9 +1,17 @@
 // Read-only rule questions. Both the server and the browser use these, so highlighted moves match enforced moves.
 import { TIERS } from "./types";
-import type { Ability, CardDef, ChampionDef, ClassDef, Cond, Hero, Line, LineState, Pack, PublicState, RuleSet, ScenarioDef, Side, Tier, TileDef, TileState, Timing, UnitCardDef } from "./types";
+import type { Ability, CardDef, ChampionDef, ClassDef, Cond, Face, Hero, Line, LineState, Pack, PublicState, RuleSet, ScenarioDef, Side, Tier, TileDef, TileState, Timing, UnitCardDef } from "./types";
 
 /** Stands for the enemy side wherever a hero id is expected in a question. */
 export const ENEMY = "enemy";
+
+/** Names as players read them. */
+export const LINE_NAME: Record<Line, string> = { infantry: "Infantry", missile: "Missile", mounted: "Mounted" };
+export const FACE_NAME: Record<Face, string> = { miss: "Miss", hit: "1 hit", double: "2 hits", woe: "Woe" };
+export const cap = (s: string): string => s.replace(/^./, (c) => c.toUpperCase());
+export const tally = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+/** A counter or rule id, such as "villagers-saved", as words. */
+export const words = (id: string): string => cap(id.replace(/-/g, " "));
 
 /** The key moment tracker runs from 0 to this in every scenario. */
 export const MAX_KEY_MOMENT = 7;
@@ -20,11 +28,12 @@ export const DEFAULT_RULES: RuleSet = {
   championLeaveStress: 1,
   battleDie: ["woe", "miss", "miss", "hit", "hit", "double"],
   skirmishDie: [
-    { line: "foot", commander: false }, { line: "missile", commander: false }, { line: "mounted", commander: false },
-    { line: "foot", commander: true }, { line: "missile", commander: true }, { line: "mounted", commander: true },
+    { line: "infantry", commander: false }, { line: "missile", commander: false }, { line: "mounted", commander: false },
+    { line: "infantry", commander: true }, { line: "missile", commander: true }, { line: "mounted", commander: true },
   ],
   tacticTokens: "spent",
   startingTactics: 0,
+  advanceUnits: 2,
 };
 
 /** The hero boards allow 4 stress at Recruit, 5 at Veteran and 6 at Legendary. */

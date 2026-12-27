@@ -1,6 +1,6 @@
 // Checks an untrusted pack and reports every problem with its location, e.g. "events[2].now[0].side: must be ...".
 import { ABILITIES, FACES, LINES, SIDES, TERRAINS, TIERS, type Pack } from "./types";
-import { MAX_KEY_MOMENT, championsOf, rulesFor, startTiles, unitDeck } from "./rules";
+import { LINE_NAME, MAX_KEY_MOMENT, cap, championsOf, rulesFor, startTiles, unitDeck } from "./rules";
 
 type Check = (v: unknown, at: string, c: Run) => void;
 interface Run { errors: string[]; refs: { kind: string; id: string; at: string }[] }
@@ -78,13 +78,13 @@ const effects: Check = list(effect, 0, 30);
 const rules: Check = obj({
   "actionsPerTurn?": int(1, 20), "maxStress?": int(1, 30), "minHeroes?": int(1, 8), "maxHeroes?": int(1, 8),
   "lineCapacity?": int(1, 20), "fireSpaces?": int(1, 20), "respiteAmount?": int(0, 10), "heroesAbsorb?": bool, "championLeaveStress?": int(0, 10),
-  "battleDie?": list(one(FACES), 1, 20), "skirmishDie?": list(obj({ line, commander: bool }), 1, 20), "tacticTokens?": one(["persist", "spent"]), "startingTactics?": int(0, 20),
+  "battleDie?": list(one(FACES), 1, 20), "skirmishDie?": list(obj({ line, commander: bool }), 1, 20), "tacticTokens?": one(["persist", "spent"]), "startingTactics?": int(0, 20), "advanceUnits?": int(0, 3),
 });
 const card = { id, name: str, text: str, timing: one(["action", "free", "afterDice", "battleStart", "unitCard"]), effects };
 const small = int(0, 20);
 const setup: Check = (v, at, c) => {
   const l = obj({ "ready?": small, "shaken?": small, "barricade?": small, "tactic?": small, "fire?": small });
-  obj({ "foot?": l, "missile?": l, "mounted?": l })(v, at, c);
+  obj({ "infantry?": l, "missile?": l, "mounted?": l })(v, at, c);
 };
 const scenario = obj({
   id, name: str, intro: str, "tier?": one(TIERS), "rules?": rules, "goal?": str, start: (v, at, c) => (Array.isArray(v) ? list(tile, 1, 30) : tile)(v, at, c), activeFlank: ref("battle tile"),
@@ -107,7 +107,7 @@ const pack = obj({
   classes: list(obj({ id, name: str, mastered: list(ability, 0, 6), hand: list(ref("ability card"), 0, 20), powers: list(obj({ ...card, ability }), 0, 10), "veteran?": tierCard, "legendary?": tierCard }), 1),
   commanders: list(obj({ id, name: str, side, text: str, effects, "refresh?": obj({ ability, cost: int(1, 10) }) })),
   champions: list(obj({ id, name: str, ability, difficulty: int(1, 20), "text?": str, "onDefeat?": effects, "tier?": one(TIERS), "leaveStress?": int(0, 10), "stop?": bool })),
-  "warEngines?": list(obj({ id, name: str, "tier?": one(TIERS), text: str, crewed: effects, uncrewed: effects })),
+  "warEngines?": list(obj({ id, name: str, "tier?": one(TIERS), text: str, crewed: effects })),
   unitCards: list(obj({ id, side, line, tier: one(TIERS), count: int(1, 20), text: str, effects, "scenarios?": list(ref("scenario"), 1) }), 1, 300),
   events: list(obj({ id, name: str, text: str, now: effects, battle: one(["skirmish", "all-out", "none", "draw-again"]), "keyMoment?": bool }), 1),
   scenarios: list(scenario, 1, 50),
@@ -169,7 +169,7 @@ export function validatePack(input: unknown): string[] {
     ids(`${at}.tiles`, s.tiles);
     if (s.tiles.length > 1 && !s.paths.length) err(c, at, "needs paths between its tiles");
     ids(`${at}.special`, s.special ?? []);
-    for (const sd of SIDES) for (const l of LINES) if (!unitDeck(p, s, sd, l).length) err(c, at, `there are no ${sd} ${l} unit cards for this scenario's tier`);
+    for (const sd of SIDES) for (const l of LINES) if (!unitDeck(p, s, sd, l).length) err(c, at, `there are no ${cap(sd)} ${LINE_NAME[l]} unit cards for this scenario's tier`);
     if (s.events.every((e) => p.events.find((x) => x.id === e.event)?.battle === "draw-again")) err(c, at, "every event in the deck reveals another, so drawing would never end");
     if (r.minHeroes > r.maxHeroes) err(c, at, "minHeroes is larger than maxHeroes");
     if (!s.tiles.some((t) => t.id === s.activeFlank)) return;
@@ -181,13 +181,13 @@ export function validatePack(input: unknown): string[] {
       ids(`${here} objectives`, t.objectives ?? []);
       if (!t.battle) continue;
       for (const sd of SIDES) {
-        if (!LINES.some((l) => t.battle![sd][l]?.ready)) err(c, here, `${sd} starts with no ready units, so the flank would fall at once`);
+        if (!LINES.some((l) => t.battle![sd][l]?.ready)) err(c, here, `${cap(sd)} starts with no ready units, so the flank would fall at once`);
         for (const l of LINES) {
           const u = t.battle[sd][l];
-          if (u && (u.ready ?? 0) + (u.shaken ?? 0) > r.lineCapacity - (u.fire ?? 0) * r.fireSpaces) err(c, here, `${sd} ${l} has more units than spaces`);
+          if (u && (u.ready ?? 0) + (u.shaken ?? 0) > r.lineCapacity - (u.fire ?? 0) * r.fireSpaces) err(c, here, `${cap(sd)} ${LINE_NAME[l]} has more units than spaces`);
           const n = (u?.ready ?? 0) + (u?.shaken ?? 0);
-          if ((u?.barricade ?? 0) > n) err(c, here, `${sd} ${l} has more barricades than units`);
-          if (u?.tactic && !n) err(c, here, `${sd} ${l} has a tactic token but no units`);
+          if ((u?.barricade ?? 0) > n) err(c, here, `${cap(sd)} ${LINE_NAME[l]} has more barricades than units`);
+          if (u?.tactic && !n) err(c, here, `${cap(sd)} ${LINE_NAME[l]} has a tactic token but no units`);
         }
       }
     }

@@ -2,6 +2,7 @@
 import demo from "../../../packs/demo.json";
 import type { Pack, ScenarioDef } from "../../engine/types";
 import { PACK_KEY } from "../keys";
+import { upgrade } from "../../engine/migrate";
 import { validatePack } from "../../engine/validate";
 
 export const TABS = ["Scenario", "Map", "Goals", "Key moments", "Events", "Unit cards", "Commanders", "Champions", "War engines", "Classes", "Cards"] as const;
@@ -51,8 +52,8 @@ export function replacePack(p: Pack) { undo.push(last); redo.length = 0; store.s
 export function load() {
   last = JSON.stringify(demo);
   try {
-    const saved = localStorage.getItem(PACK_KEY), p = saved && JSON.parse(saved);
-    if (p && Array.isArray(p.scenarios) && p.scenarios.length) last = saved!;
+    const saved = localStorage.getItem(PACK_KEY), p = saved && upgrade(JSON.parse(saved));
+    if (p && Array.isArray(p.scenarios) && p.scenarios.length) last = JSON.stringify(p);
   } catch { /* unreadable: start from the demo */ }
   store.pack = JSON.parse(last);
   store.problems = validatePack(store.pack);

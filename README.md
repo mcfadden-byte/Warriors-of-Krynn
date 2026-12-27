@@ -1,4 +1,4 @@
-# Battle Lines
+# Warriors of Krynn
 
 A rules-enforcing, 2D, multiplayer web game based on the mechanics of Dragonlance: Warriors of Krynn. The demo content is original.
 
@@ -51,13 +51,13 @@ I worked from public summaries, not the full rulebook. These points were missing
 | Equipment | Used once, then gone | `playCard()` |
 | Attack on an empty line | Still rolls, so woe can hurt the attacker | `fight()` |
 | Both sides out of ready units | The enemy takes the flank | `control()` |
-| Units left on a controlled flank | The loser's are removed; the rest of the victor's stay behind | `control()`, `advance()` |
-| Victors with two possible flanks | The current player chooses | `control()` |
+| After a flank is won | The loser's units are removed. The victor may move up to 2 units from each line to adjacent flanks and split them freely. The rest stay | Pack: `advanceUnits` |
+| Commanders and the active flank after a win | They go together to one adjacent flank, which the victor picks | `control()`, `advance()` |
 | Where units stand | Spread evenly over both halves of a line. Fire removes the units on the half it burns | `lines.ts` |
 | Barricades | Assumed to be on ready units first | `shakeUnits` effect |
 | Veteran and Legendary class cards | Each class gets 2 more ability cards per tier (its mastered abilities, as a placeholder) and no new powers yet | Editor: Classes |
 | Random champions | Any champion up to the scenario's tier | `championPool()` |
-| When war engines act | When an event has the "every war engine acts" effect | Editor: Events |
+| When war engines act | When an event says so, and only with a champion on their tile | Editor: Events |
 
 ## The enemy player
 

@@ -1,17 +1,17 @@
 // Builds effects and conditions from menus, and describes them in words.
 import { ABILITIES, LINES, TIERS, type Cond, type Effect } from "../../engine/types";
+import { LINE_NAME, cap, words } from "../../engine/rules";
 import { h, type Child } from "../dom";
 import { btn, fields, key, num, pick, rowTools, select, text, type Choice, type Obj } from "./fields";
 import { commit, scenario, store } from "./store";
 
-const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const named = (xs: { id: string; name: string }[]): Choice[] => xs.map((x) => [x.id, x.name] as const);
 export const sideName = (s: string) => store.pack.sideNames?.[s as "enemy"] ?? cap(s);
 export const choices = {
   ability: (): Choice[] => ABILITIES.map((a) => [a, { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" }[a]] as const),
   tier: (): Choice[] => TIERS.map((t) => [t, cap(t)] as const),
   side: (): Choice[] => [["alliance", sideName("alliance")], ["enemy", sideName("enemy")]],
-  line: (): Choice[] => LINES.map((l) => [l, cap(l)] as const),
+  line: (): Choice[] => LINES.map((l) => [l, LINE_NAME[l]] as const),
   lineRef: (): Choice[] => [...choices.line(), ["choose", "Any one line (chosen)"], ["all", "Every line"]],
   tile: (): Choice[] => named(scenario().tiles),
   battleTile: (): Choice[] => named(scenario().tiles.filter((t) => t.kind === "battle")),
@@ -36,7 +36,7 @@ const who: F = (e) => pick(e, "who", "Who", choices.who()), tile: F = (e) => pic
 const orValue = (k: string, label: string, value: string, name: string, use?: keyof Use): F => (e, u) => [
   (!use || u[use] || e[k] === value) && h("label", { class: "field" }, h("span", {}, label), select(e[k] === value ? value : 0, [[0, "A fixed number"], [value, name]], (v) => { e[k] = v === value ? value : 1; commit(); })),
   e[k] !== value && num(e, k, use && u[use] ? "Number" : label, 1, 20)];
-const target = { side: "enemy", line: "foot", where: "active" };
+const target = { side: "enemy", line: "infantry", where: "active" };
 const firstTile = () => scenario().tiles[0]?.id, firstBattle = () => scenario().tiles.find((t) => t.battle)?.id;
 export const KINDS: Record<Effect["do"], Kind> = {
   hit: { label: "Apply hits", group: "Units", make: () => ({ ...target, amount: 1 }), form: [side, line, where, orValue("amount", "Hits", "strengthDifference", "The strength difference", "fight")] },
@@ -125,7 +125,7 @@ const label = (cs: Choice[], v: unknown) => (cs.find(([x]) => JSON.stringify(x) 
 const plural = (n: unknown, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 export function sayCond(c: Obj): string {
   if (!c) return "";
-  if ("flag" in c) return `${c.flag} is ${c.gte} or more`;
+  if ("flag" in c) return `"${words(c.flag)}" is ${c.gte} or more`;
   if ("defeated" in c) return `${plural(c.defeated, "champion")} defeated`;
   if ("controlled" in c) return `${sideName(c.controlled)} controls ${plural(c.gte, "flank")} or more`;
   if ("controlledBy" in c) return `${sideName(c.controlledBy)} controls ${label(choices.tile(), c.tile)}`;
@@ -139,7 +139,7 @@ export function sayCond(c: Obj): string {
 export function say(list: Effect[]): string { return list.map((e) => sayOne(e)).filter(Boolean).map((s) => `${cap(s)}.`).join(" "); }
 function sayOne(e: Obj): string {
   const spot = () => ({ here: "on this tile", active: "on the active flank", choose: "on any flank", all: "on every flank" } as Record<string, string>)[e.where] ?? `at ${label(choices.tile(), e.where?.tile)}`;
-  const row = () => (e.line === "choose" ? `any ${sideName(e.side)} line` : e.line === "all" ? `every ${sideName(e.side)} line` : `the ${sideName(e.side)} ${e.line} line`);
+  const row = () => (e.line === "choose" ? `any ${sideName(e.side)} line` : e.line === "all" ? `every ${sideName(e.side)} line` : `the ${sideName(e.side)} ${LINE_NAME[e.line as "missile"]} line`);
   const hero = () => ({ self: "you", here: "every hero on this tile", all: "every hero", choose: "any hero", chooseHere: "a hero on this tile" } as Record<string, string>)[e.who];
   const you = e.who === "self", n = e.amount === "strengthDifference" ? "hits equal to the difference in combat strength" : plural(e.amount, "hit"), at = () => (e.tile === "here" ? "this tile" : label(choices.tile(), e.tile));
   switch (e.do as Effect["do"]) {
@@ -172,13 +172,13 @@ function sayOne(e: Obj): string {
     case "activeFlank": return `${at()} becomes the active flank`;
     case "stopToken": return `${e.on ? "add a stop to" : "remove the stop from"} ${at()}`;
     case "wilderness": return `${at()} ${e.on ? "becomes" : "is no longer"} wilderness`;
-    case "flag": return e.set !== undefined ? `set ${e.flag} to ${e.set}` : `add ${e.add ?? 0} to ${e.flag}`;
+    case "flag": return e.set !== undefined ? `set "${words(e.flag)}" to ${e.set}` : `add ${e.add ?? 0} to "${words(e.flag)}"`;
     case "keyMoment": return "advance the key moment";
     case "addEvent": return `shuffle ${label(choices.event(), e.event)} into the event deck`;
     case "special": return "follow this scenario's special rule";
     case "log": return String(e.text).replace(/\.$/, "");
     case "end": return e.text ? String(e.text).replace(/\.$/, "") : "the scenario ends";
-    case "choose": return `choose one: ${e.options.map((o: Obj) => o.label.replace(/^./, (c: string) => c.toLowerCase())).join(", or ")}`;
+    case "choose": return `choose one: ${e.options.map((o: Obj) => (/^(Infantry|Missile|Mounted)\b/.test(o.label) ? o.label : o.label.replace(/^./, (c: string) => c.toLowerCase()))).join(", or ")}`;
     case "if": return `if ${sayCond(e.when)}: ${say(e.then).replace(/\.$/, "")}${e.else?.length ? `. Otherwise: ${say(e.else).replace(/\.$/, "")}` : ""}`;
   }
 }

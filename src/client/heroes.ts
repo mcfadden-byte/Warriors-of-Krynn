@@ -1,10 +1,10 @@
 // One panel per hero the player controls: stress, cards and powers as icons, plus that hero's actions on their turn.
 import { LINES, SIDES, type Ability, type Action, type Hero } from "../engine/types";
-import { byId, canRespite, classOf, cardDef, currentHero, playable, reachable, reduced, respiteTotal, test, tileDef, tileOf } from "../engine/rules";
+import { LINE_NAME, byId, tally, canRespite, classOf, cardDef, currentHero, playable, reachable, reduced, respiteTotal, test, tileDef, tileOf } from "../engine/rules";
 import { btn, toggle } from "./cards";
 import { h, type Child } from "./dom";
 import { abilityClass, icon } from "./icons";
-import { ui, type View } from "./view";
+import { sideName, ui, type View } from "./view";
 
 export const isActing = (v: View, x: Hero) => !v.busy && !v.s.prompt && !v.s.over && x === currentHero(v.s) && v.mine.includes(x);
 
@@ -28,7 +28,7 @@ export function heroPanel(v: View, x: Hero): HTMLElement {
 
   return h("section", { class: `hero-panel${turn ? " turn" : ""}`, "aria-label": x.name },
     h("div", { class: "hero-head" },
-      h("div", {}, h("h2", {}, x.name), h("p", { class: "small muted" }, `${x.name === c.name ? "" : `${c.name}, `}at ${tileDef(p, s, x.tile).name}`)),
+      h("div", {}, h("h2", {}, x.name), h("p", { class: "small muted" }, `${x.name === c.name ? "At" : `${c.name}, at`} ${tileDef(p, s, x.tile).name}`)),
       h("div", { class: "gauge", role: "img", "aria-label": `Stress ${x.stress} of ${s.rules.maxStress}` }, h("span", { class: "small muted" }, "Stress"), Array.from({ length: s.rules.maxStress }, (_, i) => icon("stress", 24, i < x.stress ? "full" : "empty"))),
       turn && s.turn.phase === "action" && h("div", { class: "gauge", role: "img", "aria-label": `${s.turn.actions} actions left` }, h("span", { class: "small muted" }, "Actions"), Array.from({ length: Math.max(s.rules.actionsPerTurn, s.turn.actions) }, (_, i) => h("span", { class: `pip${i < s.turn.actions ? " full" : ""}` })))),
     h("div", { class: "hero-row" },
@@ -66,7 +66,7 @@ function turnActions(v: View, x: Hero): Child {
   if (s.turn.phase === "respite") {
     const total = respiteTotal(s), cards = [...ui.cards].filter((u) => x.discard.some((c) => c.uid === u)), heal = Math.min(Math.max(0, total - cards.length), x.stress);
     return [h("p", {}, `Respite: ${total} in total${s.turn.actions > 0 ? ", because a leftover action lets you rest twice" : ""}. Select discarded cards to take back; the rest removes stress.`),
-      btn(`Return ${cards.length} card(s) and recover ${heal} stress`, () => go({ type: "respite", stress: heal, cards }), { class: "main", disabled: cards.length > total }),
+      btn(`Return ${tally(cards.length, "card")} and recover ${heal} stress`, () => go({ type: "respite", stress: heal, cards }), { class: "main", disabled: cards.length > total }),
       s.back === x.id && btn(s.turn.actions > 0 ? `Back to actions (${s.turn.actions} left)` : "Back", () => go({ type: "back" }), { "data-key": "back" })];
   }
 
@@ -100,7 +100,7 @@ function turnActions(v: View, x: Hero): Child {
     fights.length > 0 && h("div", { class: "row small" }, "Extra actions for more dice", btn("-", () => { ui.extra--; v.render(); }, { disabled: ui.extra < 1, "aria-label": "Fewer", "data-key": "less" }), String(ui.extra), btn("+", () => { ui.extra++; v.render(); }, { disabled: ui.extra + 2 > left, "aria-label": "More", "data-key": "more" })),
     (fights.length > 0 || def.power || open.length > 0) && x.hand.length > 0 && h("p", { class: "small muted" }, "Select matching cards above to add dice or lower a cost."),
     h("div", { class: "row" },
-      st.lines && SIDES.flatMap((side) => LINES.filter((l) => st.lines![side][l].fire > 0).map((line) => btn(`Put out fire (${side} ${line}): 1 action`, () => go({ type: "putOutFire", side, line }), { disabled: left < 1 }))),
+      st.lines && SIDES.flatMap((side) => LINES.filter((l) => st.lines![side][l].fire > 0).map((line) => btn(`Put out the fire (${sideName(p, side)} ${LINE_NAME[line]}): 1 action`, () => go({ type: "putOutFire", side, line }), { disabled: left < 1 }))),
       mates.flatMap((o) => [...x.equipment.map((c) => btn(`Give ${cardDef(p, c.card).name} to ${o.name}: 1 action`, () => go({ type: "transfer", from: x.id, to: o.id, uid: c.uid }), { disabled: left < 1 })),
         ...o.equipment.map((c) => btn(`Take ${cardDef(p, c.card).name} from ${o.name}: 1 action`, () => go({ type: "transfer", from: o.id, to: x.id, uid: c.uid }), { disabled: left < 1 }))]),
       btn(canRespite(s, x) ? "End actions and rest" : "End actions (no respite here)", () => { if (canRespite(s, x)) return go({ type: "endActions" }); ui.ending = true; v.render(); }, { "data-key": "end" })),

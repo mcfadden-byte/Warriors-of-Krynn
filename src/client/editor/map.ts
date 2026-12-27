@@ -1,7 +1,7 @@
 // The map: drag, turn, snap and connect tiles, with an inspector for whatever is selected.
 import { LINES, SIDES, TERRAINS, type PublicState, type TileDef } from "../../engine/types";
 import { initialTiles } from "../../engine/engine";
-import { championsOf, rulesFor, startTiles } from "../../engine/rules";
+import { LINE_NAME, championsOf, rulesFor, startTiles } from "../../engine/rules";
 import { UNIT_X, UNIT_Y, board, center, corners, type Pt } from "../board";
 import { h, svg, type Child } from "../dom";
 import { cardText, choices, condition, effectList, sideName } from "./effects";
@@ -57,7 +57,7 @@ function drawMap() {
     view.box = all.length ? `${Math.min(...xs) - m} ${Math.min(...ys) - m} ${Math.max(...xs) - Math.min(...xs) + 2 * m} ${Math.max(...ys) - Math.min(...ys) + 2 * m}` : "0 0 800 500";
   }
   const over: SVGElement[] = [], sel = find(store.tile);
-  for (const id of startTiles(sc)) { const t = find(id); if (t) { const a = ((t.rotate ?? 0) * Math.PI) / 180, d = t.battle ? 116 : 46, [x, y] = center(t); const label = svg("text", { x: x - Math.sin(a) * d, y: y + Math.cos(a) * d, class: "start-mark" }); label.textContent = "start"; over.push(label); } }
+  for (const id of startTiles(sc)) { const t = find(id); if (t) { const a = ((t.rotate ?? 0) * Math.PI) / 180, d = t.battle ? 116 : 46, [x, y] = center(t); const label = svg("text", { x: x - Math.sin(a) * d, y: y + Math.cos(a) * d, class: "start-mark" }); label.textContent = "Start"; over.push(label); } }
   if (sel && view.tool === "move") {
     const [x, y] = center(sel), a = ((sel.rotate ?? 0) * Math.PI) / 180, d = sel.battle ? 165 : 98, hx = x + Math.sin(a) * d, hy = y - Math.cos(a) * d;
     over.push(svg("line", { x1: x + Math.sin(a) * (d - 34), y1: y - Math.cos(a) * (d - 34), x2: hx, y2: hy, class: "turn-line" }), svg("circle", { cx: hx, cy: hy, r: 13, class: "turn-handle", "data-turn": "1" }));
@@ -128,7 +128,7 @@ host.addEventListener("keydown", (e) => {
 function addTile(kind: TileDef["kind"], from?: TileDef) {
   const sc = scenario(), right = sc.tiles.length ? Math.max(...sc.tiles.flatMap(corners).map((c) => c[0])) : 0;
   const name = from ? `${from.name} copy` : kind === "battle" ? "New flank" : "New place";
-  const t: TileDef = from ? structuredClone(from) : { id: "", name, kind, x: 0, y: 0, terrain: "field", ...(kind === "battle" ? { battle: { alliance: { foot: { ready: 4 }, missile: { ready: 3 }, mounted: { ready: 2 } }, enemy: { foot: { ready: 4 }, missile: { ready: 3 }, mounted: { ready: 2 } }, commanders: [], neighbors: [] } } : {}) };
+  const t: TileDef = from ? structuredClone(from) : { id: "", name, kind, x: 0, y: 0, terrain: "field", ...(kind === "battle" ? { battle: { alliance: { infantry: { ready: 4 }, missile: { ready: 3 }, mounted: { ready: 2 } }, enemy: { infantry: { ready: 4 }, missile: { ready: 3 }, mounted: { ready: 2 } }, commanders: [], neighbors: [] } } : {}) };
   t.id = newId(name, sc.tiles); t.name = name;
   setCenter(t, [right + (kind === "battle" ? 190 : 120), sc.tiles.length ? Math.min(...sc.tiles.map((o) => o.y)) * UNIT_Y : 0]);
   sc.tiles.push(t);
@@ -167,9 +167,9 @@ function inspector(t: TileDef): Child {
       check(t, "stop", "Stop: movement ends here", { then: () => delete t.wilderness }), check(t, "wilderness", "Wilderness", { then: () => delete t.stop })),
 
     t.battle && section("Units", null, h("table", { class: "units" }, h("thead", {}, h("tr", {}, h("th", {}), ["Ready", "Shaken", "Barricades", "Tactics", "Fires"].map((x) => h("th", { scope: "col" }, x)))),
-      h("tbody", {}, SIDES.flatMap((side) => LINES.map((line) => h("tr", {}, h("th", { scope: "row", class: `${side}-text` }, `${sideName(side)} ${line}`), (["ready", "shaken", "barricade", "tactic", "fire"] as const).map((k) => h("td", {}, unitCell(t.battle![side], line, k, `${sideName(side)} ${line} ${k}`))))))))),
+      h("tbody", {}, SIDES.flatMap((side) => LINES.map((line) => h("tr", {}, h("th", { scope: "row", class: `${side}-text` }, `${sideName(side)} ${LINE_NAME[line]}`), (["ready", "shaken", "barricade", "tactic", "fire"] as const).map((k) => h("td", {}, unitCell(t.battle![side], line, k, `${sideName(side)} ${LINE_NAME[line]} ${k}`))))))))),
     t.battle && section("Commanders", null, many(t.battle.commanders, [...choices.commander("alliance"), ...choices.commander("enemy")], (v) => { t.battle!.commanders = v as string[]; })),
-    t.battle && section("Victors move on to", "After one side takes this flank, its survivors reinforce one of these.", many(t.battle.neighbors, others.filter((o) => o.battle).map((o) => [o.id, o.name] as const), (v) => { t.battle!.neighbors = v as string[]; })),
+    t.battle && section("Adjacent flanks", "After one side takes this flank, it may move up to 2 units from each line to these.", many(t.battle.neighbors, others.filter((o) => o.battle).map((o) => [o.id, o.name] as const), (v) => { t.battle!.neighbors = v as string[]; })),
 
     !t.battle && section("Encounter", "Heroes pay actions to use this. Matching cards and mastery lower the cost.",
       t.power ? [fields(text(t.power, "name", "Name"), pick(t.power, "ability", "Ability", choices.ability()), num(t.power, "cost", "Cost in actions", 1, 10), cardText(t.power, () => t.power!.effects)), effectList(t.power.effects), btn("Remove the encounter", () => { delete t.power; commit(); }, { class: "tiny" })]
@@ -183,7 +183,7 @@ function inspector(t: TileDef): Child {
       btn("Add an objective", () => { (t.objectives ??= []).push({ id: newId("objective", t.objectives), name: "New objective", text: "", ability: "str", kind: "examine", difficulty: 2, effects: [{ do: "flag", flag: "progress", add: 1 }] }); commit(); })),
     !t.battle && section("Vile champions", null, champions.map((id, i) => h("div", { class: "row" }, select(id, choices.champion(), (v) => { champions[i] = v as string; setChampions(champions); }, "Champion"), btn("Remove", () => setChampions(champions.filter((_, j) => j !== i)), { class: "tiny" }))),
       store.pack.champions.length ? btn("Add a champion", () => setChampions([...champions, store.pack.champions[0].id])) : h("p", { class: "hint" }, "Create one under Champions first.")),
-    !t.battle && section("War engine", "It is crewed while a champion is on this tile.", pick(t, "warEngine", "Engine", choices.engine(), { none: "None" })),
+    !t.battle && section("War engine", "It only works while a vile champion is on this tile.", pick(t, "warEngine", "Engine", choices.engine(), { none: "None" })),
     section("Connections", null, h("div", { class: "links" }, others.map((o) => h("label", { class: "role" }, h("span", {}, o.name), select(linkOf(o), [["none", "Not connected"], ["path", "Path"], ["road", "Road"]], (v) => {
       sc.paths = sc.paths.filter((e) => !((e.a === t.id && e.b === o.id) || (e.b === t.id && e.a === o.id)));
       if (v !== "none") sc.paths.push({ a: t.id, b: o.id, ...(v === "road" ? { road: true } : {}) });
