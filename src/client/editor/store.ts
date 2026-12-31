@@ -48,7 +48,9 @@ export const canUndo = () => undo.length > 0, canRedo = () => redo.length > 0;
 export const goBack = () => { const x = undo.pop(); if (x) { redo.push(last); restore(x); } };
 export const goForward = () => { const x = redo.pop(); if (x) { undo.push(last); restore(x); } };
 /** Swaps in another pack. It can be undone. */
-export function replacePack(p: Pack) { undo.push(last); redo.length = 0; store.scenario = 0; store.tile = null; store.sel = {}; restore(JSON.stringify(p)); }
+export function replacePack(p: Pack, sameScenarios = false) { undo.push(last); redo.length = 0; if (!sameScenarios) { store.scenario = 0; store.tile = null; } store.sel = {}; restore(JSON.stringify(p)); }
+/** Whether the demo's stand-in unit cards are still in the pack. */
+export const hasPlaceholders = () => store.pack.unitCards.some((c) => (demo as unknown as Pack).unitCards.some((d) => d.id === c.id));
 export function load() {
   last = JSON.stringify(demo);
   try {

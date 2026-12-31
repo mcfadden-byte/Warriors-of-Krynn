@@ -45,6 +45,7 @@ export class Room extends DurableObject<Env> {
   async create(code: string): Promise<boolean> {
     if (this.meta) return false;
     this.meta = { code, host: "", scenario: this.pack.scenarios[0].id, packVersion: 1, seats: [], players: [], nextId: 1 };
+    await this.ctx.storage.put("pack", this.pack); // keep this copy, so a later deployment can't change the demo pack under a running game
     await this.save();
     return true;
   }

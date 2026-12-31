@@ -26,7 +26,7 @@ Anyone with the URL can create a room. A room deletes itself after 30 days witho
 | Path | Purpose |
 | --- | --- |
 | `packs/demo.json` | Maps, commanders, events, classes, cards |
-| `/editor` on the site | Visual scenario editor. The code is in `src/client/editor/` |
+| `/editor` on the site | Visual scenario editor. **Add cards** brings in the cards from a file and keeps your scenarios; **Open file** replaces everything. The code is in `src/client/editor/` |
 | `AUTHORING.md` | The pack format, for editing by hand |
 | `src/engine/engine.ts` | The rules: `reduce(pack, state, hero, action)` |
 | `src/engine/rules.ts` | Default numbers and shared legality checks |

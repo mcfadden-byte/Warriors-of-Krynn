@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import demo from "../packs/demo.json";
 import { addHero, createGame, publicView, reduce } from "../src/engine/engine";
-import { attackerOf, byId, classAt, reachable, test as condition, tileOf, unitDeck, units } from "../src/engine/rules";
+import { attackerOf, blankTier, byId, classAt, reachable, test as condition, tileOf, unitDeck, units } from "../src/engine/rules";
 import { LINES, type HonorDef, type PowerDef } from "../src/engine/types";
 import type { Action, Effect, Face, GameState, Line, Pack, Side, UnitCardDef } from "../src/engine/types";
 import { upgrade } from "../src/engine/migrate";
+import { addCards } from "../src/engine/merge";
 import { validatePack } from "../src/engine/validate";
 
 const base = demo as unknown as Pack;
@@ -718,5 +719,26 @@ describe("effects from the real cards", () => {
     expect(s.prompt).toMatchObject({ options: [{ label: "2 Infantry" }, { label: "2 Missile" }, { label: "1 Infantry, 1 Missile" }] });
     const t = reduce(p, s, "f", { type: "choose", option: 2 });
     expect([line(t, "ford", "enemy", "infantry").shaken, line(t, "ford", "enemy", "missile").shaken]).toEqual([1, 1]);
+  });
+});
+
+describe("adding cards from another pack", () => {
+  const cards = structuredClone(base);
+  cards.name = "Cards"; cards.sideNames = { alliance: "Alliance", enemy: "Dragon Army" };
+  cards.classes.find((c) => c.id === "fighter")!.legendary = { hand: ["strength"], powers: [{ ...cards.classes[0].powers[0], id: "last-stand", name: "Last Stand" }] };
+  cards.unitCards = LINES.flatMap((line) => (["alliance", "enemy"] as Side[]).map((side): UnitCardDef => ({ id: `new-${side}-${line}`, side, line, tier: "recruit", count: 3, text: "Hit.", effects: [] })));
+  cards.commanders = [{ ...cards.commanders[0], id: "new-commander" }];
+  it("keeps scenarios and your own cards, and swaps the demo's placeholders", () => {
+    const mine = structuredClone(base);
+    mine.scenarios[0].tier = "legendary";
+    mine.unitCards.push({ ...mine.unitCards[0], id: "home-made" });
+    const p = addCards(mine, cards, base);
+    expect(validatePack(p)).toEqual([]);
+    expect(p.scenarios).toEqual(mine.scenarios);
+    expect(p.unitCards.map((c) => c.id).sort()).toEqual(["home-made", ...cards.unitCards.map((c) => c.id)].sort());
+    const placed = mine.scenarios[0].tiles.flatMap((t) => t.battle?.commanders ?? []);
+    expect(p.commanders.map((c) => c.id)).toEqual(expect.arrayContaining(["new-commander", ...placed]));
+    expect(classAt(p, "legendary", "fighter").powers.map((w) => w.id)).toContain("last-stand");
+    expect([p.sideNames?.enemy, blankTier(mine, "legendary"), blankTier(p, "legendary")]).toEqual(["Dragon Army", true, false]);
   });
 });

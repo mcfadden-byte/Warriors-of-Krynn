@@ -16,6 +16,9 @@ export const words = (id: string): string => cap(id.replace(/-/g, " "));
 /** The key moment tracker runs from 0 to this in every scenario. */
 export const MAX_KEY_MOMENT = 7;
 
+/** True if heroes gain no powers at a tier above Recruit, as in the demo pack, whose higher tiers are blank. */
+export const blankTier = (p: Pack, tier: Tier = "recruit") => tier !== "recruit" && p.classes.every((c) => classAt(p, tier, c.id).powers.length === c.powers.length);
+
 export const DEFAULT_RULES: RuleSet = {
   actionsPerTurn: 4,
   maxStress: 4,

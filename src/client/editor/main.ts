@@ -1,14 +1,15 @@
 // The scenario editor: tabs for each part of a pack, a live problem list, and test play.
 import { LINES, SIDES, TIERS, type Pack, type ScenarioDef, type TierCard } from "../../engine/types";
-import { DEFAULT_RULES, LINE_NAME, MAX_KEY_MOMENT, cap, classAt, rulesFor, startTiles, unitDeck, words } from "../../engine/rules";
+import { DEFAULT_RULES, LINE_NAME, MAX_KEY_MOMENT, blankTier, cap, classAt, rulesFor, startTiles, unitDeck, words } from "../../engine/rules";
 import { MAX_PACK_BYTES } from "../../protocol";
 import { h, type Child } from "../dom";
 import { cardText, choices, condition, effectList, say, sayCond, sideName, useOf } from "./effects";
 import { btn, check, clearWatchers, fields, live, many, num, pick, refresh, resetKeys, rowTools, section, select, text, watch, type Obj } from "./fields";
 import { mapTab, setStarts } from "./map";
 import { upgrade } from "../../engine/migrate";
+import { addCards } from "../../engine/merge";
 import { PLAY_KEY } from "../keys";
-import { TABS, canRedo, canUndo, commit, demoPack, goBack, goForward, load, newId, onChange, render, replacePack, scenario, store, toast, type Tab } from "./store";
+import { TABS, canRedo, canUndo, commit, demoPack, goBack, goForward, hasPlaceholders, load, newId, onChange, render, replacePack, scenario, store, toast, type Tab } from "./store";
 
 const app = document.getElementById("app")!;
 
@@ -65,6 +66,7 @@ function scenarioTab(): Child {
         return h("tr", { class: (sc.tier ?? "recruit") === t ? "on" : "" }, h("th", { scope: "row" }, cap(t)), h("td", {}, rulesFor(p, at).maxStress), h("td", {}, range(ks.map((c) => c.hand.length))), h("td", {}, range(ks.map((c) => c.powers.length))), h("td", {}, SIDES.reduce((n, s) => n + LINES.reduce((m, l) => m + unitDeck(p, at, s, l).reduce((q, u) => q + u.count, 0), 0), 0)));
       }))),
       h("p", { class: "hint" }, "Set each tier's cards and powers under Classes."),
+      blankTier(p, sc.tier) && h("p", { class: "note" }, `No class in this pack gains powers at ${cap(sc.tier!)} tier. The demo pack leaves those blank. Use "Add cards" above to bring in a card file, or fill them in under Classes.`),
       h("h3", {}, "Overrides for this scenario"), h("p", { class: "hint" }, "Leave a box empty to use the normal value."),
       fields(rule("maxStress", "Stress limit", 1, 30), rule("actionsPerTurn", "Actions per turn", 1, 20), rule("respiteAmount", "Stress or cards per rest", 0, 10), rule("minHeroes", "Fewest heroes", 1, 8), rule("maxHeroes", "Most heroes", 1, 8), rule("advanceUnits", "Units per line that move on when a flank falls", 0, 3), rule("startingTactics", "Tactic tokens at setup", 0, 20), rule("championLeaveStress", "Stress to leave a champion", 0, 10), rule("lineCapacity", "Spaces per line", 1, 20))),
     h("div", { class: "panel stack" }, h("h2", {}, "Whole pack"), h("p", { class: "hint" }, "A pack holds your scenarios and every card they share."), fields(text(p, "name", "Pack name"), text(names, "alliance", "Name of the heroes' side"), text(names, "enemy", "Name of the enemy side"))));
@@ -116,7 +118,7 @@ function unitsTab(): Child {
   const p = store.pack, sc = scenario(), f = store.filter, filter = (k: string, label: string, cs: readonly (readonly [unknown, string])[]) => h("label", { class: "field" }, h("span", {}, label), select(f[k] ?? "", [["", "All"], ...cs], (v) => { f[k] = v as string; render(); }));
   return manage({ key: "unit", items: p.unitCards, what: "a unit card", title: (x) => x.name || x.text, sub: (x) => `${sideName(x.side)} ${LINE_NAME[x.line as "missile"]}, ${cap(x.tier)}, ${x.count} ${x.count === 1 ? "copy" : "copies"}${x.scenarios ? ", limited" : ""}`, cls: (x) => `${x.side}-edge`,
     show: (x) => (!f.side || x.side === f.side) && (!f.line || x.line === f.line) && (!f.tier || x.tier === f.tier),
-    above: [h("table", { class: "tiers" }, h("thead", {}, h("tr", {}, h("th", {}, "This scenario's decks"), LINES.map((l) => h("th", {}, cap(l))))), h("tbody", {}, SIDES.map((s) => h("tr", {}, h("th", { scope: "row", class: `${s}-text` }, sideName(s)), LINES.map((l) => h("td", {}, live(() => String(unitDeck(p, sc, s, l).reduce((n, u) => n + u.count, 0))))))))), h("div", { class: "fields" }, filter("side", "Side", choices.side()), filter("line", "Line", choices.line()), filter("tier", "Tier", choices.tier()))],
+    above: [hasPlaceholders() && h("p", { class: "note" }, "This pack still has the demo's placeholder unit cards. \"Add cards\" above swaps them for the ones in a card file."), h("table", { class: "tiers" }, h("thead", {}, h("tr", {}, h("th", {}, "This scenario's decks"), LINES.map((l) => h("th", {}, cap(l))))), h("tbody", {}, SIDES.map((s) => h("tr", {}, h("th", { scope: "row", class: `${s}-text` }, sideName(s)), LINES.map((l) => h("td", {}, live(() => String(unitDeck(p, sc, s, l).reduce((n, u) => n + u.count, 0))))))))), h("div", { class: "fields" }, filter("side", "Side", choices.side()), filter("line", "Line", choices.line()), filter("tier", "Tier", choices.tier()))],
     make: () => ({ id: newId(`${f.side || "alliance"}-${f.line || "infantry"}`, p.unitCards), side: f.side || "alliance", line: f.line || "infantry", tier: f.tier || sc.tier || "recruit", count: 1, text: "Roll 2 battle dice.", effects: [{ do: "roll", dice: 2, side: f.side === "enemy" ? "alliance" : "enemy", line: f.line || "infantry", where: "here" }] }),
     form: (x) => [fields(text(x, "name", "Name", { optional: true }), pick(x, "side", "Whose card", choices.side()), pick(x, "line", "Line", choices.line()), pick(x, "tier", "Tier", choices.tier()), num(x, "count", "Copies", 1, 20), cardText(x, () => x.effects)), section("Effects", "\"Side\" is whoever is affected, not whose card it is.", effectList(x.effects, { fight: true })),
       p.scenarios.length > 1 && section("Scenarios", "Tick some to use this card only there. With none ticked, every scenario uses it.", many(x.scenarios ?? [], p.scenarios.map((s) => [s.id, s.name] as const), (v) => { if (v.length) x.scenarios = v; else delete x.scenarios; }))] });
@@ -197,13 +199,15 @@ function exportPack() {
   const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(store.pack, null, 2)], { type: "application/json" })), download: `${newId(store.pack.name, [])}.json` }) as HTMLAnchorElement;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-async function importPack(e: Event) {
+async function importPack(e: Event, cardsOnly = false) {
   const input = e.target as HTMLInputElement, file = input.files?.[0];
+  input.value = ""; // so the same file can be picked again after fixing it
   if (!file) return;
   try {
     const p = upgrade(JSON.parse(await file.text()) as Pack);
     const lists = ["abilityCards", "equipment", "classes", "commanders", "champions", "unitCards", "events", "scenarios"] as const;
     if (!p || lists.some((k) => !Array.isArray(p[k])) || !p.scenarios.length || p.scenarios.some((s) => !Array.isArray(s.tiles) || !Array.isArray(s.paths) || !Array.isArray(s.events) || !Array.isArray(s.keyMoments))) return toast("That file isn't a Warriors of Krynn pack.");
+    if (cardsOnly) { replacePack(addCards(store.pack, p, demoPack()), true); return toast(`Added the cards from ${p.name}. Your scenarios are unchanged. Event cards still need adding to each scenario's deck, under Events.`, 12000); }
     replacePack(p); toast(`Opened ${p.name}. Undo brings back what you had.`);
   } catch { toast("That file isn't valid JSON."); }
 }
@@ -216,7 +220,7 @@ async function play() {
     const r = await fetch("/api/rooms", { method: "POST" });
     if (!r.ok) throw new Error();
     location.href = `/#${(await r.json()).code}`;
-  } catch { toast("Couldn't create a room. Try again."); }
+  } catch { try { localStorage.removeItem(PLAY_KEY); } catch { /* storage off */ } toast("Couldn't create a room. Try again."); }
 }
 function addScenario(copy: boolean) {
   const p = store.pack, base = scenario(), name = copy ? `${base.name} copy` : "New scenario";
@@ -227,6 +231,7 @@ function addScenario(copy: boolean) {
     tiles: [{ id: "center", name: "Center", kind: "battle", x: 0, y: 0, terrain: "field", battle: { alliance: units(), enemy: units(), commanders: [], neighbors: [] } }, { id: "camp", name: "Command Camp", kind: "adventure", x: 0, y: 0.86, terrain: "field" }],
     paths: [{ a: "center", b: "camp", road: true }], events: plain.map((e) => ({ event: e.id, count: 2 })), keyMoments: [] };
   s.id = newId(name, p.scenarios); s.name = name;
+  if (copy) for (const u of p.unitCards) if (u.scenarios?.includes(base.id)) u.scenarios.push(s.id); // its own cards come along
   p.scenarios.push(s); store.scenario = p.scenarios.length - 1; store.tile = null;
   if (!copy) store.tab = "Map";
   commit();
@@ -243,7 +248,7 @@ function draw() {
       h("div", { class: "row" }, select(store.scenario, p.scenarios.map((s, i) => [i, s.name] as const), (i) => { store.scenario = i as number; store.tile = null; render(); }, "Scenario"), btn("New", () => addScenario(false)), btn("Duplicate", () => addScenario(true)),
         p.scenarios.length > 1 && btn("Delete", () => { const id = scenario().id; p.scenarios.splice(store.scenario, 1); for (const u of p.unitCards) if (u.scenarios) { u.scenarios = u.scenarios.filter((x) => x !== id); if (!u.scenarios.length) delete u.scenarios; } store.scenario = 0; store.tile = null; commit(); toast("Scenario deleted. Undo brings it back."); })),
       h("div", { class: "row right" }, undoButton("Undo", goBack, canUndo), undoButton("Redo", goForward, canRedo), btn(count, () => { store.showProblems = !store.showProblems; render(); }, { "aria-expanded": String(store.showProblems) }),
-        h("label", { class: "file" }, "Open file", h("input", { type: "file", accept: ".json,application/json", onchange: importPack })), btn("Save file", exportPack), btn("Reset to demo", () => { replacePack(demoPack()); toast("Back to the demo pack. Undo brings yours back."); }), btn("Test play", play, { class: "main" }))),
+        h("label", { class: "file" }, "Open file", h("input", { type: "file", accept: ".json,application/json", onchange: (e: Event) => importPack(e) })), h("label", { class: "file", title: "Brings in a file's cards and keeps your scenarios" }, "Add cards", h("input", { type: "file", accept: ".json,application/json", "aria-label": "Add cards from a file", onchange: (e: Event) => importPack(e, true) })), btn("Save file", exportPack), btn("Reset to demo", () => { replacePack(demoPack()); toast("Back to the demo pack. Undo brings yours back."); }), btn("Test play", play, { class: "main" }))),
     h("nav", { class: "tabs", "aria-label": "Parts of the pack" }, TABS.map((t) => btn(t, () => { store.tab = t; render(); }, { class: t === store.tab ? "on" : "", "aria-current": t === store.tab ? "page" : undefined }))),
     store.showProblems && problemList(),
     h("main", {}, VIEWS[store.tab]())));

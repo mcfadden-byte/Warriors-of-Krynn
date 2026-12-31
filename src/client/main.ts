@@ -1,5 +1,5 @@
 import type { Pack, PublicState } from "../engine/types";
-import { ENEMY, MAX_KEY_MOMENT, byId, cap, tally, words, classAt, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
+import { ENEMY, MAX_KEY_MOMENT, blankTier, byId, cap, tally, words, classAt, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
 import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 import { board } from "./board";
 import { PACK_KEY, PLAY_KEY } from "./keys";
@@ -149,6 +149,7 @@ function lobbyView(p: Pack, l: Lobby) {
     h("h1", {}, "Muster"),
     h("div", { class: "panel row" }, h("span", { class: "code" }, l.code), btn("Copy invite link", () => navigator.clipboard.writeText(location.href).then(() => toast("Link copied."), () => toast(location.href, 15000)))),
     h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), sc.goal && h("p", {}, `Goal: ${sc.goal}`), h("p", { class: "small muted" }, `${cap(sc.tier ?? "recruit")} tier. Pack: ${p.name}`),
+      blankTier(p, sc.tier) && h("p", { class: "note" }, `This pack has no ${cap(sc.tier!)} powers, so heroes only get their Recruit ones. To fix that, use "Add cards" in the scenario editor.`),
       host && p.scenarios.length > 1 && selectBox("scenario", "Scenario", p.scenarios, l.scenario, (id) => send({ t: "scenario", id })),
       host && h("label", { class: "stack small" }, "Load a custom pack (JSON)", h("input", { type: "file", accept: ".json,application/json", onchange: upload })),
       host && h("div", { class: "row" }, store.get(PACK_KEY) && btn("Use my pack from the editor", useEdited), h("a", { href: "/editor" }, "Open the scenario editor"))),

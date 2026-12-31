@@ -130,3 +130,4 @@ summary { cursor: pointer; font: 600 1.15rem var(--serif); } summary.plain { fon
 @media (prefers-reduced-motion: reduce) { .tile.changed .piece { animation: none; } }
 .check { display: flex; gap: 8px; align-items: flex-start; } .check input { min-height: 0; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; } .check .hint { display: block; }
 .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.note { border-left: 3px solid var(--accent); padding: 6px 10px; margin: 0; font-size: .9rem; }
