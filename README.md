@@ -34,31 +34,22 @@ Anyone with the URL can create a room. A room deletes itself after 30 days witho
 | `src/worker/room.ts` | One Durable Object per game room |
 | `src/client/` | Browser interface: `stage.ts` plays cards and dice over the board, `heroes.ts` draws the hero panels |
 
-## Check these against your rulebook
+## Rules that are still my reading
 
-I worked from public summaries, not the full rulebook. These points were missing, unclear or contradictory there, so I chose a reading. "Pack" means you can change it under `rules` in JSON.
+The rules follow rulebook pages 8 to 11 and the printed cards. These points aren't settled by them. "Pack" means you can change it under `rules` in JSON.
 
 | Rule | Current behavior | Change it in |
 | --- | --- | --- |
-| Unit cards | `known-1`, `known-2` and `known-3` are real; which deck each belongs to is a guess. The rest are placeholders | Pack: `unitCards` |
-| Constitution card | Recovers 1 stress for a hero on your tile. The number was blurry in the photo | Pack: `abilityCards` |
-| Charisma timing | Free, like the other ability cards | Pack: `abilityCards` |
-| Dexterity off a champion's tile | Still costs the usual stress | `step` effect |
-| Setup tactic tokens | None, unless the scenario asks for them; then the first hero places them | Pack or scenario: `startingTactics` |
-| Beating a difficulty | Equipment only for champions, and only with more hits than the difficulty | `rollDone()` |
-| Keeping tactic tokens | No official ability found. The War Banner demo card shows how one works | Pack: `keepTactics` effect |
-| Action-timed cards | Cost 1 action | `playCard()` |
-| Equipment | Used once, then gone | `playCard()` |
-| Attack on an empty line | Still rolls, so woe can hurt the attacker | `fight()` |
+| Battle die | Woe, blank, three single hits, one double hit, read from photos of two corners | Pack: `battleDie` |
+| Cards lost to stress | Gone for the rest of the battle. Cards played or paid as a cost can come back by resting | `answer()`, `restore()` |
+| Units removed by an effect | Shaken ones first | `lines.ts` |
+| Hits on a line | Barricades, then ready units, then shaken ones | `lines.ts` |
+| Barricaded units | Cards that shake units don't affect them | `lines.ts` |
+| Where units stand | Spread over both halves of a line. Fire removes the units on the half it burns | `lines.ts` |
 | Both sides out of ready units | The enemy takes the flank | `control()` |
-| After a flank is won | The loser's units are removed. The victor may move up to 2 units from each line to adjacent flanks and split them freely. The rest stay | Pack: `advanceUnits` |
-| Active flank after a win | Moves to an adjacent flank, which the victor picks | `control()` |
-| Commanders after a flank falls | They stay there and have no more effect | `control()` |
-| Where units stand | Spread evenly over both halves of a line. Fire removes the units on the half it burns | `lines.ts` |
-| Barricades | Assumed to be on ready units first | `shakeUnits` effect |
-| Veteran and Legendary class cards | Each class gets 2 more ability cards per tier (its mastered abilities, as a placeholder) and no new powers yet | Editor: Classes |
-| Random champions | Any champion up to the scenario's tier | `championPool()` |
-| When war engines act | When an event says so, and only with a champion on their tile | Editor: Events |
+| Units that move on with a flank token | Ready ones first, one of each type, as far as there is room | Pack: `advanceUnits` |
+| "Any line" on a class power used as an action | Any line on any flank | The power's `where` |
+| Attack on an empty line | Still rolls, so woe can hurt the attacker | `resolve()` |
 
 ## The enemy player
 
@@ -68,7 +59,7 @@ One player can take the enemy side, in the lobby or during a game. The enemy dec
 - on event cards, the choices that favor the enemy: where fire goes (on either side's line), which enemy line gets units or barricades, which allied line is hit
 - where enemy victors go after taking a flank
 
-If nobody holds the role, or that player is offline, whoever's turn it is decides. The published game is fully cooperative, so I found no official list for this role. To change who decides, edit `enemyDecides()` in `src/engine/engine.ts`, or set `by` on a `choose` effect.
+If nobody holds the role, or that player is offline, whoever's turn it is decides. The published game is fully cooperative, so this role isn't in the rulebook. To change who decides, edit `enemyDecides()` in `src/engine/engine.ts`, or set `by` on a `choose` effect.
 
 ## Classes
 

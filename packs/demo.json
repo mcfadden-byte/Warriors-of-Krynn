@@ -4,11 +4,21 @@
   "name": "Demo pack",
   "sideNames": { "alliance": "Alliance", "enemy": "Ashen Host" },
 
+  "honor": [
+    {"id": "strength-medal", "name": "Medal of Strength", "kind": "medal", "ability": "str", "timing": "afterDice", "text": "Roll 1 more die.", "effects": [{"do": "addDice", "amount": 1}]},
+    {"id": "wisdom-medal", "name": "Medal of Wisdom", "kind": "medal", "ability": "wis", "timing": "afterDice", "text": "Reroll up to 2 dice.", "effects": [{"do": "rerollDice", "amount": 2}]},
+    {"id": "dexterity-medal", "name": "Medal of Dexterity", "kind": "medal", "ability": "dex", "timing": "free", "text": "Move one tile without using an action.", "effects": [{"do": "step", "who": "self"}]},
+    {"id": "constitution-medal", "name": "Medal of Constitution", "kind": "medal", "ability": "con", "timing": "free", "text": "A hero on your tile recovers 2 stress.", "effects": [{"do": "stress", "who": "chooseHere", "amount": -2}]},
+    {"id": "intelligence-medal", "name": "Medal of Intelligence", "kind": "medal", "ability": "int", "timing": "free", "text": "Add 1 tactic token to an allied line on your tile.", "effects": [{"do": "token", "token": "tactic", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}]},
+    {"id": "charisma-medal", "name": "Medal of Charisma", "kind": "medal", "ability": "cha", "timing": "free", "text": "Refresh 2 allied units on your tile.", "effects": [{"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}, {"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}]},
+    {"id": "river-wardens", "name": "River Wardens", "kind": "reputation", "ability": "cha", "timing": "free", "text": "Refresh 2 allied units on your tile.", "effects": [{"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}, {"do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here"}]}
+  ],
+
   "abilityCards": [
     { "id": "strength", "name": "Strength", "ability": "str", "timing": "afterDice", "text": "Roll 1 more die.", "effects": [{ "do": "addDice", "amount": 1 }] },
     { "id": "wisdom", "name": "Wisdom", "ability": "wis", "timing": "afterDice", "text": "Reroll up to 2 dice.", "effects": [{ "do": "rerollDice", "amount": 2 }] },
     { "id": "dexterity", "name": "Dexterity", "ability": "dex", "timing": "free", "text": "Move one tile without using an action.", "effects": [{ "do": "step", "who": "self" }] },
-    { "id": "constitution", "name": "Constitution", "ability": "con", "timing": "free", "text": "A hero on your tile recovers 1 stress.", "effects": [{ "do": "stress", "who": "chooseHere", "amount": -1 }] },
+    { "id": "constitution", "name": "Constitution", "ability": "con", "timing": "free", "text": "A hero on your tile recovers 2 stress.", "effects": [{ "do": "stress", "who": "chooseHere", "amount": -2 }] },
     { "id": "intelligence", "name": "Intelligence", "ability": "int", "timing": "free", "text": "Add 1 tactic token to an allied line on your tile.", "effects": [{ "do": "token", "token": "tactic", "side": "alliance", "line": "choose", "amount": 1, "where": "here" }] },
     { "id": "charisma", "name": "Charisma", "ability": "cha", "timing": "free", "text": "Refresh 2 allied units on your tile.", "effects": [{ "do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here" }, { "do": "refreshUnits", "side": "alliance", "line": "choose", "amount": 1, "where": "here" }] }
   ],
@@ -100,7 +110,7 @@
   ],
 
   "warEngines": [
-    { "id": "siege-drums", "name": "Siege Drums", "tier": "recruit", "text": "Add 1 tactic token to the enemy Infantry line on every flank.", "crewed": [{ "do": "token", "token": "tactic", "side": "enemy", "line": "infantry", "amount": 1, "where": "all" }] }
+    { "id": "siege-drums", "name": "Siege Drums", "tier": "recruit", "text": "If crewed: Add 1 tactic token to the enemy Infantry line on every flank. If not crewed: Add a random champion to this tile.", "crewed": [{ "do": "token", "token": "tactic", "side": "enemy", "line": "infantry", "amount": 1, "where": "all" }] }
   ],
 
   "unitCards": [
@@ -142,9 +152,9 @@
   ],
 
   "events": [
-    { "id": "probe-west", "name": "Probing Attack", "text": "The West Bank becomes the active flank.", "now": [{ "do": "activeFlank", "tile": "west-bank" }], "battle": "skirmish" },
-    { "id": "probe-east", "name": "Movement on the Ridge", "text": "The East Ridge becomes the active flank.", "now": [{ "do": "activeFlank", "tile": "east-ridge" }], "battle": "skirmish" },
-    { "id": "the-ford", "name": "Across the Water", "text": "The Ford becomes the active flank.", "now": [{ "do": "activeFlank", "tile": "ford" }], "battle": "all-out" },
+    { "id": "probe-west", "name": "Probing Attack", "text": "The West Bank becomes the active flank.", "now": [{ "do": "activeFlank", "where": { "tile": "west-bank" } }], "battle": "skirmish" },
+    { "id": "probe-east", "name": "Movement on the Ridge", "text": "The East Ridge becomes the active flank.", "now": [{ "do": "activeFlank", "where": { "tile": "east-ridge" } }], "battle": "skirmish" },
+    { "id": "the-ford", "name": "Across the Water", "text": "The Ford becomes the active flank.", "now": [{ "do": "activeFlank", "where": { "tile": "ford" } }], "battle": "all-out" },
     { "id": "fresh-levies", "name": "Fresh Levies", "text": "Add 2 enemy Infantry units to the active flank.", "now": [{ "do": "addUnits", "side": "enemy", "line": "infantry", "amount": 2, "where": "active" }], "battle": "skirmish" },
     { "id": "burning-arrows", "name": "Burning Arrows", "text": "Set fire to the allied Mounted line on the active flank.", "now": [{ "do": "token", "token": "fire", "side": "alliance", "line": "mounted", "amount": 1, "where": "active" }], "battle": "skirmish" },
     { "id": "stalker", "name": "Something in the Mill", "text": "A Grave Stalker appears at the Old Mill.", "now": [{ "do": "champion", "tile": "mill", "champion": "grave-stalker" }], "battle": "skirmish" },
@@ -160,6 +170,7 @@
       "intro": "Hold the river until the villagers are clear. Finish the evacuation, or control more flanks than the enemy.",
       "goal": "Escort three groups of villagers from the Crossroads, or hold more flanks than the enemy when the fighting ends.",
       "tier": "recruit",
+      "reputation": "river-wardens",
       "special": [
         { "id": "alliance-push", "text": "The line covers the evacuation: refresh 1 allied unit in every line here.", "effects": [{ "do": "refreshUnits", "side": "alliance", "line": "all", "amount": 1, "where": "here" }] },
         { "id": "enemy-push", "text": "The enemy presses hard: every hero here takes 1 stress.", "effects": [{ "do": "stress", "who": "here", "amount": 1 }] }

@@ -39,7 +39,9 @@ Each scenario has `tiles` and `paths`.
 - A battle tile's `battle` section holds each side's starting units, its commanders, and `neighbors`: the flanks its victors can move to.
 - Adventure tiles can have a `power`, `objectives` and a `champion`. `"stop": true` ends movement there.
 - An objective is a `conflict` (dice against `difficulty`) or an `examine` (costs `difficulty` actions). `requires` hides it until a condition is met.
-- Paths join `a` and `b`. `"road": true` allows travel along any distance of connected road for 1 action.
+- Paths join `a` and `b`. `"road": true` allows travel along any distance of connected road for 1 action. `"enemySide": true` marks a path on the enemy half of a battle tile: heroes can enter that way but not leave.
+- `flank` gives a battle tile its flank token: `far-left`, `left`, `center`, `right` or `far-right`. When the tile falls, the token moves to a neighbor, and cards that name that flank follow it.
+- `tags` are names cards can use to find a tile, such as `woods` or `rendezvous`.
 
 - `"wilderness": true` marks a wilderness tile. It does nothing alone, but cards can check for it. A tile can't be both stop and wilderness.
 
@@ -50,10 +52,15 @@ Each scenario has `tiles` and `paths`.
 ## Tiers, champions and war engines
 
 - A scenario's `tier` sets the stress limit (4, 5 or 6), the unit cards, and the class cards.
-- A class can have `veteran` and `legendary` sections, each with a `hand` and `powers`. Heroes keep the lower ones too.
-- A champion's `tier` decides what leaving its tile costs (1 stress at recruit, 2 above) and whether it stops movement (legendary only). `leaveStress` and `stop` override that.
-- `warEngines` holds cards with `crewed` effects, used while a champion is on the engine's tile. Without one, the engine does nothing.
+- A class can have `veteran` and `legendary` sections, each with `mastered`, `hand` and `powers`. Heroes keep the lower ones too.
+- Leaving a tile costs 1 stress for each champion on it. The `championLeaveStress` rule changes that.
+- A champion has only a `name`, an `ability` and a `difficulty`.
+- `warEngines` holds cards with `crewed` effects, used while a champion is on the engine's tile, and `uncrewed` effects. If `uncrewed` is missing, a random champion arrives.
 - Champions arrive in three ways: on a tile from the start (`champion`), from an event's `now`, or from a key moment's `effects`.
+
+## Honor cards
+
+`honor` holds Medals and Reputation cards. They look like ability cards, with a `kind` of `medal` or `reputation`, the whole team shares them, and each works once per battle. A scenario's `reputation` is the card earned for a win or a hold; a win also earns a medal the host picks. `honor` in a scenario lists cards in play from the start.
 
 ## Unit cards
 
@@ -78,6 +85,9 @@ Each scenario has `tiles` and `paths`.
 
 - `events` in the pack defines cards; `events` in a scenario sets how many of each are in its deck.
 - `now` runs when drawn. `battle` is `skirmish`, `all-out`, `none`, or `draw-again` to reveal another event.
+- Events, commanders and war engines can have an `index`, the number printed on the card.
+- Events can also have `noCommanders` (an all-out battle without commander powers), `remove` (leaves the game once used), `pickFace` (a hero on the flank may set the skirmish die), `battleAt` (fight somewhere else), and `before` and `after` effects around the battle.
+- The scenario ends once the last entry in `keyMoments` has been read.
 - The key moment tracker runs from 0 to 7 in every scenario. A card with `"keyMoment": true` moves it up by 1 and runs that entry of the scenario's `keyMoments` list: the first entry is key moment 1. List up to 7. If the list is shorter, later moments still count up but do nothing.
 - To react to the tracker elsewhere, use the condition `{ "keyMoment": 3 }`, which is true from 3 upward.
 - `triggers` fire once, as soon as their condition is true.
@@ -85,13 +95,16 @@ Each scenario has `tiles` and `paths`.
 
 ## Effects
 
-`where`: `here` (the hero's or commander's tile), `active`, `all` (every open flank), `choose`, or `{ "tile": "ford" }`.
-`line`: a line, `choose` or `all`. `who`: `self`, `here` (every hero on the tile), `all`, `choose` (any hero) or `chooseHere` (one hero on the tile).
+`where`: `here` (the tile of the hero, commander, war engine or `at` effect), `active`, `all`, `choose`, `neighbor`, `neighbors`, `same`, `wilderness`, `withHero`, `fewestAllies`, `{ "tile": "ford" }`, `{ "flank": "left" }` or `{ "tag": "woods" }`.
+`line`: a line, `choose`, `choose2`, `any` (split freely), `all`, `fewest`, `most`, `mostReady`, `mostShaken`, `mostBare`, `attacking`, `skirmish` or `same`. Add `having` (`min`, `max`) to limit it to lines of a certain size.
+`who`: `self`, `here`, `all`, `choose`, `chooseHere`, `choose2` or `others2`.
+Amounts can be a number, `{ "flag": "x" }`, or something counted: `strengthDifference`, `attackers`, `heroes`, `heroesHere`, `stress`, `hits`, `absorbed`, `shortfall`, `shaken`. Use `{ "of": "heroesHere", "times": 2, "plus": 1 }` to change it.
+`src/engine/types.ts` explains each of these in a comment.
 
 | `do` | Fields |
 | --- | --- |
-| `hit` | side, line, amount, where |
-| `roll` | side and line that take the hits, dice, where |
+| `hit` | side, line, amount, where; `destroy`, `pierce`, `single` |
+| `roll` | side and line that take the hits, dice, where; `bonus`, `woe`, `as`, `noDoubles`, `destroy`, `pierce` |
 | `addUnits`, `refreshUnits`, `shakeUnits`, `removeUnits` | side, line, amount, where |
 | `token` | token (`tactic`, `barricade`, `fire`), side, line, amount (negative removes), where |
 | `commander` | side, set (`ready`, `shaken`), where |
@@ -104,7 +117,16 @@ Each scenario has `tiles` and `paths`.
 | `moveHero` | who, tile |
 | `step` | who; that hero moves one tile of their choice without an action |
 | `addDice`, `rerollDice`, `addHits`, `ignoreDice` | amount (`addHits` also takes `"halfStress"`); `afterDice` cards only |
-| `activeFlank` | tile |
+| `activeFlank` | where |
+| `at` | where, effects: runs them with "here" set to that place; `times` for several chosen flanks |
+| `commandPower` | side, where: a ready commander uses their power |
+| `rollCheck` | dice, results: a list of `{ min, effects }` |
+| `nextCard`, `pickCard`, `cancelCard`, `retarget`, `fightRule` | unit cards and the fight under way |
+| `battleRule` | rule: `ties`, `attack`, `raise` or `skip` |
+| `place` | who, to; `within`, `bring`, `then` |
+| `removeTokens`, `moveTokens`, `shareHeal`, `removeCard`, `discardFor`, `asHero`, `succeed`, `remoteEncounter`, `gainHonor` | see `types.ts` |
+| `setDice`, `changeDice`, `doubleWoe` | `afterDice` cards only |
+| `moveChampion`, `drawAgain`, `orderEvents`, `rollLine` | see `types.ts` |
 | `champion` | tile (or `here`), champion (`random` picks one, `null` removes all) |
 | `warEngines` | none; every war engine with a champion acts |
 | `warEngine` | tile, engine (`null` removes) |
@@ -119,12 +141,12 @@ Each scenario has `tiles` and `paths`.
 | `log` | text |
 | `end` | result (`win`, `hold`, `loss`) and text, both optional |
 
-Conditions: `{ "flag": "x", "gte": 2 }`, `{ "keyMoment": 3 }`, `{ "controlled": "enemy", "gte": 2 }`, `{ "tile": "ford", "controlledBy": "alliance" }`, `{ "wilderness": true }` (the acting hero's tile), `{ "defeated": 3 }` (champions), `{ "round": 5 }`, `{ "heroAt": "camp", "gte": 2 }`, and `all`, `any`, `not`.
+Conditions: `{ "flag": "x", "gte": 2 }`, `{ "keyMoment": 3 }`, `{ "controlled": "enemy", "gte": 2 }`, `{ "tile": "ford", "controlledBy": "alliance" }`, `{ "wilderness": true }` (the acting hero's tile), `{ "defeated": 3 }` (champions), `{ "round": 5 }`, `{ "heroAt": "camp", "gte": 2 }`, `{ "commander": "enemy", "is": "ready" }`, `{ "shaken": "alliance" }`, `{ "fire": "alliance" }`, `{ "changed": true }` (this card has done something), `{ "stress": 3 }`, `{ "champion": "x" }`, `{ "tag": "x" }`, and `all`, `any`, `not`.
 
-Card timing: `action` (1 action), `free`, `battleStart`, `unitCard` (after a unit card is revealed), `afterDice`.
+Card timing: `action` (1 action), `free`, `battleStart`, `unitCard` (after a unit card is revealed), `afterDice`, `championDefeated`, `absorbed`, `heroMoved`, `turnStart`. `only` limits a card to `champion` fights, a `skirmish` or an `all-out` battle.
 
 To add a new kind of effect, add it to `Effect` in `types.ts`, `EFFECTS` in `validate.ts` and `effect()` in `engine.ts`.
 
 ## Rules
 
-Set `rules` on the pack or a scenario: `actionsPerTurn`, `maxStress`, `minHeroes`, `maxHeroes`, `lineCapacity`, `fireSpaces`, `respiteAmount`, `heroesAbsorb` (`false` stops heroes taking hits for units), `championLeaveStress`, `battleDie`, `skirmishDie`, `tacticTokens` (`spent` or `persist`), `startingTactics`, `advanceUnits` (units per line that may move on after a win).
+Set `rules` on the pack or a scenario: `actionsPerTurn`, `maxStress`, `minHeroes`, `maxHeroes`, `lineCapacity`, `fireSpaces`, `respiteAmount`, `heroesAbsorb` (`false` stops heroes taking hits for units), `championLeaveStress`, `battleDie`, `skirmishDie`, `tacticTokens` (`spent` or `persist`), `startingTactics`, `advanceUnits` (units per line that move on when a flank falls).

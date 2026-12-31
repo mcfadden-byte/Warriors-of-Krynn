@@ -1,6 +1,6 @@
 // The scenario editor: tabs for each part of a pack, a live problem list, and test play.
 import { LINES, SIDES, TIERS, type Pack, type ScenarioDef, type TierCard } from "../../engine/types";
-import { DEFAULT_RULES, LINE_NAME, MAX_KEY_MOMENT, cap, classAt, leaveCost, rulesFor, startTiles, stopsMovement, unitDeck, words } from "../../engine/rules";
+import { DEFAULT_RULES, LINE_NAME, MAX_KEY_MOMENT, cap, classAt, rulesFor, startTiles, unitDeck, words } from "../../engine/rules";
 import { MAX_PACK_BYTES } from "../../protocol";
 import { h, type Child } from "../dom";
 import { cardText, choices, condition, effectList, say, sayCond, sideName, useOf } from "./effects";
@@ -26,7 +26,7 @@ function uses(id: string): string[] {
   return [...new Set(found.map((x) => place(x).where))];
 }
 function manage(o: ListOpts): HTMLElement {
-  const shown = o.items.filter((x) => !o.show || o.show(x)), at = o.items[store.sel[o.key] ?? 0], cur = at && shown.includes(at) ? at : shown[0];
+  const shown = o.items.filter((x) => !o.show || o.show(x)).sort(o.ordered ? () => 0 : byIndex), at = o.items[store.sel[o.key] ?? 0], cur = at && shown.includes(at) ? at : shown[0];
   const choose = (x: Obj) => { store.sel[o.key] = o.items.indexOf(x); };
   const remove = () => {
     const where = cur.id ? uses(cur.id) : [];
@@ -41,6 +41,11 @@ function manage(o: ListOpts): HTMLElement {
       : h("p", { class: "muted" }, `Nothing here yet. Add ${o.what} to begin.`)));
 }
 
+const indexed = (x: Obj) => (x.index ? `${x.index}. ${x.name}` : x.name);
+const indexField = (x: Obj) => text(x, "index", "Number on the card", { optional: true });
+/** Lists are shown in the order of the numbers on the cards. */
+const byIndex = (a: Obj, b: Obj) => Number(/\d+/.exec(a.index ?? "")?.[0] ?? 999) - Number(/\d+/.exec(b.index ?? "")?.[0] ?? 999);
+
 // ---------- Tabs ----------
 function scenarioTab(): Child {
   const sc = scenario(), p = store.pack, r = (sc.rules ?? {}) as Obj, now = rulesFor(p, { ...sc, rules: {} } as ScenarioDef);
@@ -51,7 +56,8 @@ function scenarioTab(): Child {
   return h("div", { class: "columns" },
     h("div", { class: "panel stack" }, h("h2", {}, "Scenario"), fields(text(sc, "name", "Name"), text(sc, "goal", "Goal, shown to players during the game", { long: true, optional: true }), text(sc, "intro", "Introduction, shown in the lobby", { long: true })),
       section("Starting tiles", "With more than one, each player picks where their hero starts.", many(startTiles(sc), choices.tile(), (v) => { if (v.length) setStarts(v as string[]); else toast("Heroes need at least one starting tile."); })),
-      fields(pick(sc, "activeFlank", "First active flank", choices.battleTile()))),
+      fields(pick(sc, "activeFlank", "First active flank", choices.battleTile())),
+      section("Honor cards", "Shared by the team. The ones earned in earlier battles are added by the host in the lobby.", fields(pick(sc, "reputation", "Earned for a win or a hold", choices.honor(), { none: "None" })), !!p.honor?.length && h("details", {}, h("summary", { class: "plain" }, live(() => `Also in play from the start (${sc.honor?.length ?? 0})`)), many(sc.honor ?? [], choices.honor(), (v) => { if (v.length) sc.honor = v as string[]; else delete sc.honor; })))),
     h("div", { class: "panel stack" }, h("h2", {}, "Player status"),
       fields(pick(sc, "tier", "Tier", choices.tier(), { hint: "Heroes get the class cards of this tier and every tier below it." })),
       h("table", { class: "tiers" }, h("thead", {}, h("tr", {}, ["Tier", "Stress limit", "Ability cards", "Powers", "Unit cards"].map((x) => h("th", {}, x)))), h("tbody", {}, TIERS.map((t) => {
@@ -60,7 +66,7 @@ function scenarioTab(): Child {
       }))),
       h("p", { class: "hint" }, "Set each tier's cards and powers under Classes."),
       h("h3", {}, "Overrides for this scenario"), h("p", { class: "hint" }, "Leave a box empty to use the normal value."),
-      fields(rule("maxStress", "Stress limit", 1, 30), rule("actionsPerTurn", "Actions per turn", 1, 20), rule("respiteAmount", "Respite", 0, 10), rule("minHeroes", "Fewest heroes", 1, 8), rule("maxHeroes", "Most heroes", 1, 8), rule("advanceUnits", "Units per line that move on after a win", 0, 3), rule("startingTactics", "Tactic tokens at setup", 0, 20), rule("championLeaveStress", "Stress to leave a Recruit champion", 0, 10), rule("lineCapacity", "Spaces per line", 1, 20))),
+      fields(rule("maxStress", "Stress limit", 1, 30), rule("actionsPerTurn", "Actions per turn", 1, 20), rule("respiteAmount", "Stress or cards per rest", 0, 10), rule("minHeroes", "Fewest heroes", 1, 8), rule("maxHeroes", "Most heroes", 1, 8), rule("advanceUnits", "Units per line that move on when a flank falls", 0, 3), rule("startingTactics", "Tactic tokens at setup", 0, 20), rule("championLeaveStress", "Stress to leave a champion", 0, 10), rule("lineCapacity", "Spaces per line", 1, 20))),
     h("div", { class: "panel stack" }, h("h2", {}, "Whole pack"), h("p", { class: "hint" }, "A pack holds your scenarios and every card they share."), fields(text(p, "name", "Pack name"), text(names, "alliance", "Name of the heroes' side"), text(names, "enemy", "Name of the enemy side"))));
 }
 function goalsTab(): Child {
@@ -83,48 +89,54 @@ function momentsTab(): Child {
   return h("div", { class: "stack" },
     h("div", { class: "track big" }, h("span", { class: "track-name" }, "Key moment"), h("span", { class: "spot past" }, h("span", {}, 0)), Array.from({ length: MAX_KEY_MOMENT }, (_, i) => btn(h("span", {}, i + 1), () => { store.sel.moment = i + 1; render(); }, { class: `spot${i + 1 === at ? " now" : i < list.length ? " past" : ""}`, "aria-label": `Key moment ${i + 1}${i < list.length ? "" : ", empty"}`, "aria-pressed": String(i + 1 === at) }))),
     h("div", { class: "panel stack" }, h("h2", {}, `Key moment ${at}`), cur ? [fields(cardText(cur, () => cur.effects)), effectList(cur.effects), at === list.length && btn("Clear this key moment", () => { list.pop(); commit(); }, { class: "tiny" })]
-      : [h("p", { class: "muted" }, "Nothing happens here yet. The tracker still counts up to it."), btn(`Fill in key moment ${at}`, () => { while (list.length < at) list.push({ text: list.length + 1 < at ? "Nothing happens." : "", effects: [] }); commit(); }, { class: "main" })]),
-    h("p", { class: "hint" }, `Key moments advance when an event card says so. This scenario's deck has ${sc.events.reduce((n, e) => n + (store.pack.events.find((x) => x.id === e.event)?.keyMoment ? e.count : 0), 0)} such cards.`));
+      : [h("p", { class: "muted" }, "Nothing here yet."), btn(`Fill in key moment ${at}`, () => { while (list.length < at) list.push({ text: list.length + 1 < at ? "Nothing happens." : "", effects: [] }); commit(); }, { class: "main" })]),
+    h("p", { class: "hint" }, `The scenario ends after the last key moment you fill in. Key moments advance when an event card says so. This scenario's deck has ${sc.events.reduce((n, e) => n + (store.pack.events.find((x) => x.id === e.event)?.keyMoment ? e.count : 0), 0)} such cards.`));
 }
 const BATTLES = [["skirmish", "A skirmish"], ["all-out", "An all-out battle"], ["none", "No battle"], ["draw-again", "Reveals another event"]] as const;
 function eventsTab(): Child {
   const sc = scenario(), p = store.pack, count = (id: string) => sc.events.find((e) => e.event === id)?.count ?? 0;
-  return manage({ key: "event", items: p.events, what: "an event", title: (x) => x.name, sub: (x) => `${count(x.id) ? `${count(x.id)} in this deck` : "Not in this deck"}${x.keyMoment ? ", key moment" : ""}`, cls: (x) => (count(x.id) ? "" : "faded"),
-    above: h("p", { class: "hint" }, `This scenario's deck has ${sc.events.reduce((n, e) => n + e.count, 0)} cards. Events are shared by all scenarios in the pack.`),
+  return manage({ key: "event", items: p.events, what: "an event", title: indexed, sub: (x) => `${count(x.id) ? `${count(x.id)} in this deck` : "Not in this deck"}${x.keyMoment ? ", key moment" : ""}`, cls: (x) => (count(x.id) ? "" : "faded"),
+    above: [h("p", { class: "hint" }, `This scenario's deck has ${sc.events.reduce((n, e) => n + e.count, 0)} cards. Events are shared by all scenarios in the pack.`),
+      p.events.some((e) => e.index) && h("label", { class: "field" }, h("span", {}, "Set the deck by card number"), h("input", { "data-key": "deck-numbers", placeholder: "1-6, 9, 12", value: sc.events.map((e) => p.events.find((x) => x.id === e.event)?.index).filter(Boolean).sort((a, b) => Number(a) - Number(b)).join(", "), onchange: (e: Event) => {
+        const want = new Set((e.target as HTMLInputElement).value.split(/[,;\s]+/).filter(Boolean).flatMap((x) => { const m = /^(\d+)[-–](\d+)$/.exec(x); return m ? Array.from({ length: Math.min(200, Math.max(0, Number(m[2]) - Number(m[1]) + 1)) }, (_, i) => String(Number(m[1]) + i)) : [x]; }));
+        const missing = [...want].filter((n) => !p.events.some((x) => x.index === n));
+        sc.events = [...p.events.filter((x) => x.index && want.has(x.index)).map((x) => ({ event: x.id, count: 1 })), ...sc.events.filter((k) => !p.events.find((x) => x.id === k.event)?.index)];
+        commit();
+        if (missing.length) toast(`There is no event numbered ${missing.join(", ")}.`);
+      } }), h("span", { class: "hint" }, "One copy of each. This replaces the numbered cards in the deck."))],
     make: () => { const x = { id: newId("event", p.events), name: "New event", text: "", now: [], battle: "skirmish" }; sc.events.push({ event: x.id, count: 1 }); return x; },
     form: (x) => {
       const deck: Obj = { count: count(x.id) }, f = num(deck, "count", "Copies in this scenario's deck", 0, 20, { zero: true });
       f.querySelector("input")!.addEventListener("input", () => { sc.events = sc.events.filter((e) => e.event !== x.id); if (deck.count) sc.events.push({ event: x.id, count: deck.count }); });
-      return [fields(text(x, "name", "Name"), f, pick(x, "battle", "The turn ends with", [...BATTLES]), cardText(x, () => x.now)), check(x, "keyMoment", "Advances the key moment", { hint: "Before the effects below." }), section("Right now", "What happens when this card is drawn.", effectList(x.now))];
+      return [fields(text(x, "name", "Name"), indexField(x), f, pick(x, "battle", "The turn ends with", [...BATTLES]), cardText(x, () => x.now)), h("div", { class: "checks" }, check(x, "keyMoment", "Advances the key moment"), check(x, "remove", "Leaves the game once used"), x.battle === "all-out" && check(x, "noCommanders", "Commanders don't use their powers"), x.battle === "skirmish" && check(x, "pickFace", "A hero on the active flank may set the skirmish die")), section("Right now", "What happens when this card is drawn.", effectList(x.now)),
+        x.battle !== "draw-again" && section("Battle phase", null, fields(pick(x, "battleAt", "Fight at", choices.where(), { none: "The active flank" })), h("h4", {}, "Before the battle"), effectList(x.before ?? [], {}, (xs) => { if (xs.length) x.before = xs; else delete x.before; }), h("h4", {}, "After the battle"), effectList(x.after ?? [], {}, (xs) => { if (xs.length) x.after = xs; else delete x.after; }))];
     } });
 }
 function unitsTab(): Child {
   const p = store.pack, sc = scenario(), f = store.filter, filter = (k: string, label: string, cs: readonly (readonly [unknown, string])[]) => h("label", { class: "field" }, h("span", {}, label), select(f[k] ?? "", [["", "All"], ...cs], (v) => { f[k] = v as string; render(); }));
-  return manage({ key: "unit", items: p.unitCards, what: "a unit card", title: (x) => x.text, sub: (x) => `${sideName(x.side)} ${LINE_NAME[x.line as "missile"]}, ${cap(x.tier)}, ${x.count} ${x.count === 1 ? "copy" : "copies"}${x.scenarios ? ", limited" : ""}`, cls: (x) => `${x.side}-edge`,
+  return manage({ key: "unit", items: p.unitCards, what: "a unit card", title: (x) => x.name || x.text, sub: (x) => `${sideName(x.side)} ${LINE_NAME[x.line as "missile"]}, ${cap(x.tier)}, ${x.count} ${x.count === 1 ? "copy" : "copies"}${x.scenarios ? ", limited" : ""}`, cls: (x) => `${x.side}-edge`,
     show: (x) => (!f.side || x.side === f.side) && (!f.line || x.line === f.line) && (!f.tier || x.tier === f.tier),
     above: [h("table", { class: "tiers" }, h("thead", {}, h("tr", {}, h("th", {}, "This scenario's decks"), LINES.map((l) => h("th", {}, cap(l))))), h("tbody", {}, SIDES.map((s) => h("tr", {}, h("th", { scope: "row", class: `${s}-text` }, sideName(s)), LINES.map((l) => h("td", {}, live(() => String(unitDeck(p, sc, s, l).reduce((n, u) => n + u.count, 0))))))))), h("div", { class: "fields" }, filter("side", "Side", choices.side()), filter("line", "Line", choices.line()), filter("tier", "Tier", choices.tier()))],
     make: () => ({ id: newId(`${f.side || "alliance"}-${f.line || "infantry"}`, p.unitCards), side: f.side || "alliance", line: f.line || "infantry", tier: f.tier || sc.tier || "recruit", count: 1, text: "Roll 2 battle dice.", effects: [{ do: "roll", dice: 2, side: f.side === "enemy" ? "alliance" : "enemy", line: f.line || "infantry", where: "here" }] }),
-    form: (x) => [fields(pick(x, "side", "Whose card", choices.side()), pick(x, "line", "Line", choices.line()), pick(x, "tier", "Tier", choices.tier()), num(x, "count", "Copies", 1, 20), cardText(x, () => x.effects)), section("Effects", "\"Side\" is whoever is affected, not whose card it is.", effectList(x.effects, { fight: true })),
+    form: (x) => [fields(text(x, "name", "Name", { optional: true }), pick(x, "side", "Whose card", choices.side()), pick(x, "line", "Line", choices.line()), pick(x, "tier", "Tier", choices.tier()), num(x, "count", "Copies", 1, 20), cardText(x, () => x.effects)), section("Effects", "\"Side\" is whoever is affected, not whose card it is.", effectList(x.effects, { fight: true })),
       p.scenarios.length > 1 && section("Scenarios", "Tick some to use this card only there. With none ticked, every scenario uses it.", many(x.scenarios ?? [], p.scenarios.map((s) => [s.id, s.name] as const), (v) => { if (v.length) x.scenarios = v; else delete x.scenarios; }))] });
 }
-const commandersTab = () => manage({ key: "commander", items: store.pack.commanders, what: "a commander", title: (x) => x.name, sub: (x) => sideName(x.side), cls: (x) => `${x.side}-edge`,
+const commandersTab = () => manage({ key: "commander", items: store.pack.commanders, what: "a commander", title: indexed, sub: (x) => `${sideName(x.side)}, ${cap(x.tier ?? "recruit")}`, cls: (x) => `${x.side}-edge`,
   make: () => ({ id: newId("commander", store.pack.commanders), name: "New commander", side: "enemy", text: "", effects: [] }),
-  form: (x) => [fields(text(x, "name", "Name"), pick(x, "side", "Side", choices.side(), { then: () => { if (x.side === "alliance") x.refresh ??= { ability: "cha", cost: 3 }; else delete x.refresh; } }), cardText(x, () => x.effects)), section("Power", "Used in battle on this commander's flank. \"This tile\" is that flank.", effectList(x.effects)),
-    x.refresh && section("Rallying", "How a hero makes this commander ready again.", fields(pick(x.refresh, "ability", "Ability", choices.ability()), num(x.refresh, "cost", "Cost in actions", 1, 10))), h("p", { class: "hint" }, "Place commanders by selecting a battle tile on the map.")] });
-const championsTab = () => manage({ key: "champion", items: store.pack.champions, what: "a champion", title: (x) => x.name, sub: (x) => `${cap(x.tier ?? "recruit")}, ${x.ability.toUpperCase()} ${x.difficulty}`,
+  form: (x) => [fields(text(x, "name", "Name"), indexField(x), pick(x, "tier", "Tier", choices.tier(), { none: "Recruit (default)" }), pick(x, "side", "Side", choices.side(), { then: () => { if (x.side === "alliance") x.refresh ??= { ability: "cha", cost: 3 }; else delete x.refresh; } }), cardText(x, () => x.effects)), section("Power", "Used in battle on this commander's flank. \"This tile\" is that flank.", effectList(x.effects)),
+    x.refresh && section("Refreshing", "What a hero on the tile pays to make this commander ready again.", fields(pick(x.refresh, "ability", "Ability", choices.ability()), num(x.refresh, "cost", "Cost in actions", 1, 10))), h("p", { class: "hint" }, "Place commanders by selecting a battle tile on the map.")] });
+const championsTab = () => manage({ key: "champion", items: store.pack.champions, what: "a champion", title: (x) => x.name, sub: (x) => `${x.ability.toUpperCase()} ${x.difficulty}`,
   make: () => ({ id: newId("champion", store.pack.champions), name: "New champion", ability: "str", difficulty: 2 }),
-  form: (x) => { const r = rulesFor(store.pack, scenario()); return [fields(text(x, "name", "Name"), pick(x, "ability", "Fought with", choices.ability()), num(x, "difficulty", "Hits needed", 1, 20), pick(x, "tier", "Tier", choices.tier(), { none: "Recruit (default)" }), num(x, "leaveStress", "Stress to leave its tile", 0, 10, { optional: true, placeholder: String(leaveCost(r, { ...x, leaveStress: undefined })) }),
-    pick(x, "stop", "Stops movement", [[true, "Yes"], [false, "No"]], { none: `Normal for its tier (${stopsMovement({ ...x, stop: undefined }) ? "yes" : "no"})` }), text(x, "text", "Notes for players", { long: true, optional: true })),
-    section("When defeated", null, effectList(x.onDefeat ?? [], {}, (xs) => { if (xs.length) x.onDefeat = xs; else delete x.onDefeat; }))]; } });
-const enginesTab = () => manage({ key: "engine", items: (store.pack.warEngines ??= []), what: "a war engine", title: (x) => x.name, sub: (x) => cap(x.tier ?? "recruit"),
+  form: (x) => fields(text(x, "name", "Name"), num(x, "difficulty", "Difficulty", 1, 20), pick(x, "ability", "Ability", choices.ability())) });
+const enginesTab = () => manage({ key: "engine", items: (store.pack.warEngines ??= []), what: "a war engine", title: indexed, sub: (x) => cap(x.tier ?? "recruit"),
   make: () => ({ id: newId("war-engine", store.pack.warEngines!), name: "New war engine", text: "", crewed: [] }),
-  form: (x) => [fields(text(x, "name", "Name"), pick(x, "tier", "Tier", choices.tier(), { none: "Recruit (default)" }),
-    h("div", { class: "wide with-button" }, text(x, "text", "What players read", { long: true }), btn("Write it from the effects", () => { x.text = say(x.crewed) || "No effect."; commit(); }, { class: "tiny" }))),
-    section("Effects", "Only while a vile champion is on its tile. Without one, it does nothing.", effectList(x.crewed)), h("p", { class: "hint" }, "War engines act when an event has the effect \"Every war engine acts\". Place them by selecting an adventure tile on the map.")] });
+  form: (x) => [fields(text(x, "name", "Name"), indexField(x), pick(x, "tier", "Tier", choices.tier(), { none: "Recruit (default)" }),
+    h("div", { class: "wide with-button" }, text(x, "text", "What players read", { long: true }), btn("Write it from the effects", () => { x.text = `If crewed: ${say(x.crewed) || "Nothing happens."} If not crewed: ${x.uncrewed ? say(x.uncrewed) || "Nothing happens." : "Add a random champion to this tile."}`; commit(); }, { class: "tiny" }))),
+    section("If crewed", "While a vile champion is on its tile.", effectList(x.crewed)), section("If not crewed", null, x.uncrewed ? effectList(x.uncrewed) : h("div", { class: "row" }, h("p", { class: "hint" }, "A random champion arrives, as on the real cards."), btn("Change", () => { x.uncrewed = [{ do: "champion", tile: "here", champion: "random" }]; commit(); }, { class: "tiny" }))), h("p", { class: "hint" }, "War engines act when an event has the effect \"Every war engine acts\". Place them by selecting an adventure tile on the map.")] });
 
 function powerForm(list: Obj[], taken: () => { id: string }[]): Child {
   return [list.map((w, i) => h("details", { class: "nest", open: store.sel[`power-${w.id}`] === 1, ontoggle: (e: Event) => { store.sel[`power-${w.id}`] = (e.target as HTMLDetailsElement).open ? 1 : 0; } }, h("summary", { class: "plain" }, live(() => `${w.name} (${w.ability.toUpperCase()})`)),
-    rowTools(list, i, "power"), fields(text(w, "name", "Name"), pick(w, "ability", "Discard to use", choices.ability()), pick(w, "timing", "When", choices.timing()), cardText(w, () => w.effects)), effectList(w.effects, useOf(w.timing)))),
+    rowTools(list, i, "power"), fields(text(w, "name", "Name"), pick(w, "ability", "Card used", choices.ability()), pick(w, "timing", "When", choices.timing()), pick(w, "only", "Limit", choices.only(), { none: "No limit" }), cardText(w, () => w.effects)), effectList(w.effects, useOf(w.timing)))),
     list.length < 10 && btn("Add a power", () => { const w = { id: newId("power", taken()), name: "New power", ability: "str", timing: "action", text: "", effects: [] }; list.push(w); store.sel[`power-${w.id}`] = 1; commit(); })];
 }
 function handForm(hand: string[]): Child {
@@ -135,14 +147,16 @@ const classesTab = () => manage({ key: "class", items: store.pack.classes, what:
   make: () => ({ id: newId("class", store.pack.classes), name: "New class", mastered: ["str", "con"], hand: store.pack.abilityCards.slice(0, 4).map((c) => c.id), powers: [], veteran: { hand: [], powers: [] }, legendary: { hand: [], powers: [] } }),
   form: (x) => {
     const all = () => [...x.powers, ...(x.veteran?.powers ?? []), ...(x.legendary?.powers ?? [])];
-    const tier = (t: "veteran" | "legendary", n: number) => { const c: TierCard | undefined = x[t]; return section(`${cap(t)} card`, `Added at ${cap(t)} tier. The real cards add 2 ability cards, for ${n} in all.`, c ? [h("h4", {}, "Ability cards"), handForm(c.hand), h("h4", {}, "Powers"), powerForm(c.powers, all)] : btn(`Add a ${t} card`, () => { x[t] = { hand: [], powers: [] }; commit(); })); };
+    const tier = (t: "veteran" | "legendary", n: number) => { const c: TierCard | undefined = x[t]; return section(`${cap(t)} card`, `Added at ${cap(t)} tier. The real cards add 2 ability cards, for ${n} in all.`, c ? [h("h4", {}, "Mastered abilities, added to the ones above"), many(c.mastered ?? [], choices.ability(), (v) => { c.mastered = v as TierCard["mastered"]; }), h("h4", {}, "Ability cards"), handForm(c.hand), h("h4", {}, "Powers"), powerForm(c.powers, all)] : btn(`Add a ${t} card`, () => { x[t] = { hand: [], powers: [] }; commit(); })); };
     return [fields(text(x, "name", "Name")), section("Mastered abilities", "The real classes have 2.", many(x.mastered, choices.ability(), (v) => { x.mastered = v; })), section("Recruit card", "Every hero has this one. The real cards give 4 ability cards and 3 powers.", h("h4", {}, "Ability cards"), handForm(x.hand), h("h4", {}, "Powers"), powerForm(x.powers, all)), tier("veteran", 6), tier("legendary", 8)];
   } });
 function cardsTab(): Child {
-  const p = store.pack, all = () => [...p.abilityCards, ...p.equipment], kind = store.filter.cards === "equipment" ? "equipment" : "ability";
+  const p = store.pack, all = () => [...p.abilityCards, ...p.equipment, ...(p.honor ?? [])], kind = store.filter.cards === "equipment" ? "equipment" : store.filter.cards === "honor" ? "honor" : "ability";
   const swap = (k: string, l: string) => btn(l, () => { store.filter.cards = k; render(); }, { class: kind === k ? "on" : "", "aria-pressed": String(kind === k) });
-  const common = (x: Obj) => [fields(text(x, "name", "Name"), kind === "ability" && pick(x, "ability", "Ability", choices.ability()), pick(x, "timing", "When it can be played", choices.timing()), cardText(x, () => x.effects)), section("Effects", null, effectList(x.effects, useOf(x.timing)))];
-  const above = h("div", { class: "row" }, swap("ability", "Ability cards"), swap("equipment", "Equipment"));
+  const common = (x: Obj) => [fields(text(x, "name", "Name"), kind !== "equipment" && pick(x, "ability", "Ability", choices.ability()), kind === "honor" && pick(x, "kind", "Kind", [["medal", "Medal, chosen after a win"], ["reputation", "Reputation, set by the scenario"]]), pick(x, "timing", "When it can be played", choices.timing()), pick(x, "only", "Limit", choices.only(), { none: "No limit" }), cardText(x, () => x.effects)), section("Effects", null, effectList(x.effects, useOf(x.timing)))];
+  const above = h("div", { class: "row" }, swap("ability", "Ability cards"), swap("equipment", "Equipment"), swap("honor", "Honor cards"));
+  if (kind === "honor") return manage({ key: "honor", items: (p.honor ??= []), what: "an honor card", above: [above, h("p", { class: "hint" }, "Medals and Reputation cards. They work like ability cards, but the whole team shares them and each works once per battle.")], title: (x) => x.name, sub: (x) => `${cap(x.kind)}, ${x.ability.toUpperCase()}`, form: common,
+    make: () => { const like = p.abilityCards[0]; return { id: newId("honor", all()), name: "New honor card", kind: "medal", ability: like.ability, timing: like.timing, text: like.text, effects: structuredClone(like.effects) }; } });
   return kind === "ability"
     ? manage({ key: "ability", items: p.abilityCards, what: "an ability card", above, title: (x) => x.name, sub: (x) => x.ability.toUpperCase(), make: () => ({ id: newId("ability", all()), name: "New ability card", ability: "str", timing: "free", text: "", effects: [] }), form: common })
     : manage({ key: "equipment", items: p.equipment, what: "equipment", above, title: (x) => x.name, sub: (x) => String(choices.timing().find(([t]) => t === x.timing)?.[1] ?? ""), make: () => ({ id: newId("equipment", all()), name: "New equipment", timing: "free", text: "", effects: [] }), form: common });
@@ -163,7 +177,7 @@ function place(at: string): { where: string; go: () => void } {
     const tab: Tab = /^\.(triggers|outcomes|special)/.test(rest) ? "Goals" : /^\.events/.test(rest) ? "Events" : /^\.paths/.test(rest) ? "Map" : "Scenario";
     return { where: `${tab} of ${sc?.name ?? "a scenario"}`, go: here(tab) };
   }
-  const lists: Record<string, [Tab, string]> = { events: ["Events", "event"], unitCards: ["Unit cards", "unit"], commanders: ["Commanders", "commander"], champions: ["Champions", "champion"], warEngines: ["War engines", "engine"], classes: ["Classes", "class"], abilityCards: ["Cards", "ability"], equipment: ["Cards", "equipment"] };
+  const lists: Record<string, [Tab, string]> = { events: ["Events", "event"], unitCards: ["Unit cards", "unit"], commanders: ["Commanders", "commander"], champions: ["Champions", "champion"], warEngines: ["War engines", "engine"], classes: ["Classes", "class"], abilityCards: ["Cards", "ability"], equipment: ["Cards", "equipment"], honor: ["Cards", "honor"] };
   const l = /^(\w+)(?:\[(\d+)\])?/.exec(at), card = /^card "([^"]+)"/.exec(at);
   if (card) for (const [k, [tab, key]] of Object.entries(lists)) { const i = (p[k] ?? []).findIndex((x: Obj) => x.id === card[1] || (k === "classes" && JSON.stringify(x).includes(`"id":"${card[1]}"`))); if (i >= 0) return { where: p[k][i].name ?? tab, go: open(tab, () => { store.sel[key] = i; if (tab === "Cards") store.filter.cards = key; }) }; }
   if (l && lists[l[1]]) { const [tab, key] = lists[l[1]], x = p[l[1]]?.[Number(l[2])]; return { where: x ? `${tab}: ${x.name ?? x.text}` : tab, go: open(tab, () => { if (l[2]) { store.sel[key] = Number(l[2]); store.filter = tab === "Cards" ? { cards: key } : {}; } }) }; }

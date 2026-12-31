@@ -1,4 +1,4 @@
-import { LINES, type Line, type Pack, type PublicState, type Side, type Terrain, type TileDef } from "../engine/types";
+import { FLANKS, LINES, type Line, type Pack, type PublicState, type Side, type Terrain, type TileDef } from "../engine/types";
 import { LINE_NAME, byId, cap, currentHero, scenarioOf, battleStrength } from "../engine/rules";
 import { slotsOf } from "../engine/lines";
 import { h, svg } from "./dom";
@@ -37,6 +37,8 @@ const text = (s: string, x: number, y: number, cls = "", props: Record<string, s
   el.textContent = s;
   return el;
 };
+/** Flank tokens with a label. A flank without one is known by its tile. */
+const flankName = (k: string) => ((FLANKS as readonly string[]).includes(k) ? `${k.replace("-", " ")} flank` : "");
 const upright = (deg: number) => (deg > 90 ? deg - 180 : deg < -90 ? deg + 180 : deg);
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -65,7 +67,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
   const summary = (t: TileDef): string => {
     const st = byId(s.tiles, t.id);
     const parts = [t.name, st.controlled ? `Held by ${sideName(st.controlled)}` : "", s.activeFlank === t.id && !st.controlled ? "Active flank" : "", st.stop ? "Stop" : "", st.wilderness ? "Wilderness" : "",
-      ...st.champions.map((c) => `Champion: ${byId(p.champions, c).name}`), st.warEngine ? `War engine: ${byId(p.warEngines ?? [], st.warEngine).name}, ${st.champions.length ? "active" : "no champion"}` : "", ...s.heroes.filter((x) => x.tile === t.id).map((x) => `${x.name} is here`)];
+      ...st.champions.map((c) => `Champion: ${byId(p.champions, c).name}`), st.warEngine ? `War engine: ${byId(p.warEngines ?? [], st.warEngine).name}, ${st.champions.length ? "crewed" : "not crewed"}` : "", ...s.heroes.filter((x) => x.tile === t.id).map((x) => `${x.name} is here`)];
     if (st.lines && !st.controlled) for (const side of ["alliance", "enemy"] as Side[]) for (const l of LINES) {
       const n = st.lines[side][l];
       parts.push(`${sideName(side)} ${LINE_NAME[l]}: ${n.ready} ready, ${n.shaken} shaken${n.barricade ? `, ${n.barricade} barricades` : ""}${n.tactic ? `, ${n.tactic} tactic tokens` : ""}${n.fire ? ", on fire" : ""}`);
@@ -77,7 +79,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
   const tile = (t: TileDef): SVGElement => {
     const st = byId(s.tiles, t.id), battle = t.kind === "battle", active = s.activeFlank === t.id && !st.controlled;
     const inside: SVGElement[] = [];
-    const marks = cap([active && "active flank", st.stop && "stop", st.wilderness && "wilderness"].filter(Boolean).join(", "));
+    const marks = cap([...(st.tokens ?? []).map(flankName), active && "active flank", st.stop && "stop", st.wilderness && "wilderness"].filter(Boolean).join(", "));
     if (battle) {
       if (st.controlled) inside.push(text(t.name, 0, -14, "title big"), text(`Held by ${sideName(st.controlled)}`, 0, 14, `held ${st.controlled}`));
       else {
@@ -99,7 +101,7 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
         rows.push(svg("rect", { x: -78, y: y - 13, width: 156, height: 19, rx: 9.5, class: "champion" }), text(`${short(c.name, 17)} ${c.difficulty} ${c.ability.toUpperCase()}`, 0, y + 1, "champion-label"));
         y += 20;
       }
-      if (st.warEngine) { rows.push(text(short(`${byId(p.warEngines ?? [], st.warEngine).name} (${st.champions.length ? "active" : "no champion"})`, 27), 0, y, "note engine")); y += 15; }
+      if (st.warEngine) { rows.push(text(short(`${byId(p.warEngines ?? [], st.warEngine).name} (${st.champions.length ? "crewed" : "not crewed"})`, 27), 0, y, "note engine")); y += 15; }
       if (t.power) { rows.push(text(short(`${t.power.name}, ${t.power.cost} ${t.power.ability.toUpperCase()}`, 27), 0, y, "note")); y += 15; }
       for (const o of t.objectives ?? []) { rows.push(text(short(st.done.includes(o.id) ? `${o.name} (done)` : `${o.name}, ${o.difficulty} ${o.ability.toUpperCase()}`, 27), 0, y, "note")); y += 15; }
       inside.push(...rows);
@@ -136,8 +138,8 @@ export function board(p: Pack, s: PublicState, selected: string | null, reach: S
     const a = byId(sc.tiles, e.a), b = byId(sc.tiles, e.b), p1 = edgeToward(a, center(b)), p2 = edgeToward(b, center(a));
     const angle = (Math.atan2(center(b)[1] - center(a)[1], center(b)[0] - center(a)[0]) * 180) / Math.PI;
     links.push(svg("line", { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], class: e.road ? "link road" : "link" }));
-    crossings.push(svg("g", { transform: `translate(${(p1[0] + p2[0]) / 2} ${(p1[1] + p2[1]) / 2}) rotate(${angle})`, class: e.road ? "crossing road" : "crossing" },
-      ...(e.road ? [svg("path", { d: "M-6-7L-12 0L-6 7M6-7L12 0L6 7" })] : [-8, 0, 8].map((x) => svg("circle", { cx: x, cy: 0, r: 2.6 })))));
+    crossings.push(svg("g", { transform: `translate(${(p1[0] + p2[0]) / 2} ${(p1[1] + p2[1]) / 2}) rotate(${angle})`, class: e.enemySide ? "crossing shut" : e.road ? "crossing road" : "crossing" },
+      ...(e.enemySide ? [svg("path", { d: "M-6-6L6 6M6-6L-6 6" })] : e.road ? [svg("path", { d: "M-6-7L-12 0L-6 7M6-7L12 0L6 7" })] : [-8, 0, 8].map((x) => svg("circle", { cx: x, cy: 0, r: 2.6 })))));
   }
 
   const all = sc.tiles.flatMap(corners), xs = all.map((c) => c[0]), ys = all.map((c) => c[1]), pad = 14;

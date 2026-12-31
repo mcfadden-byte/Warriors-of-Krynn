@@ -3,3 +3,6 @@ node_modules
 .build
 public/app.js
 public/editor.js
+# Packs with official card text stay out of the repository
+krynn-cards.json
+packs/private

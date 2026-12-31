@@ -4,7 +4,7 @@ import type { ClientMessage, Lobby } from "../protocol";
 
 /** What the player has selected but not sent yet. */
 export const ui = {
-  name: "", code: "", heroName: "", classId: "", tile: null as string | null, logOpen: false, classOpen: false, boardFirst: false,
+  name: "", code: "", heroName: "", classId: "", tile: null as string | null, logOpen: false, classOpen: false, honorOpen: false, boardFirst: false,
   cards: new Set<string>(), dice: new Set<number>(), extra: 0, ending: false,
   detail: null as { hero: string; kind: "card" | "power"; id: string } | null,
 };

@@ -14,8 +14,6 @@ button.on { background: #4a4226; border-color: var(--accent); }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .field > span:first-child { font-size: 13px; color: var(--muted); } .field input, .field select { width: 100%; }
 .wide { grid-column: 1 / -1; }
 .with-button { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .with-button .field { width: 100%; }
-.check { display: flex; gap: 8px; align-items: flex-start; } .check input { min-height: 0; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; } .check .hint { display: block; }
-.checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .part { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--edge); padding-top: 12px; align-items: stretch; } .part > button { align-self: flex-start; }
 h4 { margin: 4px 0 0; font-size: 14px; }
 .tiny { min-height: 32px; padding: 3px 9px; font-size: 13px; }

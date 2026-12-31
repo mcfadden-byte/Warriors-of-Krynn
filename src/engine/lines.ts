@@ -59,6 +59,8 @@ export const addUnits = (r: RuleSet, l: LineState, n: number, kind: "r" | "s" = 
 export const refresh = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => change(a, n, [["s", "r"], ["S", "R"]]));
 /** Cards can't shake a unit on a barricade. */
 export const shake = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => change(a, n, [["r", "s"]]));
+/** Ready units without a barricade. */
+export const canShake = (r: RuleSet, l: LineState): number => slotsOf(r, l).filter((s) => s === "r").length;
 /** Direct removal ignores the barricade, which goes too. */
 export const remove = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => change(a, n, [["s", ""], ["S", ""], ["r", ""], ["R", ""]]));
 /** Takes up to n units off a line to move them elsewhere, ready ones first. Barricades stay behind. */
@@ -67,8 +69,27 @@ export const take = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => {
   return { ready, shaken: change(a, n - ready, [["s", ""], ["S", ""]]) };
 });
 export const barricade = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => (n < 0 ? -change(a, -n, [["S", "s"], ["R", "r"]]) : change(a, n, [["r", "R"], ["s", "S"]])));
-/** Barricades fall first, then ready units are shaken, then shaken units are removed. */
-export const takeHits = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => {
+/**
+ * Barricades fall first, then ready units are shaken, then shaken units are removed.
+ * destroy: hit units are removed outright. pierce: a barricade that falls also leaves its unit shaken. single: every hit lands on one unit.
+ */
+export const takeHits = (r: RuleSet, l: LineState, n: number, how: { destroy?: boolean; pierce?: boolean; single?: boolean } = {}) => edit(r, l, (a) => {
+  if (how.single) {
+    const i = ["r", "s", "R", "S"].map((k) => a.indexOf(k as Slot)).find((x) => x >= 0);
+    if (i === undefined) return { fell: 0, shaken: 0, removed: 0 };
+    let fell = 0, shaken = 0;
+    if (n && (a[i] === "R" || a[i] === "S")) { a[i] = a[i] === "R" ? "r" : "s"; fell = 1; n--; }
+    if (n && a[i] === "r") { a[i] = "s"; shaken = 1; n--; }
+    if (n) { a[i] = ""; return { fell, shaken: 0, removed: 1 }; }
+    return { fell, shaken, removed: 0 };
+  }
+  if (how.pierce || how.destroy) {
+    const fell = change(a, n, how.pierce ? [["R", "s"], ["S", "s"]] : [["R", "r"], ["S", "s"]]);
+    if (how.destroy) return { fell, shaken: 0, removed: change(a, n - fell, [["r", ""], ["s", ""]]) };
+    n -= fell;
+    const were = a.filter((s) => s === "s").length, shaken = change(a, n, [["r", "s"]]);
+    return { fell, shaken, removed: change(a, Math.min(n - shaken, were + shaken), [["s", ""]]) };
+  }
   const fell = change(a, n, [["R", "r"], ["S", "s"]]);
   const wasShaken = a.filter((s) => s === "s").length;
   const shaken = change(a, n - fell, [["r", "s"]]);

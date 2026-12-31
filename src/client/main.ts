@@ -1,11 +1,11 @@
 import type { Pack, PublicState } from "../engine/types";
-import { ENEMY, MAX_KEY_MOMENT, byId, cap, tally, words, classAt, leaveCost, stopsMovement, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
+import { ENEMY, MAX_KEY_MOMENT, byId, cap, tally, words, classAt, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
 import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 import { board } from "./board";
 import { PACK_KEY, PLAY_KEY } from "./keys";
 import { btn } from "./cards";
 import { h } from "./dom";
-import { allyRow, heroPanel, isActing } from "./heroes";
+import { allyRow, heroPanel, honorPanel, isActing } from "./heroes";
 import { draw, hasScene, isVisual, play, playing, resetStage, stageNodes } from "./stage";
 import { clearSelection, enemyName, nameOf, ui, type View } from "./view";
 
@@ -137,6 +137,7 @@ function lobbyView(p: Pack, l: Lobby) {
   const host = l.host === you, sc = byId(p.scenarios, l.scenario);
   const rules = rulesFor(p, sc);
   const playerName = (id: string) => l.players.find((x) => x.id === id)?.name ?? "";
+  const earned = (x: Partial<{ honor: string[]; lost: boolean }>) => send({ t: "campaign", honor: l.campaign.honor, lost: l.campaign.lost, ...x });
   const upload = async (e: Event) => {
     const input = e.target as HTMLInputElement, file = input.files?.[0];
     input.value = "";
@@ -156,6 +157,10 @@ function lobbyView(p: Pack, l: Lobby) {
       l.seats.map((s) => h("div", { class: "seat" }, h("span", {}, `${s.name}, ${byId(p.classes, s.classId).name} `, h("span", { class: "muted small" }, `(${playerName(s.player)})`)), (s.player === you || host) && btn("Remove", () => send({ t: "removeHero", id: s.id })))),
       l.seats.length < rules.maxHeroes && heroForm(p)),
     h("div", { class: "panel stack" }, h("h2", {}, "Players"), roles(p, l)),
+    !!p.honor?.length && h("div", { class: "panel stack" }, h("h2", {}, "What your team has earned"), h("p", { class: "small muted" }, "Results in this room are added here. The host can change them, for example to pick up a campaign from another day."),
+      host ? h("details", { open: ui.honorOpen, ontoggle: (e: Event) => { ui.honorOpen = (e.target as HTMLDetailsElement).open; } }, h("summary", { class: "plain" }, `Honor cards (${l.campaign.honor.length})`), h("div", { class: "checks" }, p.honor.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", "data-key": `honor-${c.id}`, checked: l.campaign.honor.includes(c.id), onchange: () => earned({ honor: l.campaign.honor.includes(c.id) ? l.campaign.honor.filter((x) => x !== c.id) : [...l.campaign.honor, c.id] }) }), h("span", {}, `${c.name} (${c.ability.toUpperCase()})`)))))
+        : h("p", {}, l.campaign.honor.map((id) => p.honor!.find((c) => c.id === id)?.name).join(", ") || "No honor cards yet."),
+      host ? h("label", { class: "check" }, h("input", { type: "checkbox", "data-key": "lost", checked: l.campaign.lost, onchange: () => earned({ lost: !l.campaign.lost }) }), h("span", {}, "Lost the last battle: start with 2 equipment cards and 2 extra tactic tokens")) : l.campaign.lost && h("p", {}, "After the last loss, you start with 2 equipment cards and 2 extra tactic tokens.")),
     host ? btn("Start the battle", () => send({ t: "start" }), { class: "main", disabled: l.seats.length < rules.minHeroes || l.seats.length > rules.maxHeroes }) : h("p", { class: "muted" }, "Waiting for the host to start."));
 }
 /** Picks a class and adds a hero, in the lobby or during a game. */
@@ -216,13 +221,13 @@ function game(p: Pack, s: PublicState) {
     h("div", { class: "side" },
       requests(p, lobby!),
       ui.tile && tileInfo(p, s, ui.tile),
-      event && h("div", { class: "panel" }, h("h2", {}, event.name), h("p", {}, event.text), h("p", { class: "small muted" }, event.battle === "draw-again" ? "Reveals another event." : event.battle === "none" ? "No battle this turn." : `Ends with ${event.battle === "all-out" ? "an all-out battle" : "a skirmish"}.`)),
+      event && h("div", { class: "panel" }, h("h2", {}, event.index ? `${event.index}. ${event.name}` : event.name), h("p", {}, event.text), h("p", { class: "small muted" }, event.battle === "draw-again" ? "Reveals another event." : event.battle === "none" ? "No battle this turn." : `Ends with ${event.battle === "all-out" ? `an all-out battle ${event.noCommanders ? "without" : "with"} commanders` : "a skirmish"}.`)),
       (sc.goal || Object.keys(s.flags).length > 0) && h("div", { class: "panel" }, h("h2", {}, sc.goal ? "Goal" : "Scenario"), sc.goal && h("p", {}, sc.goal), Object.entries(s.flags).map(([k, n]) => h("p", {}, `${words(k)}: ${n}`))),
       others.length > 0 && h("div", { class: "panel stack" }, h("h2", {}, "Other heroes"), others.map((x) => allyRow(v, x))),
       h("div", { class: "panel stack" }, h("h2", {}, "Players"), roles(p, lobby!),
         s.heroes.length < s.rules.maxHeroes && !s.over && [h("h3", {}, "Add a hero"), heroForm(p)]),
       h("details", { class: "panel", open: ui.logOpen, ontoggle: (e: Event) => { ui.logOpen = (e.target as HTMLDetailsElement).open; } }, h("summary", {}, "Full log"), h("div", { class: "log", tabindex: 0, role: "log" }, s.log.map((x) => h("p", {}, x))))),
-    h("div", { class: "mine" }, !mine.length && h("p", { class: "panel" }, foe?.id === you ? `You are playing the ${enemyName(p)}. Your choices appear over the board.` : "You don't have a hero yet. Add one, ask to play an existing one, or play the enemy, using the panels beside the board."), panels.map((x) => heroPanel(v, x))));
+    h("div", { class: "mine" }, !mine.length && h("p", { class: "panel" }, foe?.id === you ? `You are playing the ${enemyName(p)}. Your choices appear over the board.` : "You don't have a hero yet. Add one, ask to play an existing one, or play the enemy, using the panels beside the board."), panels.map((x) => heroPanel(v, x)), honorPanel(v)));
 }
 
 function keyMoments(p: Pack, s: PublicState) {
@@ -236,11 +241,12 @@ function keyMoments(p: Pack, s: PublicState) {
 function tileInfo(p: Pack, s: PublicState, id: string) {
   const t = tileDef(p, s, id), st = tileOf(s, id);
   return h("div", { class: "panel stack small" }, h("h2", {}, t.name),
-    st.champions.map((id) => { const c = byId(p.champions, id); return h("p", {}, `${c.name}: ${c.ability.toUpperCase()} conflict, difficulty ${c.difficulty}. Leaving costs ${leaveCost(s.rules, c)} stress.${stopsMovement(c) ? " Stops movement." : ""} ${c.text ?? ""}`); }),
-    st.warEngine && (() => { const e = byId(p.warEngines ?? [], st.warEngine!); return h("p", { class: "enemy-text" }, `${e.name} (war engine, ${st.champions.length ? "active" : "does nothing without a champion"}): ${e.text}`); })(),
+    st.tokens?.some((k) => k !== id) && h("p", { class: "muted" }, `Flank tokens: ${st.tokens.map((k) => cap(k.replace(/-/g, " "))).join(", ")}`),
+    st.champions.map((id) => { const c = byId(p.champions, id); return h("p", {}, `${c.name}: ${c.ability.toUpperCase()} conflict, difficulty ${c.difficulty}. Leaving costs ${s.rules.championLeaveStress} stress.`); }),
+    st.warEngine && (() => { const e = byId(p.warEngines ?? [], st.warEngine!); return h("p", { class: "enemy-text" }, `${e.index ? `${e.index} ` : ""}${e.name} (war engine, ${st.champions.length ? "crewed" : "not crewed"}): ${e.text}`); })(),
     t.power && h("p", {}, `${t.power.name}: ${t.power.text} Costs ${tally(t.power.cost, "action")} (${t.power.ability.toUpperCase()}).`),
     t.objectives?.map((o) => h("p", {}, `${o.name}: ${o.text} ${o.ability.toUpperCase()}, ${o.kind === "conflict" ? `difficulty ${o.difficulty}` : `costs ${tally(o.difficulty, "action")}`}.`)),
-    st.commanders.map((c) => { const d = byId(p.commanders, c.id); return h("p", { class: `${d.side}-text` }, `${d.name}${st.controlled ? " (no effect, flank decided)" : c.ready ? "" : " (shaken)"}: ${d.text}${d.refresh ? ` Refresh: ${tally(d.refresh.cost, "action")} (${d.refresh.ability.toUpperCase()}).` : ""}`); }),
+    st.commanders.map((c) => { const d = byId(p.commanders, c.id); return h("p", { class: `${d.side}-text` }, `${d.index ? `${d.index} ` : ""}${d.name}${st.controlled ? " (no effect)" : c.ready ? "" : " (shaken)"}: ${d.text}${d.refresh ? ` Refresh: ${tally(d.refresh.cost, "action")} (${d.refresh.ability.toUpperCase()}).` : ""}`); }),
     !!t.tags?.length && h("p", { class: "muted" }, cap(t.tags.join(", "))));
 }
 

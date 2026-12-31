@@ -6,7 +6,7 @@ import { UNIT_X, UNIT_Y, board, center, corners, type Pt } from "../board";
 import { h, svg, type Child } from "../dom";
 import { cardText, choices, condition, effectList, sideName } from "./effects";
 import { btn, check, fields, many, num, pick, rowTools, section, select, text, watch, type Obj } from "./fields";
-import { commit, newId, render, scenario, store, toast } from "./store";
+import { commit, newId, render, scenario, slug, store, toast } from "./store";
 
 type Tool = "move" | "path" | "road";
 const view = { tool: "move" as Tool, snap: true, from: null as string | null, dragging: false, box: "" };
@@ -48,7 +48,7 @@ function normalize() {
 // ---------- Drawing ----------
 function preview(): PublicState {
   const sc = scenario(), rules = rulesFor(store.pack, sc);
-  return { scenario: sc.id, rules, heroes: [], tiles: initialTiles(sc, rules), activeFlank: sc.activeFlank, keyMoment: 0, flags: {}, fired: [], round: 1, turn: { index: 0, phase: "event", actions: 0, encounterUsed: false, event: null }, battle: null, roll: null, stack: [], prompt: null, log: [], over: null };
+  return { scenario: sc.id, rules, heroes: [], tiles: initialTiles(sc, rules), activeFlank: sc.activeFlank, keyMoment: 0, flags: {}, fired: [], round: 1, turn: { index: 0, phase: "event", actions: 0, event: null }, battle: null, roll: null, stack: [], prompt: null, log: [], over: null };
 }
 function drawMap() {
   const sc = scenario();
@@ -152,12 +152,14 @@ export function setStarts(ids: string[]) { scenario().start = ids.length === 1 ?
 // ---------- Inspector ----------
 function inspector(t: TileDef): Child {
   const sc = scenario(), others = sc.tiles.filter((o) => o !== t), starts = startTiles(sc);
-  const linkOf = (o: TileDef) => { const p = sc.paths.find((e) => (e.a === t.id && e.b === o.id) || (e.b === t.id && e.a === o.id)); return p ? (p.road ? "road" : "path") : "none"; };
+  const linkOf = (o: TileDef) => { const p = sc.paths.find((e) => (e.a === t.id && e.b === o.id) || (e.b === t.id && e.a === o.id)); return p ? `${p.road ? "road" : "path"}${p.enemySide ? "-enemy" : ""}` : "none"; };
   const champions = championsOf(t);
   const setChampions = (xs: string[]) => { if (xs.length) t.champion = xs; else delete t.champion; commit(); };
   return [
     h("div", { class: "nest-head" }, h("h2", {}, t.battle ? "Battle tile" : "Adventure tile"), h("div", { class: "tools" }, btn("Duplicate", () => addTile(t.kind, t), { class: "tiny" }), btn("Delete", () => removeTile(t), { class: "tiny" }))),
     fields(text(t, "name", "Name"), pick(t, "terrain", "Terrain", TERRAINS.map((x) => [x, x.replace(/^./, (c) => c.toUpperCase())] as const)),
+      t.battle && pick(t, "flank", "Flank token", choices.flank(), { none: "None" }),
+      h("label", { class: "field" }, h("span", {}, "Tags"), h("input", { "data-key": "tags", value: (t.tags ?? []).join(", "), placeholder: "woods, rendezvous", onchange: (e: Event) => { const tags = (e.target as HTMLInputElement).value.split(",").map(slug).filter(Boolean); if (tags.length) t.tags = tags; else delete t.tags; commit(); } }), h("span", { class: "hint" }, "Names that cards can use to find this tile")),
       !t.battle && pick(t, "shape", "Shape", [["hexagon", "Hexagon"]], { none: "Trapezoid" }), num(t, "rotate", "Turn (degrees)", -180, 180, { zero: true, step: 1 })),
     h("div", { class: "checks" }, h("label", { class: "check" }, h("input", { type: "checkbox", "data-key": "start-here", checked: starts.includes(t.id), onchange: (e: Event) => {
       const next = (e.target as HTMLInputElement).checked ? [...starts, t.id] : starts.filter((x) => x !== t.id);
@@ -169,7 +171,7 @@ function inspector(t: TileDef): Child {
     t.battle && section("Units", null, h("table", { class: "units" }, h("thead", {}, h("tr", {}, h("th", {}), ["Ready", "Shaken", "Barricades", "Tactics", "Fires"].map((x) => h("th", { scope: "col" }, x)))),
       h("tbody", {}, SIDES.flatMap((side) => LINES.map((line) => h("tr", {}, h("th", { scope: "row", class: `${side}-text` }, `${sideName(side)} ${LINE_NAME[line]}`), (["ready", "shaken", "barricade", "tactic", "fire"] as const).map((k) => h("td", {}, unitCell(t.battle![side], line, k, `${sideName(side)} ${LINE_NAME[line]} ${k}`))))))))),
     t.battle && section("Commanders", null, many(t.battle.commanders, [...choices.commander("alliance"), ...choices.commander("enemy")], (v) => { t.battle!.commanders = v as string[]; })),
-    t.battle && section("Adjacent flanks", "After one side takes this flank, it may move up to 2 units from each line to these.", many(t.battle.neighbors, others.filter((o) => o.battle).map((o) => [o.id, o.name] as const), (v) => { t.battle!.neighbors = v as string[]; })),
+    t.battle && section("Adjacent flanks", "When this flank falls, its flank token and one unit of each type from the winners go to one of these.", many(t.battle.neighbors, others.filter((o) => o.battle).map((o) => [o.id, o.name] as const), (v) => { t.battle!.neighbors = v as string[]; })),
 
     !t.battle && section("Encounter", "Heroes pay actions to use this. Matching cards and mastery lower the cost.",
       t.power ? [fields(text(t.power, "name", "Name"), pick(t.power, "ability", "Ability", choices.ability()), num(t.power, "cost", "Cost in actions", 1, 10), cardText(t.power, () => t.power!.effects)), effectList(t.power.effects), btn("Remove the encounter", () => { delete t.power; commit(); }, { class: "tiny" })]
@@ -183,10 +185,10 @@ function inspector(t: TileDef): Child {
       btn("Add an objective", () => { (t.objectives ??= []).push({ id: newId("objective", t.objectives), name: "New objective", text: "", ability: "str", kind: "examine", difficulty: 2, effects: [{ do: "flag", flag: "progress", add: 1 }] }); commit(); })),
     !t.battle && section("Vile champions", null, champions.map((id, i) => h("div", { class: "row" }, select(id, choices.champion(), (v) => { champions[i] = v as string; setChampions(champions); }, "Champion"), btn("Remove", () => setChampions(champions.filter((_, j) => j !== i)), { class: "tiny" }))),
       store.pack.champions.length ? btn("Add a champion", () => setChampions([...champions, store.pack.champions[0].id])) : h("p", { class: "hint" }, "Create one under Champions first.")),
-    !t.battle && section("War engine", "It only works while a vile champion is on this tile.", pick(t, "warEngine", "Engine", choices.engine(), { none: "None" })),
-    section("Connections", null, h("div", { class: "links" }, others.map((o) => h("label", { class: "role" }, h("span", {}, o.name), select(linkOf(o), [["none", "Not connected"], ["path", "Path"], ["road", "Road"]], (v) => {
+    !t.battle && section("War engine", "It is crewed while a vile champion is on this tile.", pick(t, "warEngine", "Engine", choices.engine(), { none: "None" })),
+    section("Connections", "On the enemy side of a battle tile, heroes can come in but can't leave that way.", h("div", { class: "links" }, others.map((o) => h("label", { class: "role" }, h("span", {}, o.name), select(linkOf(o), [["none", "Not connected"], ["path", "Path"], ["road", "Road"], ...(t.kind !== o.kind ? [["path-enemy", "Path, enemy side"], ["road-enemy", "Road, enemy side"]] as const : [])], (v) => {
       sc.paths = sc.paths.filter((e) => !((e.a === t.id && e.b === o.id) || (e.b === t.id && e.a === o.id)));
-      if (v !== "none") sc.paths.push({ a: t.id, b: o.id, ...(v === "road" ? { road: true } : {}) });
+      if (v !== "none") sc.paths.push({ a: t.id, b: o.id, ...(String(v).startsWith("road") ? { road: true } : {}), ...(String(v).endsWith("enemy") ? { enemySide: true } : {}) });
       commit();
     }))))),
   ];

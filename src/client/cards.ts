@@ -16,6 +16,6 @@ export function cardButton(p: Pack, c: CardInst, onclick: () => void, on = false
 export function powerButton(p: Pack, s: PublicState, x: Hero, id: string, onclick: () => void) {
   const w = byId(classOf(p, s, x.classId).powers, id);
   return h("button", { class: `choice ${abilityClass(w.ability)}`, "data-key": `q-${id}`, onclick }, icon(w.ability, 26),
-    h("span", {}, h("strong", {}, w.name), h("span", { class: "small" }, `${w.text} Discards a ${w.ability.toUpperCase()} card.`)));
+    h("span", {}, h("strong", {}, w.name), h("span", { class: "small" }, `${w.text} Uses a ${w.ability.toUpperCase()} card.`)));
 }
 export const selected = (uid: string) => ui.cards.has(uid);

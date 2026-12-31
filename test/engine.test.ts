@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import demo from "../packs/demo.json";
 import { addHero, createGame, publicView, reduce } from "../src/engine/engine";
-import { attackerOf, byId, reachable, test as condition, tileOf, unitDeck, units } from "../src/engine/rules";
+import { attackerOf, byId, classAt, reachable, test as condition, tileOf, unitDeck, units } from "../src/engine/rules";
+import { LINES, type HonorDef, type PowerDef } from "../src/engine/types";
 import type { Action, Effect, Face, GameState, Line, Pack, Side, UnitCardDef } from "../src/engine/types";
 import { upgrade } from "../src/engine/migrate";
 import { validatePack } from "../src/engine/validate";
@@ -78,17 +79,19 @@ describe("conflicts and encounters", () => {
     expect(t.heroes[0].stress).toBe(2);
     expect(tileOf(t, "shrine").champions).toEqual(["cinder-knight"]);
   });
-  it("resolves encounters without dice, at reduced cost, once per turn", () => {
+  it("resolves encounters without dice, at reduced cost, each once per turn", () => {
     const s = acting(p, (g) => { g.heroes[0].tile = "crossroads"; g.turn.index = 2; g.heroes[2].tile = "crossroads"; });
     // Cost 4, minus 1 for the cleric's mastery, minus 1 for a discard.
     const t = reduce(p, s, "c", { type: "encounter", target: "objective", id: "escort", cards: [uid(s, "c", "wisdom")] });
     expect(t.turn.actions).toBe(2);
     expect(t.flags.evacuated).toBe(1);
-    expect(() => reduce(p, t, "c", { type: "encounter", target: "objective", id: "escort", cards: [] })).toThrow(/one encounter/);
+    expect(() => reduce(p, t, "c", { type: "encounter", target: "objective", id: "escort", cards: [] })).toThrow(/same encounter twice/);
+    const again = structuredClone(t); tileOf(again, "ford").commanders[0].ready = false; again.heroes[2].tile = "ford"; again.turn.actions = 4;
+    expect(tileOf(reduce(p, again, "c", { type: "encounter", target: "commander", id: tileOf(again, "ford").commanders[0].id, cards: [] }), "ford").commanders[0].ready).toBe(true); // a different one is fine
   });
   it("rejects the wrong ability and uses each power once", () => {
     const s = acting(p, (g) => { g.heroes[0].tile = "ford"; });
-    expect(() => reduce(p, s, "f", { type: "usePower", power: "cleave", uid: uid(s, "f", "dexterity") })).toThrow(/STR/);
+    expect(() => reduce(p, s, "f", { type: "usePower", power: "cleave", uid: uid(s, "f", "dexterity") })).toThrow(/can't be used right now/);
     const w = acting(p, (g) => { g.turn.index = 1; });
     const t = run(p, w, ["w", { type: "usePower", power: "blink", uid: uid(w, "w", "intelligence") }], ["w", { type: "choose", option: 0 }]);
     expect(t.heroes[1].usedPowers).toEqual(["blink"]);
@@ -105,10 +108,10 @@ describe("ability cards", () => {
     expect(t.heroes[0]).toMatchObject({ tile: "crossroads", stress: 1 });
     expect(t.turn.actions).toBe(4);
   });
-  it("Constitution recovers 1 stress for a hero on your tile", () => {
-    const s = acting(base, (g) => { g.heroes.forEach((h) => { h.stress = 2; }); });
+  it("Constitution recovers 2 stress for a hero on your tile", () => {
+    const s = acting(base, (g) => { g.heroes.forEach((h) => { h.stress = 3; }); });
     const t = run(base, s, ["f", { type: "playCard", uid: uid(s, "f", "constitution") }], ["f", { type: "choose", option: 1 }]);
-    expect(t.heroes.map((h) => h.stress)).toEqual([2, 1, 2]);
+    expect(t.heroes.map((h) => h.stress)).toEqual([3, 1, 3]);
     s.heroes[0].tile = "mill"; // alone, so there is nothing to choose
     expect(reduce(base, s, "f", { type: "playCard", uid: uid(s, "f", "constitution") }).heroes[0].stress).toBe(1);
   });
@@ -157,7 +160,7 @@ describe("classes", () => {
 
     const p = rigged("miss");
     s = solo(p, "sorcerer", "ford", (g) => { g.heroes[0].hand = [{ uid: "cha", card: "charisma" }]; Object.assign(line(g, "ford", "enemy", "infantry"), { ready: 3, shaken: 3 }); g.secret.units.alliance.infantry = ["alliance-infantry-c"]; });
-    s = run(p, s, ["f", { type: "endActions" }], use("fear", "cha"), ["f", { type: "choose", option: 0 }]);
+    s = run(p, s, ["f", { type: "endActions" }], use("fear", "cha")); // only one line has shaken units, so nothing is asked
     expect(s.secret.unitDiscard.alliance.infantry).toEqual(["alliance-infantry-c"]); // 5 vs 3, so the Alliance attacks
   });
   it("Cleric: removes a unit and clears a hero's stress", () => {
@@ -195,7 +198,7 @@ describe("stress", () => {
     let t = reduce(p, s, "f", { type: "conflict", actions: 0, cards: [] });
     expect(t.prompt).toMatchObject({ kind: "overflow", n: 1 });
     t = reduce(p, t, "f", { type: "discard", uid: uid(t, "f", "constitution") });
-    expect(t.heroes[0]).toMatchObject({ stress: 4, hand: [] });
+    expect(t.heroes[0]).toMatchObject({ stress: 4, hand: [], discard: [] }); // lost, not just used
     t = reduce(p, t, "f", { type: "conflict", actions: 0, cards: [] });
     expect(t.over?.result).toBe("loss");
   });
@@ -242,39 +245,35 @@ describe("battle", () => {
     expect(tileOf(t, "east-ridge").commanders.find((c) => c.id === "warden-sile")!.ready).toBe(false);
     expect(line(t, "east-ridge", "enemy", "missile")).toMatchObject({ ready: 3, shaken: 0 });
   });
-  it("hands over a flank with no ready defenders and sends reinforcements on", () => {
+  it("hands over a flank with no ready defenders, moving its token and one unit of each type", () => {
     const p = rigged("miss");
     const s = acting(p, (g) => {
-      g.activeFlank = "west-bank"; line(g, "ford", "enemy", "infantry").ready = 4;
-      for (const l of ["infantry", "missile", "mounted"] as Line[]) Object.assign(line(g, "west-bank", "alliance", l), { ready: 0, shaken: 1 });
+      g.activeFlank = "west-bank";
+      for (const l of LINES) Object.assign(line(g, "west-bank", "alliance", l), { ready: 0, shaken: 1 });
+      line(g, "west-bank", "enemy", "infantry").ready = 3; line(g, "ford", "enemy", "infantry").ready = 4;
     });
-    line(s, "west-bank", "enemy", "infantry").ready = 3;
-    let t = run(p, s, ...endTurn);
-    expect(t.prompt).toMatchObject({ heroes: ["enemy"], text: "Move up to 2 Infantry units from West Bank", options: [{ label: "2 to The Ford" }, { label: "1 to The Ford" }, { label: "Keep them here" }] });
-    t = run(p, t, ["enemy", { type: "choose", option: 0 }], ["enemy", { type: "choose", option: 1 }], ["enemy", { type: "choose", option: 2 }]);
-    expect(t.prompt).toBeNull();
-    expect(line(t, "west-bank", "enemy", "infantry").ready).toBe(1);
-    expect(tileOf(t, "west-bank")).toMatchObject({ controlled: "enemy", stop: true });
+    const before = LINES.map((l) => line(s, "ford", "enemy", l).ready), t = run(p, s, ...endTurn);
+    expect(t.prompt).toBeNull(); // one neighbor, so nothing to choose
+    expect(tileOf(t, "west-bank")).toMatchObject({ controlled: "enemy", stop: true, commanders: [], tokens: [] });
+    expect(LINES.map((l, i) => line(t, "ford", "enemy", l).ready - before[i])).toEqual([1, 1, 1]);
+    expect(line(t, "west-bank", "enemy", "infantry").ready).toBe(2);
     expect(t.activeFlank).toBe("ford");
-    expect(["infantry", "missile", "mounted"].map((l) => line(t, "ford", "enemy", l as Line).ready - (l === "infantry" ? 4 : 3))).toEqual([2, 1, 0]);
-    expect([tileOf(t, "west-bank"), tileOf(t, "ford")].map((x) => x.commanders)).toEqual([tileOf(s, "west-bank"), tileOf(s, "ford")].map((x) => x.commanders)); // commanders never move
+    expect(tileOf(t, "ford").tokens).toEqual(["ford", "west-bank"]);
+    // An event that names the fallen flank now points at the tile holding its token.
+    const next = structuredClone(t); next.activeFlank = "east-ridge"; next.secret.events = ["probe-west"];
+    expect(reduce(p, next, "w", { type: "drawEvent" }).activeFlank).toBe("ford");
   });
-  it("lets the victor split units between adjacent flanks, as far as there is room", () => {
+  it("lets the victor choose between neighbors, and full lines take nobody", () => {
     const p = rigged("miss");
     const s = acting(p, (g) => {
       g.activeFlank = "ford"; g.secret.units.alliance.infantry = ["alliance-infantry-a"];
-      for (const l of ["infantry", "missile", "mounted"] as Line[]) { line(g, "ford", "enemy", l).ready = 0; line(g, "ford", "alliance", l).ready = l === "infantry" ? 3 : 0; }
-      Object.assign(line(g, "west-bank", "alliance", "infantry"), { ready: 5 });
+      for (const l of LINES) { line(g, "ford", "enemy", l).ready = 0; line(g, "ford", "alliance", l).ready = l === "infantry" ? 3 : 0; }
+      line(g, "west-bank", "alliance", "infantry").ready = 6;
     });
-    let t = run(p, s, ...endTurn);
-    expect(t.prompt).toMatchObject({ heroes: ["f"], text: expect.stringMatching(/becomes active/) });
-    t = reduce(p, t, "f", { type: "choose", option: 0 });
-    const labels = (t.prompt as { options: { label: string }[] }).options.map((o) => o.label);
-    expect(labels).toHaveLength(5); // the full line has one space, so 2 can't go there
-    expect(labels).not.toContain("2 to West Bank");
-    const before = line(t, "east-ridge", "alliance", "infantry").ready;
-    t = reduce(p, t, "f", { type: "choose", option: labels.findIndex((l) => l.includes(",")) });
-    expect([line(t, "west-bank", "alliance", "infantry").ready, line(t, "east-ridge", "alliance", "infantry").ready - before, line(t, "ford", "alliance", "infantry").ready]).toEqual([6, 1, 1]);
+    const t = run(p, s, ...endTurn);
+    expect(t.prompt).toMatchObject({ heroes: ["f"], options: [{ label: "West Bank" }, { label: "East Ridge" }] });
+    expect(line(reduce(p, t, "f", { type: "choose", option: 0 }), "west-bank", "alliance", "infantry").ready).toBe(6);
+    expect(reduce(p, t, "f", { type: "choose", option: 1 }).activeFlank).toBe("east-ridge");
   });
   it("ends when every flank is controlled, using the scenario's outcomes", () => {
     const p = rigged("miss");
@@ -390,7 +389,7 @@ describe("the enemy player", () => {
     expect(who(on("alliance", "barricade", 1))).toBe("f");
     expect(who(fire("enemy"))).toBe("enemy");
     expect(who({ do: "shakeUnits", side: "alliance", line: "choose", amount: 1, where: "active" })).toBe("enemy");
-    expect(who({ do: "refreshUnits", side: "alliance", line: "choose", amount: 1, where: "choose" }) ).toBe("f");
+    expect(who({ do: "addUnits", side: "alliance", line: "choose", amount: 1, where: "choose" })).toBe("f");
   });
   it("makes the choices on enemy commander cards, but not on allied ones", () => {
     const ask: Effect[] = [{ do: "hit", side: "alliance", line: "choose", amount: 1, where: "here" }];
@@ -426,19 +425,18 @@ describe("champions, war engines and event chains", () => {
     // A champion is there both times: the enemy Infantry line on every flank gains 2 tactic tokens.
     expect(["west-bank", "ford", "east-ridge"].map((t) => line(s, t, "enemy", "infantry").tactic)).toEqual([2, 2, 2]);
   });
-  it("leaves a war engine idle without a champion", () => {
-    const [, s] = draw(() => {}, ["lull", "engines-stir"]);
-    expect(tileOf(s, "mill").champions).toHaveLength(0);
-    expect(["west-bank", "ford", "east-ridge"].map((t) => line(s, t, "enemy", "infantry").tactic)).toEqual([0, 0, 0]);
-    expect(s.log.join(" ")).toMatch(/no champion at Old Mill, so it does nothing/);
+  it("sends a random champion to a war engine nobody crews", () => {
+    const [, s] = draw((p) => { p.champions = p.champions.slice(1); p.scenarios[0].tiles.forEach((t) => { delete t.champion; }); }, ["lull", "engines-stir"]);
+    expect(tileOf(s, "mill").champions).toEqual(["grave-stalker"]);
+    expect(line(s, "ford", "enemy", "infantry").tactic).toBe(0);
   });
   it("updates packs made before infantry had its name", () => {
     const old = JSON.parse(JSON.stringify(base).replaceAll('"infantry"', '"foot"').replaceAll("Infantry line", "foot line")) as Pack;
-    Object.assign(old.warEngines![0], { text: "Crewed: add 1 token. Not crewed: a champion arrives.", uncrewed: [{ do: "champion", tile: "here", champion: "random" }] });
+    old.events[0].now = [{ do: "activeFlank", tile: "west-bank" } as unknown as Effect];
     expect(validatePack(old).length).toBeGreaterThan(0);
     const now = upgrade(old);
     expect(validatePack(now)).toEqual([]);
-    expect(now.warEngines![0].text).toBe("Add 1 token.");
+    expect(now.events[0].now).toEqual([{ do: "activeFlank", where: { tile: "west-bank" } }]);
     expect(now.unitCards).toEqual(base.unitCards);
     expect(upgrade(base)).toEqual(base);
   });
@@ -450,13 +448,11 @@ describe("champions, war engines and event chains", () => {
     expect(tileOf(t, "mill").champions).toEqual(["grave-stalker"]);
     expect(t.defeated).toBe(1);
   });
-  it("makes higher champions costlier to leave, and legendary ones stop movement", () => {
-    const at = (tier: "recruit" | "veteran" | "legendary") => {
-      const p = structuredClone(base); p.champions[1].tier = tier;
-      const r = reachable(p, acting(p, (g) => { tileOf(g, "crossroads").champions = ["grave-stalker"]; }), "camp");
-      return r.get("ford") ?? "blocked";
-    };
-    expect([at("recruit"), at("veteran"), at("legendary")]).toEqual([1, 2, "blocked"]);
+  it("charges 1 stress for each champion passed, and drops champion settings that no longer exist", () => {
+    const s = acting(base, (g) => { tileOf(g, "crossroads").champions = ["grave-stalker", "grave-stalker"]; });
+    expect(reachable(base, s, "camp").get("ford")).toBe(2);
+    const old = structuredClone(base); Object.assign(old.champions[0], { tier: "legendary", stop: true, text: "x", onDefeat: [] });
+    expect(upgrade(old)).toEqual(base);
   });
 });
 
@@ -484,7 +480,7 @@ describe("tiers, starting tiles and goals", () => {
   it("checks goals about champions, rounds and where heroes stand", () => {
     const s = acting(base, (g) => { g.defeated = 2; g.round = 3; g.heroes[0].tile = "ford"; });
     expect([test({ defeated: 2 }), test({ defeated: 3 }), test({ round: 3 }), test({ heroAt: "ford", gte: 1 }), test({ heroAt: "ford", gte: 2 })]).toEqual([true, false, true, true, false]);
-    function test(c: Parameters<typeof condition>[1]) { return condition(s, c); }
+    function test(c: Parameters<typeof condition>[2]) { return condition(base, s, c); }
   });
   it("rejects a deck that would draw forever", () => {
     const p = structuredClone(base); p.scenarios[0].events = [{ event: "engines-stir", count: 1 }];
@@ -502,7 +498,7 @@ describe("going back", () => {
     expect(() => reduce(base, t, "f", { type: "back" })).toThrow(/nothing to go back to/);
   });
   it("steps back through nested menus and returns the card", () => {
-    const s = acting(base, (g) => { g.heroes[0].hand = [{ uid: "h", card: "strength" }]; g.heroes[0].equipment = [{ uid: "e", card: "signal-horn" }]; g.tiles.forEach((t) => { if (t.lines) Object.assign(t.lines.alliance.infantry, { ready: 1, shaken: 2 }); }); });
+    const s = acting(base, (g) => { g.heroes[0].hand = [{ uid: "h", card: "strength" }]; g.heroes[0].equipment = [{ uid: "e", card: "signal-horn" }]; g.tiles.forEach((t) => { if (t.lines) for (const l of LINES) Object.assign(t.lines.alliance[l], { ready: 1, shaken: 2 }); }); });
     let t = run(base, s, ["f", { type: "playCard", uid: "e" }], ["f", { type: "choose", option: 0 }]);
     expect(t.prompt).toMatchObject({ text: expect.stringMatching(/line/) });
     t = reduce(base, t, "f", { type: "back" });
@@ -524,10 +520,15 @@ describe("going back", () => {
 });
 
 describe("respite and absorbing", () => {
-  it("is worth double when an action is left", () => {
-    const rest = (actions: number, stress: number) => run(base, acting(base, (g) => { g.turn.actions = actions; g.heroes[0].stress = 4; g.secret.events = []; g.turn.event = "lull"; }), ["f", { type: "endActions" }], ["f", { type: "respite", stress, cards: [] }]).heroes[0].stress;
-    expect([rest(0, 2), rest(1, 4)]).toEqual([2, 0]);
-    expect(() => rest(0, 3)).toThrow(/worth 2/);
+  it("allows one rest, and one more for each action left", () => {
+    const rest = (actions: number, stress: number, cards = 0) => run(base, acting(base, (g) => { g.turn.actions = actions; g.heroes[0].stress = 4; g.heroes[0].discard = g.heroes[0].hand.splice(0, 3); g.turn.event = "lull"; }), ["f", { type: "endActions" }]).heroes.length && ((s) => reduce(base, s, "f", { type: "respite", stress, cards: s.heroes[0].discard.slice(0, cards).map((c) => c.uid) }))(run(base, acting(base, (g) => { g.turn.actions = actions; g.heroes[0].stress = 4; g.heroes[0].discard = g.heroes[0].hand.splice(0, 3); g.turn.event = "lull"; }), ["f", { type: "endActions" }])).heroes[0];
+    expect([rest(0, 2), rest(1, 4), rest(1, 2, 2), rest(2, 4, 2)]).toMatchObject([{ stress: 2 }, { stress: 0 }, { stress: 2, discard: [{}] }, { stress: 0, discard: [{}] }]);
+    expect(() => rest(0, 3)).toThrow(/rest once/);
+    expect(() => rest(0, 1, 1)).toThrow(/rest once/); // each rest is one or the other
+  });
+  it("allows no rest beside enemy units, on any flank", () => {
+    const s = acting(base, (g) => { g.heroes[0].tile = "east-ridge"; g.activeFlank = "west-bank"; });
+    expect(reduce(base, s, "f", { type: "endActions" }).turn.phase).not.toBe("respite");
   });
   it("only lets heroes absorb hits on the active flank, and only if the rules allow it", () => {
     const hit = (tile: string, allow = true) => {
@@ -562,9 +563,10 @@ describe("what players are shown", () => {
   it("lists a fight as card, dice, then results, in order", () => {
     const p = allied([{ do: "roll", dice: 2, side: "enemy", line: "infantry", where: "here" }], "hit");
     const got = beats(run(p, stronger(p), ...endTurn));
-    expect(got.map((b) => b.kind)).toEqual(["battle", "card", "dice", "line"]);
-    expect(got[1]).toMatchObject({ deck: "unit", side: "alliance", sub: "Strength: Alliance 5, Ashen Host 3" });
-    expect(got[2]).toMatchObject({ faces: ["hit", "hit"] });
+    expect(got.map((b) => b.kind)).toEqual(["battle", "line", "card", "dice", "line"]);
+    expect(got[1]).toMatchObject({ text: "Infantry: Alliance 5, Ashen Host 3. Alliance attacks." });
+    expect(got[2]).toMatchObject({ deck: "unit", side: "alliance" });
+    expect(got[3]).toMatchObject({ faces: ["hit", "hit"] });
   });
   it("numbers events without gaps, so clients know what they missed", () => {
     const s = reduce(base, start(base, (g) => { g.secret.events = ["key-moment"]; }), "f", { type: "drawEvent" });
@@ -580,14 +582,14 @@ describe("what players are shown", () => {
 });
 
 describe("key moments", () => {
-  it("counts to 7 in every scenario, even where nothing is defined, and stops there", () => {
+  it("ends the scenario after its last key moment, and allows at most 7", () => {
     const p = structuredClone(base);
-    p.scenarios[0].keyMoments = [{ text: "Only one", effects: [] }];
+    p.scenarios[0].keyMoments = [{ text: "One", effects: [] }, { text: "Last", effects: [] }];
     let s = start(p);
-    for (let i = 1; i <= 9; i++) {
+    for (const over of [false, true]) {
       s.secret.events = ["key-moment"]; s.turn.phase = "event";
       s = reduce(p, s, "f", { type: "drawEvent" });
-      expect(s.keyMoment).toBe(Math.min(i, 7));
+      expect(!!s.over).toBe(over);
     }
     p.scenarios[0].keyMoments = Array.from({ length: 8 }, () => ({ text: "x", effects: [] }));
     expect(validatePack(p)[0]).toMatch(/keyMoments: must have 0 to 7/);
@@ -618,5 +620,103 @@ describe("scenario content", () => {
     lost.scenarios[0].tiles[0].battle!.commanders = ["nobody"];
     expect(validatePack(lost)[0]).toMatch(/no commander called "nobody"/);
     for (const junk of [null, 3, [], {}, { format: 1, scenarios: "x" }]) expect(validatePack(junk).length).toBeGreaterThan(0);
+  });
+});
+
+describe("rules from the rulebook", () => {
+  const power = (effects: Effect[], x: Partial<PowerDef> = {}): PowerDef => ({ id: "test-power", name: "Test", ability: "str", timing: "action", text: "", effects, ...x });
+  const withPower = (w: PowerDef, face: Face = "hit") => rigged(face, (p) => { p.classes.find((c) => c.id === "fighter")!.powers = [w]; });
+  const use = (s: GameState): [string, Action] => ["f", { type: "usePower", power: "test-power", uid: uid(s, "f", "strength") }];
+
+  it("ends movement for the turn on a stop tile, but not placing", () => {
+    const p = withPower(power([{ do: "place", who: "self", to: "any" }]));
+    let s = acting(p, (g) => { tileOf(g, "crossroads").stop = true; });
+    s = reduce(p, s, "f", { type: "move", to: "crossroads" });
+    expect(() => reduce(p, s, "f", { type: "move", to: "camp" })).toThrow(/reached/);
+    expect(run(p, s, use(s)).prompt).toMatchObject({ kind: "choose", text: "Place your hero where?" });
+  });
+  it("lets heroes enter through the enemy side of a flank, but not leave", () => {
+    const p = structuredClone(base); p.scenarios[0].paths.find((e) => e.b === "ford")!.enemySide = true;
+    const go = (from: string, to: string) => reachable(p, acting(p), from).has(to);
+    expect([go("crossroads", "ford"), go("ford", "crossroads")]).toEqual([true, false]);
+  });
+  it("ends in a loss when stress has no card to take, even with equipment in hand", () => {
+    const p = withPower(power([{ do: "stress", who: "self", amount: 5 }]));
+    const s = acting(p, (g) => { g.heroes[0].hand = g.heroes[0].hand.filter((c) => c.card === "strength").slice(0, 1); g.heroes[0].equipment = [{ uid: "e", card: "field-rations" }]; });
+    expect(run(p, s, use(s)).over).toMatchObject({ result: "loss" });
+  });
+  it("puts the event discards under the deck after a key moment", () => {
+    const p = rigged("miss");
+    let s = start(p, (g) => { g.secret.events = ["lull", "stalker", "key-moment"]; g.secret.eventDiscard = ["fresh-levies"]; });
+    s = run(p, s, ["f", { type: "drawEvent" }], ...endTurn);
+    while (s.prompt) s = reduce(p, s, s.prompt.heroes[0], s.prompt.kind === "choose" ? { type: "choose", option: 0 } : { type: "pass" });
+    expect(s.secret.events.slice(-2)).toEqual(["lull", "stalker"]);
+    expect(s.secret.events.slice(0, 2).sort()).toEqual(["fresh-levies", "key-moment"]);
+  });
+  it("shares honor cards: any hero can play or discard them, each once per battle", () => {
+    const medal: HonorDef = { id: "test-medal", name: "Medal", kind: "medal", ability: "wis", timing: "free", text: "", effects: [{ do: "gainActions", amount: 1 }] };
+    const p = rigged("hit", (x) => { x.honor = [medal]; x.scenarios[0].honor = ["test-medal"]; });
+    const s = acting(p, (g) => { g.heroes[0].tile = "crossroads"; g.turn.event = "lull"; }), id = s.honor![0].uid;
+    const played = reduce(p, s, "f", { type: "playCard", uid: id });
+    expect(played).toMatchObject({ honor: [], honorDiscard: [{ uid: id }], turn: { actions: 5 } });
+    expect(reduce(p, s, "f", { type: "encounter", target: "objective", id: "escort", cards: [id] }).turn.actions).toBe(1); // 4, less 1 for the card
+    expect(() => run(p, played, ["f", { type: "endActions" }], ["f", { type: "respite", stress: 0, cards: [id] }])).toThrow(/once per battle/);
+  });
+  it("brings earned honor cards, and help after a loss", () => {
+    const p = structuredClone(base); p.honor = [{ id: "m", name: "M", kind: "medal", ability: "str", timing: "afterDice", text: "", effects: [] }];
+    let s = createGame(p, "three-crossings", party, [1, 2, 3, 4], { honor: ["m", "gone"], lost: true });
+    while (s.prompt) s = reduce(p, s, s.prompt.heroes[0], { type: "choose", option: 0 });
+    expect(s.honor!.map((c) => c.card)).toEqual(["m"]);
+    expect(s.heroes.reduce((n, h) => n + h.equipment.length, 0)).toBe(2);
+    expect(s.tiles.reduce((n, t) => n + (t.lines ? LINES.reduce((k, l) => k + t.lines!.alliance[l].tactic, 0) : 0), 0)).toBe(2);
+  });
+  it("adds each tier's mastered abilities", () => {
+    const p = structuredClone(base); p.classes[0].veteran!.mastered = ["cha"]; p.scenarios[0].tier = "veteran";
+    expect(classAt(p, "veteran", p.classes[0].id).mastered).toEqual([...p.classes[0].mastered, "cha"]);
+  });
+});
+
+describe("effects from the real cards", () => {
+  const card = (side: Side, effects: Effect[]): UnitCardDef => ({ id: `${side}-x`, side, line: "infantry", tier: "recruit", count: 1, text: "", effects });
+  const enemyLine = (s: GameState) => { const { ready, shaken } = line(s, "ford", "enemy", "infantry"); return [ready, shaken]; };
+  const fight = (effects: Effect[], face: Face, more: UnitCardDef[] = []) => { const p = allied(effects, face); p.unitCards.push(...more); return [p, stronger(p, (g) => { if (more.length) g.secret.units.alliance.infantry = [more[0].id, "alliance-x"]; })] as const; };
+
+  it("counts woe as a hit, ignores it, or spreads it", () => {
+    const [p, s] = fight([{ do: "fightRule", rule: "woeHits" }, { do: "roll", dice: 2, side: "enemy", line: "infantry", where: "here" }], "woe");
+    const t = run(p, s, ...endTurn);
+    expect([enemyLine(t), line(t, "ford", "alliance", "infantry").barricade + line(t, "ford", "alliance", "infantry").ready]).toEqual([[1, 2], 4]); // 2 woe: a barricade and one unit shaken
+    const [q, u] = fight([{ do: "fightRule", rule: "noWoe" }, { do: "roll", dice: 2, side: "enemy", line: "infantry", where: "here" }], "woe");
+    expect(line(run(q, u, ...endTurn), "ford", "alliance", "infantry")).toMatchObject({ ready: 5, barricade: 1 });
+  });
+  it("reveals another card, which keeps what the first one set up", () => {
+    const [p, s] = fight([{ do: "fightRule", rule: "destroy", side: "enemy" }, { do: "nextCard" }], "miss", [{ ...card("alliance", [{ do: "hit", side: "enemy", line: "infantry", amount: 2, where: "here" }]), id: "alliance-y" }]);
+    expect(enemyLine(run(p, s, ...endTurn))).toEqual([1, 0]);
+  });
+  it("picks the line with the fewest or most units, and asks only on a tie", () => {
+    const at = (l: "fewest" | "most") => { const p = allied([{ do: "removeUnits", side: "enemy", line: l, amount: 1, where: "here" }]); return run(p, stronger(p, (g) => { line(g, "ford", "enemy", "missile").ready = 2; line(g, "ford", "enemy", "mounted").ready = 4; }), ...endTurn); };
+    expect([units(line(at("fewest"), "ford", "enemy", "missile")), units(line(at("most"), "ford", "enemy", "mounted"))]).toEqual([1, 3]);
+    const p = allied([{ do: "removeUnits", side: "enemy", line: "most", amount: 1, where: "here" }]);
+    expect(run(p, stronger(p, (g) => { line(g, "ford", "enemy", "missile").ready = 3; line(g, "ford", "enemy", "mounted").ready = 1; }), ...endTurn).prompt).toMatchObject({ options: [{ label: "Infantry" }, { label: "Missile" }] });
+  });
+  it("adds units until a line matches the one facing it, or skips the battle and draws again", () => {
+    const p = structuredClone(base);
+    p.events.find((e) => e.id === "lull")!.now = [{ do: "addUnits", side: "enemy", line: "infantry", amount: "shortfall", where: "active" }, { do: "if", when: { not: { changed: true } }, then: [{ do: "drawAgain" }] }];
+    const go = (n: number) => reduce(p, start(p, (g) => { g.activeFlank = "ford"; g.secret.events = ["stalker", "lull"]; line(g, "ford", "enemy", "infantry").ready = n; }), "f", { type: "drawEvent" });
+    expect([go(3).turn.event, units(line(go(3), "ford", "enemy", "infantry"))]).toEqual(["lull", 5]);
+    expect(go(5).turn.event).toBe("stalker");
+  });
+  it("removes a unit that takes a hit, breaks through barricades, or puts every hit on one unit", () => {
+    const after = (x: object) => { const p = allied([{ do: "hit", side: "enemy", line: "infantry", amount: 2, where: "here", ...x }]); return line(run(p, stronger(p, (g) => { line(g, "ford", "enemy", "infantry").barricade = 1; }), ...endTurn), "ford", "enemy", "infantry"); };
+    expect(after({})).toMatchObject({ ready: 2, shaken: 1, barricade: 0 });
+    expect(after({ destroy: true })).toMatchObject({ ready: 2, shaken: 0 });
+    expect(after({ pierce: true })).toMatchObject({ ready: 1, shaken: 2 });
+    expect(after({ single: true })).toMatchObject({ ready: 2, shaken: 0, barricade: 1 });
+  });
+  it("splits an amount between lines in one choice", () => {
+    const p = allied([{ do: "shakeUnits", side: "enemy", line: "any", amount: 2, where: "here" }]);
+    const s = run(p, stronger(p, (g) => { line(g, "ford", "enemy", "mounted").ready = 0; }), ...endTurn);
+    expect(s.prompt).toMatchObject({ options: [{ label: "2 Infantry" }, { label: "2 Missile" }, { label: "1 Infantry, 1 Missile" }] });
+    const t = reduce(p, s, "f", { type: "choose", option: 2 });
+    expect([line(t, "ford", "enemy", "infantry").shaken, line(t, "ford", "enemy", "missile").shaken]).toEqual([1, 1]);
   });
 });
