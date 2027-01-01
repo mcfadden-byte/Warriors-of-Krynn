@@ -1,6 +1,6 @@
-import type { Pack, PublicState } from "../engine/types";
-import { ENEMY, MAX_KEY_MOMENT, byId, cap, tally, words, classAt, cardDef, currentHero, reachable, rulesFor, startingHand, tileDef, tileOf } from "../engine/rules";
-import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
+import { ABILITIES, type Ability, type Pack, type PublicState } from "../engine/types";
+import { ENEMY, MAX_KEY_MOMENT, byId, cap, tally, words, classAt, cardDef, currentHero, honorCounts, reachable, rulesFor, startingHand, tileDef, tileOf } from "../engine/rules";
+import { MAX_HONOR, MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 import { board } from "./board";
 import { PACK_KEY, PLAY_KEY } from "./keys";
 import { btn } from "./cards";
@@ -133,9 +133,10 @@ function home() {
     h("p", { class: "small muted" }, "This is an unofficial fan project. It is not affiliated with or endorsed by the makers of Dragonlance: Warriors of Krynn."));
 }
 
+const abilityName = (p: Pack, a: Ability) => p.abilityCards.find((c) => c.ability === a)?.name ?? a.toUpperCase();
 function lobbyView(p: Pack, l: Lobby) {
   const host = l.host === you, sc = byId(p.scenarios, l.scenario);
-  const rules = rulesFor(p, sc);
+  const rules = rulesFor(p, sc), honor = { ...honorCounts(p, sc), ...l.campaign.cards }, kinds = ABILITIES.filter((a) => p.honor?.some((c) => c.ability === a));
   const playerName = (id: string) => l.players.find((x) => x.id === id)?.name ?? "";
   const upload = async (e: Event) => {
     const input = e.target as HTMLInputElement, file = input.files?.[0];
@@ -156,8 +157,13 @@ function lobbyView(p: Pack, l: Lobby) {
       l.seats.map((s) => h("div", { class: "seat" }, h("span", {}, `${s.name}, ${byId(p.classes, s.classId).name} `, h("span", { class: "muted small" }, `(${playerName(s.player)})`)), (s.player === you || host) && btn("Remove", () => send({ t: "removeHero", id: s.id })))),
       l.seats.length < rules.maxHeroes && heroForm(p)),
     h("div", { class: "panel stack" }, h("h2", {}, "Players"), roles(p, l)),
-    (host || l.campaign.lost || l.campaign.honor.length > 0) && h("div", { class: "panel stack" }, h("h2", {}, "From earlier battles"),
-      l.campaign.honor.length > 0 && h("p", {}, `Honor cards earned: ${l.campaign.honor.map((id) => p.honor?.find((c) => c.id === id)?.name).filter(Boolean).join(", ")}`),
+    h("div", { class: "panel stack" }, h("h2", {}, "Battle setup"),
+      kinds.length > 0 && h("div", { class: "stack" }, h("h3", {}, "Honor cards"),
+        host ? h("div", { class: "spins" }, kinds.map((a) => h("label", { class: "spin" }, h("span", {}, abilityName(p, a)), h("input", { type: "number", min: 0, max: MAX_HONOR, step: 1, value: honor[a], "data-key": `honor-${a}`, onchange: (e: Event) => {
+          const box = e.target as HTMLInputElement, n = Math.min(MAX_HONOR, Math.max(0, Math.round(Number(box.value) || 0)));
+          box.value = String(n); send({ t: "campaign", cards: { [a]: n } });
+        } })))) : h("p", {}, kinds.filter((a) => honor[a]).map((a) => `${honor[a]} ${abilityName(p, a)}`).join(", ") || "None"),
+        h("p", { class: "small muted" }, "The whole team shares these, and each works once per battle.")),
       host ? h("label", { class: "check" }, h("input", { type: "checkbox", "data-key": "lost", checked: l.campaign.lost, onchange: () => send({ t: "campaign", lost: !l.campaign.lost }) }), h("span", {}, "Lost the last battle: start with 2 equipment cards and 2 extra tactic tokens")) : l.campaign.lost && h("p", {}, "After the last loss, you start with 2 equipment cards and 2 extra tactic tokens.")),
     host ? btn("Start the battle", () => send({ t: "start" }), { class: "main", disabled: l.seats.length < rules.minHeroes || l.seats.length > rules.maxHeroes }) : h("p", { class: "muted" }, "Waiting for the host to start."));
 }

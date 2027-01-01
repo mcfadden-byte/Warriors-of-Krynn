@@ -170,7 +170,6 @@
       "intro": "Hold the river until the villagers are clear. Finish the evacuation, or control more flanks than the enemy.",
       "goal": "Escort three groups of villagers from the Crossroads, or hold more flanks than the enemy when the fighting ends.",
       "tier": "recruit",
-      "reputation": "river-wardens",
       "special": [
         { "id": "alliance-push", "text": "The line covers the evacuation: refresh 1 allied unit in every line here.", "effects": [{ "do": "refreshUnits", "side": "alliance", "line": "all", "amount": 1, "where": "here" }] },
         { "id": "enemy-push", "text": "The enemy presses hard: every hero here takes 1 stress.", "effects": [{ "do": "stress", "who": "here", "amount": 1 }] }

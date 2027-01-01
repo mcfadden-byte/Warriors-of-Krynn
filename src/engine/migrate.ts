@@ -10,6 +10,7 @@ export function upgrade<T>(x: T, key = ""): T {
   const out = Object.fromEntries(Object.entries(x).map(([k, v]) => [k === "foot" && key !== "flags" ? "infantry" : k, upgrade(v, k)])) as Obj;
   if (out.do === "activeFlank" && typeof out.tile === "string") { out.where = { tile: out.tile }; delete out.tile; }
   if (out.do === "champion") delete out.tier;
+  if (key === "scenarios") delete out.reputation; // scenarios no longer award honor cards
   // Champions used to have more settings than their tokens do.
   if (key === "champions" && "difficulty" in out) for (const k of ["tier", "text", "leaveStress", "stop", "onDefeat"]) delete out[k];
   return out as T;

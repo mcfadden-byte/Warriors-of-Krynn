@@ -120,7 +120,7 @@ const scenario = obj({
   paths: list(obj({ a: tile, b: tile, "road?": bool, "enemySide?": bool }), 0, 300),
   events: list(obj({ event: ref("event"), count: int(1, 20) }), 1),
   keyMoments: list(obj({ text: str, effects }), 0, MAX_KEY_MOMENT),
-  "honor?": list(ref("honor card"), 0, 200), "reputation?": ref("honor card"),
+  "honor?": list(ref("honor card"), 0, 200),
   "hands?": record("class", record("ability card", int(-20, 20))), "withoutEquipment?": list(ref("equipment")),
   "special?": list(obj({ id, text: str, effects })),
   "triggers?": list(obj({ when: cond, effects })), "outcomes?": list(obj({ when: cond, result, text: str })),

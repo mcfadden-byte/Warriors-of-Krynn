@@ -18,12 +18,12 @@ const app = document.getElementById("app")!;
 // ---------- Lists with a form beside them ----------
 interface ListOpts { key: string; items: Obj[]; what: string; title: (x: Obj) => string; sub?: (x: Obj) => string; show?: (x: Obj) => boolean; make: () => Obj; form: (x: Obj) => Child; above?: Child; ordered?: boolean; tick?: { label: string; on: (x: Obj) => boolean; set: (x: Obj, on: boolean) => void }; cls?: (x: Obj) => string }
 /** The fields that mention each kind of card. Other fields can hold the same word by chance. */
-const MENTIONS: Record<string, string[]> = { event: ["event"], champion: ["champion"], commander: ["commanders"], engine: ["engine", "warEngine"], honor: ["honor", "reputation"], equipment: ["withoutEquipment"], class: [], unit: [] };
+const MENTIONS: Record<string, string[]> = { event: ["event"], champion: ["champion"], commander: ["commanders"], engine: ["engine", "warEngine"], honor: ["honor"], equipment: ["withoutEquipment"], class: [], unit: [] };
 /** Takes a card off every map and out of every deck. */
 function detach(p: Obj, kind: string, id: string) {
   for (const s of p.scenarios as Obj[]) {
     if (kind === "event") s.events = s.events.filter((e: Obj) => e.event !== id);
-    if (kind === "honor") { if (s.honor) s.honor = s.honor.filter((x: string) => x !== id); if (s.reputation === id) delete s.reputation; }
+    if (kind === "honor") { if (s.honor) s.honor = s.honor.filter((x: string) => x !== id); }
     if (kind === "equipment" && s.withoutEquipment) s.withoutEquipment = s.withoutEquipment.filter((x: string) => x !== id);
     if (kind === "class" && s.hands) delete s.hands[id];
     for (const t of s.tiles as Obj[]) {
@@ -82,8 +82,7 @@ function scenarioTab(): Child {
   return h("div", { class: "columns" },
     h("div", { class: "panel stack" }, h("h2", {}, "Scenario"), fields(text(sc, "name", "Name"), text(sc, "goal", "Goal, shown to players during the game", { long: true, optional: true }), text(sc, "intro", "Introduction, shown in the lobby", { long: true })),
       section("Starting tiles", "With more than one, each player picks where their hero starts.", many(startTiles(sc), choices.tile(), (v) => { if (v.length) setStarts(v as string[]); else toast("Heroes need at least one starting tile."); })),
-      fields(pick(sc, "activeFlank", "First active flank", choices.battleTile())),
-      section("Honor cards", "Set how many the team starts with under Honor cards.", fields(pick(sc, "reputation", "Earned for a win or a hold", choices.honor(), { none: "None" })))),
+      fields(pick(sc, "activeFlank", "First active flank", choices.battleTile()))),
     h("div", { class: "panel stack" }, h("h2", {}, "Player status"),
       fields(pick(sc, "tier", "Tier", choices.tier(), { hint: "Class cards, unit cards and the stress limit all follow this." })),
       h("table", { class: "tiers" }, h("thead", {}, h("tr", {}, ["Tier", "Stress limit", "Ability cards", "Powers", "Unit cards"].map((x) => h("th", {}, x)))), h("tbody", {}, TIERS.map((t) => {
@@ -202,7 +201,7 @@ function abilityTab(): Child {
 }
 function honorTab(): Child {
   const p = store.pack, sc = scenario(), have = sc.honor ?? [];
-  return h("div", { class: "panel stack" }, h("h2", {}, "Honor cards the team starts with"), h("p", { class: "hint" }, "Shared by the whole team, and each card works once per battle. A Reputation card earned earlier in the same room is added on top."),
+  return h("div", { class: "panel stack" }, h("h2", {}, "Honor cards the team starts with"), h("p", { class: "hint" }, "Shared by the whole team, and each card works once per battle. The host can change the numbers in the lobby."),
     ([["medal", "Medals"], ["reputation", "Reputation"]] as const).map(([kind, title]) => section(title, null, h("div", { class: "honor-list" }, (p.honor ?? []).filter((c) => c.kind === kind).map((c) =>
       h("div", {}, counter(`honor-${c.id}`, `${c.name} (${c.ability.toUpperCase()})`, c.text, have.filter((x) => x === c.id).length, (n) => { const next = setCount(have, c.id, n); if (next.length) sc.honor = next; else delete sc.honor; commit(); }), h("p", { class: "hint" }, c.text)))))));
 }

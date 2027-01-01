@@ -1,9 +1,9 @@
-import type { Action, Pack, PublicState } from "./engine/types";
+import type { Ability, Action, Pack, PublicState } from "./engine/types";
 
 export interface Seat { id: string; name: string; classId: string; player: string; request?: string } // one hero; a player may hold several. request = a player asking for it
 export interface Lobby {
   enemy: string | null; // who makes the enemy's decisions; with nobody there, the current hero's player does
-  campaign: { honor: string[]; lost: boolean }; // carried from battle to battle in this room
+  campaign: { cards?: Partial<Record<Ability, number>>; lost: boolean }; // set by the host before a battle; without cards, the scenario's own numbers
   code: string; host: string; scenario: string; packVersion: number; seats: Seat[];
   players: { id: string; name: string; online: boolean }[];
 }
@@ -17,7 +17,7 @@ export type ClientMessage =
   | { t: "enemy"; player: string | null }
   | { t: "scenario"; id: string }
   | { t: "pack"; pack: unknown }
-  | { t: "campaign"; lost: boolean } // the host sets whether the team lost its last battle
+  | { t: "campaign"; lost?: boolean; cards?: Partial<Record<Ability, number>> } // changes what is given
   | { t: "start" }
   | { t: "backToLobby" }
   | { t: "act"; hero: string; action: Action };
@@ -26,3 +26,4 @@ export type ServerMessage =
   | { t: "sync"; you: string; lobby: Lobby; state: PublicState | null }
   | { t: "error"; message: string; details?: string[] };
 export const MAX_PACK_BYTES = 500_000;
+export const MAX_HONOR = 20; // honor cards of one ability

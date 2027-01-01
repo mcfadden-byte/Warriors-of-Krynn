@@ -227,7 +227,6 @@ export interface ScenarioDef {
   honor?: string[]; // honor cards in play from the start, on top of any the team has earned. An id can repeat
   hands?: Record<string, Record<string, number>>; // class id -> ability card id -> how many more (or fewer) than its tier gives
   withoutEquipment?: string[]; // equipment cards left out of this scenario
-  reputation?: string; // the honor card for a win or a hold
   outcomes?: { when: Cond; result: Result; text: string }[]; // first match when every flank is controlled
 }
 export interface Pack {
@@ -326,7 +325,7 @@ export interface PublicState {
   stack: Task[]; prompt: Prompt | null;
   log: string[];
   beats?: { n: number; beat: Beat }[]; // the most recent ones, numbered without gaps
-  over: { result: Result; text: string; reputation?: string } | null;
+  over: { result: Result; text: string } | null;
   back?: string; // the hero (or ENEMY) who may go back to the previous menu
 }
 export interface GameState extends PublicState {

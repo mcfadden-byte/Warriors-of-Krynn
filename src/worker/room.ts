@@ -4,10 +4,10 @@ import { builtIn, oldDemo, withCards } from "../engine/library";
 import { addHero, createGame, publicView, reduce } from "../engine/engine";
 import { ENEMY, RuleError, byId, currentHero, need, rulesFor } from "../engine/rules";
 import type { Rng } from "../engine/rng";
-import type { GameState, Pack } from "../engine/types";
+import { ABILITIES, type GameState, type Pack } from "../engine/types";
 import { upgrade } from "../engine/migrate";
 import { validatePack } from "../engine/validate";
-import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
+import { MAX_HONOR, MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 
 export interface Env { ROOMS: DurableObjectNamespace<Room> }
 
@@ -154,16 +154,19 @@ export class Room extends DurableObject<Env> {
           m.seats = m.seats.filter((x) => x !== seat);
         } else {
           need(isHost, "Only the host can do that.");
-          if (msg.t === "scenario") m.scenario = byId(this.pack.scenarios, msg.id).id;
-          else if (msg.t === "campaign") this.campaign().lost = !!msg.lost;
+          if (msg.t === "scenario") { m.scenario = byId(this.pack.scenarios, msg.id).id; delete this.campaign().cards; } // back to that scenario's own numbers
+          else if (msg.t === "campaign") {
+            const team = this.campaign();
+            if (msg.lost !== undefined) team.lost = !!msg.lost;
+            for (const a of ABILITIES) { const n = msg.cards?.[a]; if (n !== undefined) { need(Number.isInteger(n) && n >= 0 && n <= MAX_HONOR, `Choose a number from 0 to ${MAX_HONOR}.`); (team.cards ??= {})[a] = n; } }
+          }
           else if (msg.t === "pack") {
             const sent = upgrade(msg.pack), problems = validatePack(sent);
             if (problems.length) return this.send(ws, { t: "error", message: "That pack has problems.", details: problems.slice(0, 20) });
             this.pack = withCards(sent as Pack);
             m.packVersion++;
             m.scenario = this.pack.scenarios[0].id;
-            const kept = this.campaign();
-            kept.honor = kept.honor.filter((id) => this.pack.honor?.some((c) => c.id === id));
+            delete this.campaign().cards;
             m.seats = m.seats.filter((x) => this.pack.classes.some((c) => c.id === x.classId));
             await this.ctx.storage.put("pack", this.pack);
             for (const w of this.ctx.getWebSockets()) this.send(w, { t: "pack", pack: this.pack });
@@ -179,14 +182,13 @@ export class Room extends DurableObject<Env> {
     this.broadcast();
   }
 
-  private campaign() { return (this.meta!.campaign ??= { honor: [], lost: false }); }
+  private campaign() { return (this.meta!.campaign ??= { lost: false }); }
   /** When a battle ends, its result goes into the team's record, once. */
   private settle() {
     const over = this.game?.over, team = this.campaign();
     if (!over || this.meta!.settled) { if (!this.game?.over) this.meta!.settled = false; return; }
     this.meta!.settled = true;
     if (over.result === "loss") team.lost = true;
-    if (over.reputation && !team.honor.includes(over.reputation)) team.honor.push(over.reputation);
   }
   private async save() {
     await this.ctx.storage.put({ meta: this.meta, game: this.game });

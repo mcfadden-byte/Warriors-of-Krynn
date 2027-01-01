@@ -60,7 +60,7 @@ Each scenario has `tiles` and `paths`.
 
 ## Honor cards
 
-`honor` holds Medals and Reputation cards. They look like ability cards, with a `kind` of `medal` or `reputation`, the whole team shares them, and each works once per battle. A scenario's `reputation` is the card earned for a win or a hold, kept for later battles in the same room. `honor` in a scenario lists cards in play from the start, and an id can repeat for more copies.
+`honor` holds Medals and Reputation cards. They look like ability cards, with a `kind` of `medal` or `reputation`, the whole team shares them, and each works once per battle. `honor` in a scenario lists cards in play from the start, and an id can repeat for more copies. The host can change the number of each ability in the lobby.
 
 ## Starting cards and equipment
 

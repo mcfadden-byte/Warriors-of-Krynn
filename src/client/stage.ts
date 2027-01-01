@@ -132,18 +132,13 @@ export function draw(v: View | null = view) {
   stage.className = `stage${picture ? "" : " dock"}`;
   const answers = q && promptView(v);
   stage.replaceChildren(h("div", { class: `stage-box${q || over ? " asking" : ""}` },
-    over && h("div", { class: "stack" }, h("h2", {}, { win: "Victory", hold: "The line holds", loss: "Defeat" }[over.result]), h("p", {}, over.text), reward(v), v.lobby.host === v.you && btn("Back to lobby", () => v.send({ t: "backToLobby" }), { class: "main" })),
+    over && h("div", { class: "stack" }, h("h2", {}, { win: "Victory", hold: "The line holds", loss: "Defeat" }[over.result]), h("p", {}, over.text), over.result === "loss" && h("p", {}, "In the next battle, your team starts with 2 equipment cards and 2 tactic tokens."), v.lobby.host === v.you && btn("Back to lobby", () => v.send({ t: "backToLobby" }), { class: "main" })),
     picture && scene!.top && topView(scene!.top), picture && scene!.dice && diceView(scene!.dice, v),
     picture && scene!.lines.length > 0 && h("div", { class: "results" }, scene!.lines.map((l) => h("p", {}, l))),
     answers,
     playing() && h("div", { class: "row center" }, btn("Next", step, { "data-key": "next" }), queue.some(isVisual) && btn("Skip to the end", skip, { "data-key": "skip" })),
     q && s.back && (s.back === ENEMY ? v.enemy : v.mine.some((x) => x.id === s.back)) && btn("Back", () => v.act(s.back!, { type: "back" }), { "data-key": "back" }),
     q && scene && btn(ui.boardFirst ? "Show the card or dice" : "Look at the board", () => { ui.boardFirst = !ui.boardFirst; v.render(); }, { class: "quiet" })));
-}
-/** What the team takes into the next battle. */
-function reward(v: View) {
-  const { p, s } = v, o = s.over!, got = o.reputation && p.honor?.find((c) => c.id === o.reputation);
-  return [got && h("p", {}, `Your team earns the honor card ${got.name}.`), o.result === "loss" && h("p", {}, "In the next battle, your team starts with 2 equipment cards and 2 tactic tokens.")];
 }
 export const stageNodes = () => [stage, live];
 

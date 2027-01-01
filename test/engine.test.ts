@@ -671,9 +671,9 @@ describe("rules from the rulebook", () => {
     expect(reduce(p, s, "f", { type: "encounter", target: "objective", id: "escort", cards: [id] }).turn.actions).toBe(1); // 4, less 1 for the card
     expect(() => run(p, played, ["f", { type: "endActions" }], ["f", { type: "respite", stress: 0, cards: [id] }])).toThrow(/once per battle/);
   });
-  it("brings earned honor cards, and help after a loss", () => {
+  it("brings the honor cards the host sets, and help after a loss", () => {
     const p = structuredClone(base); p.honor = [{ id: "m", name: "M", kind: "medal", ability: "str", timing: "afterDice", text: "", effects: [] }];
-    let s = createGame(p, "three-crossings", party, [1, 2, 3, 4], { honor: ["m", "gone"], lost: true });
+    let s = createGame(p, "three-crossings", party, [1, 2, 3, 4], { cards: { str: 1, wis: 2 }, lost: true });
     while (s.prompt) s = reduce(p, s, s.prompt.heroes[0], { type: "choose", option: 0 });
     expect(s.honor!.map((c) => c.card)).toEqual(["m"]);
     expect(s.heroes.reduce((n, h) => n + h.equipment.length, 0)).toBe(2);
@@ -765,10 +765,14 @@ describe("the built-in cards", () => {
     sc.tier = "veteran"; sc.honor = [medal, medal]; sc.withoutEquipment = [p.equipment[0].id];
     sc.hands = { fighter: { strength: 2, constitution: -1 } };
     expect(validatePack(p)).toEqual([]);
-    const s = createGame(p, sc.id, party, [1, 2, 3, 4], { honor: [medal] }), n = (hand: string[], c: string) => hand.filter((x) => x === c).length;
+    const s = createGame(p, sc.id, party, [1, 2, 3, 4]), n = (hand: string[], c: string) => hand.filter((x) => x === c).length;
     const was = classAt(p, "veteran", "fighter").hand, now = s.heroes[0].hand.map((c) => c.card);
     expect([n(now, "strength") - n(was, "strength"), n(now, "constitution") - n(was, "constitution")]).toEqual([2, -1]);
-    expect(s.honor?.map((c) => c.card)).toEqual([medal, medal, medal]);
+    expect(s.honor?.map((c) => c.card)).toEqual([medal, medal]);
+    // The host's numbers replace the scenario's, and the other abilities keep theirs.
+    const kinds = (cards: object) => createGame(p, sc.id, party, [1, 2, 3, 4], { cards }).honor!.map((c) => c.card);
+    expect([kinds({ str: 1 }), kinds({ str: 3, wis: 1 }), kinds({ str: 0 })]).toEqual([[medal], [medal, medal, medal, "wisdom-medal"], []]);
+    expect(validatePack(upgrade({ ...p, scenarios: [{ ...sc, reputation: "marauders", withoutEquipment: [], hands: {} }] }))).toEqual([]);
     expect(s.secret.equipment.length).toBe(p.equipment.length - 1);
     sc.withoutEquipment = ["nothing"]; sc.hands = { nobody: {} };
     expect(validatePack(p).length).toBe(2);

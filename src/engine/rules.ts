@@ -1,5 +1,5 @@
 // Read-only rule questions. Both the server and the browser use these, so highlighted moves match enforced moves.
-import { LINES, TIERS } from "./types";
+import { ABILITIES, LINES, TIERS } from "./types";
 import type { Ability, CardDef, CardInst, ClassDef, Cond, Face, Hero, Line, LineState, Pack, PublicState, RuleSet, ScenarioDef, Side, Tier, TileDef, TileState, Timing, UnitCardDef } from "./types";
 
 /** Stands for the enemy side wherever a hero id is expected in a question. */
@@ -47,6 +47,18 @@ export function byId<T extends { id: string }>(list: T[], id: string): T {
   const found = list.find((x) => x.id === id);
   if (!found) throw new RuleError(`Unknown id: ${id}`);
   return found;
+}
+
+/** How many honor cards of each ability a scenario starts with. */
+export const honorCounts = (p: Pack, sc: ScenarioDef): Record<Ability, number> =>
+  Object.fromEntries(ABILITIES.map((a) => [a, (sc.honor ?? []).filter((id) => p.honor?.find((c) => c.id === id)?.ability === a).length])) as Record<Ability, number>;
+/** The honor cards for a battle: the scenario's own, cut down or topped up with medals to reach the numbers the host set. */
+export function honorFor(p: Pack, sc: ScenarioDef, counts: Partial<Record<Ability, number>> = {}): string[] {
+  return ABILITIES.flatMap((a) => {
+    const defs = (p.honor ?? []).filter((c) => c.ability === a), own = (sc.honor ?? []).filter((id) => defs.some((c) => c.id === id)), n = counts[a] ?? own.length;
+    const spare = defs.find((c) => c.kind === "medal") ?? defs[0];
+    return [...own.slice(0, n), ...(spare ? Array<string>(Math.max(0, n - own.length)).fill(spare.id) : [])];
+  });
 }
 
 /** The ability cards a class starts with in a scenario: those of its tier, plus or minus what the scenario changes. */

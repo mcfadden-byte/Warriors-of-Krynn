@@ -1,18 +1,18 @@
 // The rules engine: reduce(pack, state, action) => new state. No network, no DOM, no hidden globals.
 // Work waits on `state.stack`. run() pops tasks until the stack is empty or a player must answer a prompt.
 import { LINES, SIDES } from "./types";
-import type { Prompt, Action, Amount, Beat, ChampionSpot, Face, Option, CardInst, Ctx, Effect, GameState, Hero, HitTarget, Line, LineRef, LineState, Pack, PublicState, Result, RuleSet, ScenarioDef, Side, Task, TileState, UnitSetup, Where, Who } from "./types";
+import type { Ability, Prompt, Action, Amount, Beat, ChampionSpot, Face, Option, CardInst, Ctx, Effect, GameState, Hero, HitTarget, Line, LineRef, LineState, Pack, PublicState, Result, RuleSet, ScenarioDef, Side, Task, TileState, UnitSetup, Where, Who } from "./types";
 import { pick, shuffle, type Rng } from "./rng";
 import * as lines from "./lines";
-import { ENEMY, FACE_NAME, LINE_NAME, MAX_KEY_MOMENT, adjacent, attackerOf, battleStrength, blocked, byId, canRespite, cap, capacity, cardDef, championsOf, classOf, commandersOn, currentHero, flankAt, flanksBeside, handOf, leaveStress, need, playable, reachable, reduced, rests, restsUsed, rulesFor, scenarioOf, startTiles, startingHand, stops, tagged, tally, test, tileDef, tileOf, tokenOf, unitDeck, units, within } from "./rules";
+import { ENEMY, FACE_NAME, LINE_NAME, MAX_KEY_MOMENT, adjacent, attackerOf, battleStrength, blocked, byId, canRespite, cap, capacity, cardDef, championsOf, classOf, commandersOn, currentHero, flankAt, flanksBeside, handOf, honorFor, leaveStress, need, playable, reachable, reduced, rests, restsUsed, rulesFor, scenarioOf, startTiles, startingHand, stops, tagged, tally, test, tileDef, tileOf, tokenOf, unitDeck, units, within } from "./rules";
 
 export interface HeroSetup { id: string; name: string; classId: string }
 
-/** What a team brings from earlier battles: honor cards, and extra help after a loss. */
-export interface Campaign { honor: string[]; lost?: boolean }
+/** What the host sets before a battle: honor cards per ability, if not the scenario's own, and extra help after a loss. */
+export interface Campaign { cards?: Partial<Record<Ability, number>>; lost?: boolean }
 const LOSS_BONUS = 2; // equipment cards and tactic tokens after a loss
 
-export function createGame(pack: Pack, scenarioId: string, heroes: HeroSetup[], seed: Rng, campaign: Campaign = { honor: [] }): GameState {
+export function createGame(pack: Pack, scenarioId: string, heroes: HeroSetup[], seed: Rng, campaign: Campaign = {}): GameState {
   const sc = byId(pack.scenarios, scenarioId);
   const rules = rulesFor(pack, sc);
   need(heroes.length >= rules.minHeroes && heroes.length <= rules.maxHeroes, `This scenario needs ${rules.minHeroes} to ${rules.maxHeroes} heroes.`);
@@ -24,7 +24,7 @@ export function createGame(pack: Pack, scenarioId: string, heroes: HeroSetup[], 
   const none = () => ({ infantry: [], missile: [], mounted: [] });
 
   const starts = startTiles(sc), choose = starts.length > 1 ? heroes : [];
-  const honor = [...(sc.honor ?? []), ...campaign.honor].filter((id) => pack.honor?.some((c) => c.id === id));
+  const honor = honorFor(pack, sc, campaign.cards);
   const help = campaign.lost ? LOSS_BONUS : 0, first = { hero: heroes[0].id };
 
   const state: GameState = {
@@ -752,8 +752,7 @@ class Engine {
     this.end(d > 0 ? "win" : d === 0 ? "hold" : "loss", "Every flank is decided.");
   }
   private end(result: Result, text: string) {
-    const reputation = result === "loss" ? undefined : scenarioOf(this.p, this.s).reputation;
-    this.s.over = { result, text, ...(reputation ? { reputation } : {}) };
+    this.s.over = { result, text };
     this.log(`${{ win: "Victory", hold: "Hold", loss: "Defeat" }[result]}: ${text}`);
   }
 
