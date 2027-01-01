@@ -141,3 +141,5 @@ summary { cursor: pointer; font: 600 1.15rem var(--serif); } summary.plain { fon
 .space.chosen { border: 2px solid var(--accent); background: #4a4226; } .space.chosen path { fill: currentColor; stroke: var(--side); } .space:disabled:not(.burning) { opacity: .75; }
 @media (max-width: 480px) { .space { width: 40px; height: 42px; } .space.half { margin-left: 8px; } }
 .spins { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); gap: 10px 20px; } .spin { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .spin input { width: 66px; }
+.noted { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.mini.equipment { padding: 2px 0; } .mini.equipment span { font-size: 9px; line-height: 1.2; letter-spacing: -.2px; } details > .row { margin-top: 8px; }

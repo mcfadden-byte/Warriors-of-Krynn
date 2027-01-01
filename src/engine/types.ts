@@ -254,7 +254,7 @@ export interface Hero {
   equipment: CardInst[]; usedPowers: string[];
 }
 /** by = whose card or power this is. Events have no owner, so whoever a choice favors makes it. */
-export interface Ctx { by?: "enemy" | "event"; hero?: string; tile?: string; n?: number; aimed?: boolean; fight?: { side: Side; line: Line; difference: number } }
+export interface Ctx { by?: "enemy" | "event"; hero?: string; tile?: string; n?: number; aimed?: boolean; fight?: { side: Side; line: Line; difference: number }; source?: Source; step?: string } // source = the card behind this effect; step = what to call it in a question
 export interface HitTarget { tile: string; side: Side; line: Line }
 export type RollUse =
   | { kind: "conflict"; hero: string; difficulty: number; tile: string; champion?: string; objective?: string }
@@ -289,7 +289,7 @@ export type Task =
   | { t: "phase"; phase: Phase }
   | { t: "endTurn" };
 
-export interface Option { label: string; tasks: Task[]; tile?: string } // with a tile, players can also click it on the board
+export interface Option { label: string; note?: string; tasks: Task[]; tile?: string } // with a tile, players can also click it on the board
 /** `heroes` lists who must answer. It can also hold ENEMY, for the player who runs the enemy side. */
 export type Prompt =
   | { kind: "response"; timing: ResponseTiming; tile: string; heroes: string[]; n?: number }
@@ -302,11 +302,14 @@ export type Prompt =
 
 /** Something players should see happen, in order. The browser plays these over the board; the state itself is already final. */
 export type Beat =
-  | { kind: "card"; index?: string; deck: "event" | "unit" | "commander" | "ability" | "power" | "equipment" | "tile" | "champion" | "flank" | "engine"; title: string; text: string; sub?: string; side?: Side; ability?: Ability }
+  | { kind: "card"; index?: string; deck: "event" | "unit" | "commander" | "ability" | "power" | "equipment" | "tile" | "champion" | "flank" | "engine" | "setup"; title: string; text: string; sub?: string; side?: Side; ability?: Ability }
   | { kind: "dice"; label: string; faces: Face[]; bonus: number; needs?: number; note?: string }
   | { kind: "battle"; tile: string; lines: Line[]; commanders: boolean; allOut: boolean }
   | { kind: "keyMoment"; value: number; text: string }
   | { kind: "line"; text: string }; // a result, shown under the card or dice that caused it
+
+/** What a question is about. Players see it above the question. */
+export type Source = Exclude<Beat, { kind: "dice" | "line" }>;
 
 export type Phase = "event" | "action" | "respite" | "battle";
 export interface PublicState {
@@ -322,7 +325,7 @@ export interface PublicState {
     fight?: { side: Side; line: Line; difference: number; woeHits?: boolean; noWoe?: boolean; moreDice?: number; destroy?: Side[]; retarget?: Line | "any"; cancelled?: boolean; again?: number };
     card: { id: string; difference: number } | null } | null;
   roll: { faces: Face[]; bonus: number; woeTimes?: number; label: string; use: RollUse; open: boolean } | null;
-  stack: Task[]; prompt: Prompt | null;
+  stack: Task[]; prompt: Prompt | null; source?: Source;
   log: string[];
   beats?: { n: number; beat: Beat }[]; // the most recent ones, numbered without gaps
   over: { result: Result; text: string } | null;

@@ -28,7 +28,7 @@ export function heroPanel(v: View, x: Hero): HTMLElement {
 
   return h("section", { class: `hero-panel${turn ? " turn" : ""}`, "aria-label": x.name },
     h("div", { class: "hero-head" },
-      h("div", {}, h("h2", {}, x.name), h("p", { class: "small muted" }, `${x.name === c.name ? "At" : `${c.name}, at`} ${tileDef(p, s, x.tile).name}`)),
+      h("div", {}, h("h2", {}, x.name), h("p", { class: "small muted" }, `${x.name === c.name ? "At" : `${c.name}, at`} ${tileDef(p, s, x.tile).name}`), h("p", { class: "small muted", title: "Encounters that use a mastered ability cost 1 action less, and conflicts need 1 hit less. No card is needed." }, `Mastered: ${c.mastered.map((a) => a.toUpperCase()).join(", ")}`)),
       h("div", { class: "gauge", role: "img", "aria-label": `Stress ${x.stress} of ${s.rules.maxStress}` }, h("span", { class: "small muted" }, "Stress"), Array.from({ length: s.rules.maxStress }, (_, i) => icon("stress", 24, i < x.stress ? "full" : "empty"))),
       turn && s.turn.phase === "action" && h("div", { class: "gauge", role: "img", "aria-label": `${s.turn.actions} actions left` }, h("span", { class: "small muted" }, "Actions"), Array.from({ length: Math.max(s.rules.actionsPerTurn, s.turn.actions) }, (_, i) => h("span", { class: `pip${i < s.turn.actions ? " full" : ""}` })))),
     h("div", { class: "hero-row" },
@@ -71,7 +71,7 @@ function turnActions(v: View, x: Hero): Child {
     const n = rests(s), each = s.rules.respiteAmount, cards = [...ui.cards].filter((u) => x.discard.some((c) => c.uid === u));
     const heal = Math.min(Math.max(0, n - restsUsed(s, 0, cards.length)) * each, x.stress), fits = restsUsed(s, heal, cards.length) <= n;
     return [h("p", {}, `You can rest ${n === 1 ? "once" : `${n} times`}${n > 1 ? ", once more for each action left" : ""}. Each time, remove ${each} stress or take back ${tally(each, "used card")}. Select used cards to take back; the rest removes stress.`),
-      btn(`Return ${tally(cards.length, "card")} and recover ${heal} stress`, () => go({ type: "respite", stress: heal, cards }), { class: "main", disabled: !fits }),
+      btn(cards.length || heal ? [cards.length && `Take back ${tally(cards.length, "card")}`, heal && `${cards.length ? "recover" : "Recover"} ${heal} stress`].filter(Boolean).join(" and ") : "Finish without resting", () => go({ type: "respite", stress: heal, cards }), { class: "main", disabled: !fits }),
       s.back === x.id && btn(s.turn.actions > 0 ? `Back to actions (${s.turn.actions} left)` : "Back", () => go({ type: "back" }), { "data-key": "back" })];
   }
 
@@ -83,24 +83,31 @@ function turnActions(v: View, x: Hero): Child {
   const def = tileDef(p, s, x.tile), st = tileOf(s, x.tile), left = s.turn.actions, reach = left > 0 ? reachable(p, s, x.tile) : new Map<string, number>();
   const matching = (a: Ability) => handOf(s, x).filter((c) => ui.cards.has(c.uid) && cardDef(p, c.card).ability === a).map((c) => c.uid);
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  /** Why a cost or difficulty is lower than printed. */
+  const why = (a: Ability, base: number, cards = 0) => {
+    const mastered = classOf(p, s, x.classId).mastered.includes(a), less = [mastered && `1 for mastering ${a.toUpperCase()}`, cards > 0 && `${cards} for ${cards === 1 ? "a card" : "cards"}`].filter(Boolean);
+    return base > 1 && less.length ? ` (${base}, minus ${less.join(" and ")})` : "";
+  };
   const fight = (name: string, a: Ability, difficulty: number, objective?: string, champion?: string) => {
     const cards = matching(a), cost = 1 + ui.extra;
     return h("button", { class: `choice ${abilityClass(a)}`, disabled: cost > left, onclick: () => go({ type: "conflict", objective, champion, actions: ui.extra, cards }) }, icon(a, 26),
-      h("span", {}, h("strong", {}, `Fight: ${name}`), h("span", { class: "small" }, `Roll ${plural(cost + cards.length, "die").replace("dies", "dice")}, needs ${plural(reduced(p, s, x, a, difficulty), "hit")}. ${plural(cost, "action")}${cards.length ? `, ${plural(cards.length, "card")}` : ""}.`)));
+      h("span", {}, h("strong", {}, `Fight: ${name}`), h("span", { class: "small" }, `Roll ${plural(cost + cards.length, "die").replace("dies", "dice")}, needs ${plural(reduced(p, s, x, a, difficulty), "hit")}${why(a, difficulty)}. ${plural(cost, "action")}${cards.length ? `, ${plural(cards.length, "card")}` : ""}.`)));
   };
   const encounter = (name: string, text: string, a: Ability, base: number, target: "power" | "commander" | "objective", id?: string) => {
     const cards = matching(a), cost = reduced(p, s, x, a, base, cards.length), used = s.turn.encounters?.includes([far, target, id ?? ""].join("/")), foe = tileOf(s, far).champions.length > 0;
     return h("button", { class: `choice ${abilityClass(a)}`, disabled: cost > left || used || foe, onclick: () => go({ type: "encounter", target, id, cards, ...(away ? { tile: away } : {}) }) }, icon(a, 26),
-      h("span", {}, h("strong", {}, name), h("span", { class: "small" }, `${text} ${used ? "Already used this turn." : foe ? "Blocked by the champion." : `${plural(cost, "action")}${cards.length ? `, ${plural(cards.length, "card")}` : ""}.`}`)));
+      h("span", {}, h("strong", {}, name), h("span", { class: "small" }, `${text} ${used ? "Already used this turn." : foe ? "Blocked by the champion." : `${plural(cost, "action")}${why(a, base, cards.length)}.`}`)));
   };
   const openAt = (id: string) => (tileDef(p, s, id).objectives ?? []).filter((o) => (o.repeatable || !tileOf(s, id).done.includes(o.id)) && (!o.requires || test(p, s, o.requires, { tile: id, hero: x.id })));
   const open = openAt(x.tile), power = tileDef(p, s, far).power;
   const fights = [...[...new Set(st.champions)].map((id) => { const c = byId(p.champions, id); return fight(c.name, c.ability, c.difficulty, undefined, id); }), ...open.filter((o) => o.kind === "conflict").map((o) => fight(o.name, o.ability, o.difficulty, o.id))];
   const stress = ui.tile ? reach.get(ui.tile) : undefined;
   const mates = s.heroes.filter((o) => o !== x && o.tile === x.tile);
+  const trades = mates.flatMap((o) => [...x.equipment.map((c) => btn(`Give ${cardDef(p, c.card).name} to ${o.name}: 1 action`, () => go({ type: "transfer", from: x.id, to: o.id, uid: c.uid }), { disabled: left < 1 })),
+        ...o.equipment.map((c) => btn(`Take ${cardDef(p, c.card).name} from ${o.name}: 1 action`, () => go({ type: "transfer", from: o.id, to: x.id, uid: c.uid }), { disabled: left < 1 }))]);
 
   return [
-    stress !== undefined ? btn(`Move to ${tileDef(p, s, ui.tile!).name}: 1 action${stress ? `, ${stress} stress` : ""}`, () => go({ type: "move", to: ui.tile! }), { class: "main", "data-key": "move" }) : reach.size > 0 && h("p", { class: "small muted" }, "To move, click an outlined tile on the board."),
+    stress !== undefined ? btn(`Move to ${tileDef(p, s, ui.tile!).name}: 1 action${stress ? `, ${stress} stress` : ""}`, () => go({ type: "move", to: ui.tile! }), { class: "main", "data-key": "move" }) : reach.size > 0 && h("p", { class: "small muted" }, "To move, click an outlined tile on the board. To use a card or power, click it to read it first."),
     h("div", { class: "choices" }, fights,
       power && encounter(power.name, power.text, power.ability, power.cost, "power"),
       openAt(far).filter((o) => o.kind === "examine").map((o) => encounter(o.name, o.text, o.ability, o.difficulty, "objective", o.id)),
@@ -108,11 +115,10 @@ function turnActions(v: View, x: Hero): Child {
     fights.length > 0 && h("div", { class: "row small" }, "Extra actions for more dice", btn("-", () => { ui.extra--; v.render(); }, { disabled: ui.extra < 1, "aria-label": "Fewer", "data-key": "less" }), String(ui.extra), btn("+", () => { ui.extra++; v.render(); }, { disabled: ui.extra + 2 > left, "aria-label": "More", "data-key": "more" })),
     s.turn.remote && h("p", { class: "small muted" }, away ? `Showing encounters at ${tileDef(p, s, away).name}.` : "Select another tile on the board to use its encounters from here."),
     s.turn.stopped && h("p", { class: "small muted" }, "This hero stopped here and can't move again this turn."),
-    (fights.length > 0 || def.power || open.length > 0) && handOf(s, x).length > 0 && h("p", { class: "small muted" }, `Select matching cards to add dice or lower a cost${s.honor?.length ? ". Honor cards count too." : "."}`),
+    (fights.length > 0 || def.power || open.length > 0) && handOf(s, x).length > 0 && h("p", { class: "small muted" }, `To lower a cost or roll more dice, click matching cards above first${s.honor?.length ? ". Honor cards count too." : "."}`),
+    trades.length > 0 && h("details", { class: "small", open: ui.tradeOpen, ontoggle: (e: Event) => { ui.tradeOpen = (e.target as HTMLDetailsElement).open; } }, h("summary", { class: "plain" }, "Trade equipment with heroes on this tile"), h("div", { class: "row" }, trades)),
     h("div", { class: "row" },
       st.lines && SIDES.flatMap((side) => LINES.filter((l) => st.lines![side][l].fire > 0).map((line) => btn(`Put out the fire (${sideName(p, side)} ${LINE_NAME[line]}): 1 action`, () => go({ type: "putOutFire", side, line }), { disabled: left < 1 }))),
-      mates.flatMap((o) => [...x.equipment.map((c) => btn(`Give ${cardDef(p, c.card).name} to ${o.name}: 1 action`, () => go({ type: "transfer", from: x.id, to: o.id, uid: c.uid }), { disabled: left < 1 })),
-        ...o.equipment.map((c) => btn(`Take ${cardDef(p, c.card).name} from ${o.name}: 1 action`, () => go({ type: "transfer", from: o.id, to: x.id, uid: c.uid }), { disabled: left < 1 }))]),
       btn(canRespite(s, x) ? "End actions and rest" : "End actions (no respite here)", () => { if (canRespite(s, x)) return go({ type: "endActions" }); ui.ending = true; v.render(); }, { "data-key": "end" })),
   ];
 }

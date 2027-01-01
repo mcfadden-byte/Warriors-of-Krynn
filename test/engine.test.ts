@@ -319,7 +319,7 @@ describe("unit cards", () => {
   it("offers a choice, then a line", () => {
     const p = allied(known("known-1"));
     let s = run(p, stronger(p, (g) => { g.roll = { faces: ["woe"], bonus: 0, label: "old", open: false, use: { kind: "conflict", hero: "f", difficulty: 1, tile: "camp" } }; }), ...endTurn);
-    expect(s.prompt).toMatchObject({ kind: "choose", text: "Choose one" });
+    expect(s.prompt).toMatchObject({ kind: "choose", text: expect.stringMatching(/: Choose one$/) });
     expect(s.roll).toBeNull(); // no dice left over from earlier
     const shaken = reduce(p, s, "f", { type: "choose", option: 1 });
     expect(tileOf(shaken, "ford").commanders.find((c) => c.id === "gate-breaker")!.ready).toBe(false);
@@ -511,7 +511,7 @@ describe("going back", () => {
     let t = run(base, s, ["f", { type: "playCard", uid: "e" }], ["f", { type: "choose", option: 0 }]);
     expect(t.prompt).toMatchObject({ text: expect.stringMatching(/line/) });
     t = reduce(base, t, "f", { type: "back" });
-    expect(t.prompt).toMatchObject({ text: "Choose a flank" });
+    expect(t.prompt).toMatchObject({ text: "Refresh 2 Alliance units: Which flank?" });
     expect(() => reduce(base, t, "w", { type: "back" })).toThrow();
     t = reduce(base, t, "f", { type: "back" });
     expect(t.prompt).toBeNull();
@@ -642,7 +642,7 @@ describe("rules from the rulebook", () => {
     let s = acting(p, (g) => { tileOf(g, "crossroads").stop = true; });
     s = reduce(p, s, "f", { type: "move", to: "crossroads" });
     expect(() => reduce(p, s, "f", { type: "move", to: "camp" })).toThrow(/reached/);
-    expect(run(p, s, use(s)).prompt).toMatchObject({ kind: "choose", text: "Place your hero where?" });
+    expect(run(p, s, use(s)).prompt).toMatchObject({ kind: "choose", text: expect.stringMatching(/^Which tile does/) });
   });
   it("lets heroes enter through the enemy side of a flank, but not leave", () => {
     const p = structuredClone(base); p.scenarios[0].paths.find((e) => e.b === "ford")!.enemySide = true;
@@ -674,7 +674,11 @@ describe("rules from the rulebook", () => {
   it("brings the honor cards the host sets, and help after a loss", () => {
     const p = structuredClone(base); p.honor = [{ id: "m", name: "M", kind: "medal", ability: "str", timing: "afterDice", text: "", effects: [] }];
     let s = createGame(p, "three-crossings", party, [1, 2, 3, 4], { cards: { str: 1, wis: 2 }, lost: true });
-    while (s.prompt) s = reduce(p, s, s.prompt.heroes[0], { type: "choose", option: 0 });
+    const asked: unknown[] = [];
+    while (s.prompt) { asked.push([s.source?.kind === "card" && s.source.title, s.prompt.kind === "choose" && s.prompt.text]); s = reduce(p, s, s.prompt.heroes[0], { type: "choose", option: 0 }); }
+    // Every question says what it is for, even right after another card was drawn.
+    expect(asked.map((x) => (x as string[])[0])).toEqual(Array(6).fill("Help after your last defeat"));
+    expect(asked.map((x) => (x as string[])[1])).toEqual(["Draw equipment card 1 of 2: Which hero?", "Draw equipment card 2 of 2: Which hero?", ...[1, 2].flatMap((n) => [`Place tactic token ${n} of 2: Which flank?`, `Place tactic token ${n} of 2: Which Alliance line at West Bank?`])]);
     expect(s.honor!.map((c) => c.card)).toEqual(["m"]);
     expect(s.heroes.reduce((n, h) => n + h.equipment.length, 0)).toBe(2);
     expect(s.tiles.reduce((n, t) => n + (t.lines ? LINES.reduce((k, l) => k + t.lines!.alliance[l].tactic, 0) : 0), 0)).toBe(2);

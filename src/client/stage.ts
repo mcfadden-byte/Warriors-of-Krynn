@@ -91,13 +91,13 @@ function animate(b: Beat) {
 }
 
 // ---------- Drawing ----------
-const DECK: Record<Card["deck"], string> = { event: "Event card", unit: "Unit card", commander: "Commander", ability: "Ability card", power: "Class power", equipment: "Equipment", tile: "Encounter", champion: "Champion", flank: "Flank decided", engine: "War engine" };
+const DECK: Record<Card["deck"], string> = { event: "Event card", unit: "Unit card", commander: "Commander", ability: "Ability card", power: "Class power", equipment: "Equipment", tile: "Encounter", champion: "Champion", flank: "Flank decided", engine: "War engine", setup: "Before the battle" };
 function topView(t: NonNullable<Scene["top"]>) {
   if (t.kind === "keyMoment") return h("div", { class: "drawn moment" }, h("span", { class: "small" }, "Key moment"), h("span", { class: "huge" }, t.value), h("p", {}, t.text));
   if (t.kind === "battle") return h("div", { class: "drawn" }, h("span", { class: "small" }, t.tile), h("h2", {}, t.allOut ? "All-out battle" : "Skirmish"),
     h("div", { class: "row center" }, t.lines.map((l) => h("span", { class: "fighter" }, icon(LINE_ICON[l], 34), LINE_NAME[l])), t.commanders && h("span", { class: "fighter" }, icon("cha", 34), "Commanders")));
   const glyph: IconName = t.ability ?? (t.deck === "equipment" ? "equipment" : t.deck === "commander" ? "cha" : t.deck === "champion" || t.deck === "engine" ? "stress" : "hit");
-  return h("div", { class: `drawn ${abilityClass(t.ability)} ${t.side ?? ""}` }, h("span", { class: "small" }, t.index ? `${DECK[t.deck]} ${t.index}` : DECK[t.deck]), t.deck !== "event" && t.deck !== "flank" && icon(glyph, 30), h("h2", {}, t.title), h("p", {}, t.text), t.sub && h("p", { class: "small sub" }, t.sub));
+  return h("div", { class: `drawn ${abilityClass(t.ability)} ${t.side ?? ""}` }, h("span", { class: "small" }, t.index ? `${DECK[t.deck]} ${t.index}` : DECK[t.deck]), t.deck !== "event" && t.deck !== "flank" && t.deck !== "setup" && icon(glyph, 30), h("h2", {}, t.title), h("p", {}, t.text), t.sub && h("p", { class: "small sub" }, t.sub));
 }
 function diceView(d: Dice, v: View | null) {
   const q = v && !playing() ? v.s.prompt : null, picking = q?.kind === "dice" && v!.mine.some((x) => q.heroes.includes(x.id));
@@ -113,6 +113,7 @@ function diceView(d: Dice, v: View | null) {
 function fromState(v: View): Scene | null {
   const s: PublicState = v.s, r = s.roll, k = s.battle?.card;
   const c = k && byId(v.p.unitCards, k.id);
+  if (s.source) return { top: s.source, dice: r && (r.open || s.prompt?.kind === "absorb") ? { kind: "dice", label: r.label, faces: r.faces, bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}) } : null, lines: [] };
   const top: Scene["top"] = c ? { kind: "card", deck: "unit", title: c.name ?? `${sideName(v.p, c.side)} ${LINE_NAME[c.line]} attack`, text: c.text, sub: `Strength difference: ${k.difference}`, side: c.side } : null;
   const dice: Dice | null = r ? { kind: "dice", label: r.label, faces: r.faces, bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}) } : null;
   return top || dice ? { top, dice, lines: [] } : null;
@@ -124,6 +125,8 @@ export function draw(v: View | null = view) {
   const s = v.s, q = playing() ? null : s.prompt, over = playing() ? null : s.over;
   if (!q && !playing()) scene = null; // nothing left to explain, so uncover the board
   if (q && !scene) scene = fromState(v);
+  // Ask under the card that caused the question, not under a response or a drawn card shown since.
+  if (q && scene && !scene.dice && s.source && say(s.source) !== (scene.top && say(scene.top))) scene = { top: s.source, dice: null, lines: [] };
   if (q?.kind === "dice" && scene?.dice && s.roll) scene.dice = { ...scene.dice, faces: s.roll.faces, bonus: s.roll.bonus };
   const show = !!(scene || q || over);
   stage.hidden = !show;
@@ -143,18 +146,26 @@ export function draw(v: View | null = view) {
 export const stageNodes = () => [stage, live];
 
 // ---------- Questions ----------
+/** Who must answer, who plays them, and what the question is. */
+export function waiting(v: View): string {
+  const q = v.s.prompt!, player = (id: string) => v.lobby.players.find((x) => x.id === (id === ENEMY ? (v.lobby.enemy ?? "") : v.lobby.seats.find((k) => k.id === id)?.player))?.name;
+  if (q.heroes.some((id) => (id === ENEMY ? v.enemy : v.mine.some((x) => x.id === id)))) return `Your choice${q.heroes.length > 1 ? "" : ` for ${q.heroes[0] === ENEMY ? "the " : ""}${nameOf(v, q.heroes[0])}`}.`;
+  const who = q.heroes.map((id) => { const name = nameOf(v, id), by = player(id); return by && by !== name ? `${name} (${by})` : name; }).join(", ");
+  const about = { response: "choosing whether to play a card or power", absorb: "deciding whether to absorb hits", overflow: "choosing a card to lose to stress", dice: "choosing dice", returnCards: "choosing used cards to take back", units: "placing new units", choose: "" }[q.kind];
+  return q.kind === "choose" ? `Waiting for ${who}. ${q.text}` : `Waiting for ${who}, ${about}.`;
+}
 /** One line of the board, left to right. Empty spaces can be picked for new units. */
 function spacePicker(v: View, who: string, q: Extract<NonNullable<PublicState["prompt"]>, { kind: "units" }>) {
   const { p, s, act } = v, { side, line, tile } = q.target, l = tileOf(s, tile).lines![side][line], n = q.ready + q.shaken;
   const chosen = ui.spaces ??= n > 1 ? suggest(s.rules, l, n) : [];
-  const what = [q.ready && `${q.ready} ready`, q.shaken && `${q.shaken} shaken`].filter(Boolean).join(" and ");
+  const kind = !q.ready ? "shaken " : q.shaken ? `(${q.shaken} shaken) ` : "", units = `new ${kind}${LINE_NAME[line]} ${n === 1 ? "unit" : "units"}`;
   const go = () => act(who, { type: "placeUnits", spaces: [...chosen].sort((a, b) => a - b) });
   const click = (i: number) => {
     if (n === 1) { ui.spaces = [i]; return act(who, { type: "placeUnits", spaces: [i] }); }
     ui.spaces = chosen.includes(i) ? chosen.filter((x) => x !== i) : [...chosen, i].slice(-n); // one more than allowed replaces the first
     v.render();
   };
-  return [h("p", {}, `Where do the new ${sideName(p, side)} ${LINE_NAME[line]} units stand at ${tileDef(p, s, tile).name}? Place ${what}. Fire burns one half of a line.`),
+  return [h("p", {}, `${sideName(p, side)} gets ${n === 1 ? "a" : n} ${units} at ${tileDef(p, s, tile).name}. ${n === 1 ? "Click the space where it stands." : "Click spaces to change where they stand, then confirm."}`), h("p", { class: "small muted" }, "Fire burns one half of a line at a time, so spreading out is safer."),
     lineSpaces(s.rules, l, side, line, (i, k) => ({ disabled: k !== "", chosen: chosen.includes(i), onclick: () => click(i), key: `space${i}` })),
     n > 1 && btn(`Place ${n} units`, go, { class: "main", disabled: chosen.length !== n, "data-key": "place-units" })];
 }
@@ -162,25 +173,25 @@ function promptView(v: View) {
   const { p, s, act } = v, q = s.prompt!;
   const heroes = v.mine.filter((x) => q.heroes.includes(x.id));
   const enemy = v.enemy && q.heroes.includes(ENEMY);
-  if (!heroes.length && !enemy) return h("p", { class: "muted" }, `Waiting for ${q.heroes.map((id) => nameOf(v, id)).join(", ")}.`);
-  const pick = (who: string) => q.kind === "choose" && [h("p", {}, q.text + (q.options.some((o) => o.tile) ? " (or click it on the board)" : "")), h("div", { class: "row" }, q.options.map((o, i) => btn(o.label, () => act(who, { type: "choose", option: i }))))];
-  if (enemy) return h("div", { class: "stack" }, h("h3", { class: "enemy-text" }, `${nameOf(v, ENEMY)}: You decide`), q.kind === "units" ? spacePicker(v, ENEMY, q) : pick(ENEMY));
+  if (!heroes.length && !enemy) return h("p", { class: "muted" }, waiting(v));
+  const pick = (who: string) => q.kind === "choose" && [h("p", {}, q.text + (q.options.some((o) => o.tile) ? " (or click it on the board)" : "")), h("div", { class: "row" }, q.options.map((o, i) => h("button", { class: o.note ? "noted" : undefined, onclick: () => act(who, { type: "choose", option: i }) }, h("span", {}, o.label), o.note && h("span", { class: "small muted" }, o.note))))];
+  if (enemy) return h("div", { class: "stack" }, h("h3", { class: "enemy-text" }, v.lobby.players.some((x) => x.id === v.lobby.enemy && x.online) ? `You decide for the ${nameOf(v, ENEMY)}` : `Nobody is playing the ${nameOf(v, ENEMY)}, so you decide for it`), q.kind === "units" ? spacePicker(v, ENEMY, q) : pick(ENEMY));
   const body = (x: Hero) => {
     switch (q.kind) {
       case "response": {
         const o = playable(p, s, x, q.timing), all = [...handOf(s, x), ...x.equipment];
         const powers = [...new Map(o.powers.map((w) => [w.power, w.uid]))];
-        return [h("p", {}, { afterDice: "Respond to the dice?", battleStart: "The battle is about to start. Respond?", unitCard: "Respond before the unit card resolves?", championDefeated: "A champion is defeated. Respond?", absorbed: `You absorbed ${tally(q.n ?? 0, "hit")}. Respond?`, heroMoved: `A hero moved to ${tileDef(p, s, q.tile).name}. Respond?`, turnStart: "Respond before the event?" }[q.timing]),
+        return [h("p", {}, { afterDice: "The dice are rolled. Do you want to play a card or power to change them?", battleStart: "The battle is about to start. Do you want to play a card or power first?", unitCard: "This unit card is about to take effect. Do you want to play a card or power first?", championDefeated: "You defeated a champion. Do you want to play a card or power?", absorbed: `You absorbed ${tally(q.n ?? 0, "hit")}. Do you want to play a card or power?`, heroMoved: `A hero moved to ${tileDef(p, s, q.tile).name}. Do you want to play a card or power?`, turnStart: "Do you want to play a card or power before the event?" }[q.timing]),
           h("div", { class: "choices" }, o.cards.map((uid) => cardButton(p, all.find((c) => c.uid === uid)!, () => act(x.id, { type: "playCard", uid }))),
             powers.map(([power, uid]) => powerButton(p, s, x, power, () => act(x.id, { type: "usePower", power, uid })))),
-          btn("Pass", () => act(x.id, { type: "pass" }), { class: "main", "data-key": `pass-${x.id}` })];
+          btn("No, continue", () => act(x.id, { type: "pass" }), { class: "main", "data-key": `pass-${x.id}` })];
       }
       case "absorb": return [h("p", {}, `${tally(q.n, "hit")} on the allied ${LINE_NAME[q.target.line]} line at ${tileDef(p, s, q.target.tile).name}${q.destroy ? ". Units that take a hit are removed" : ""}. Each hit you absorb costs 1 stress (you have ${x.stress} of ${s.rules.maxStress}).`),
         h("div", { class: "row" }, Array.from({ length: Math.min(q.n, 12) + 1 }, (_, n) => btn(n ? `Absorb ${n}` : "Absorb none", () => act(x.id, { type: "absorb", n }))))];
       case "overflow": return [h("p", {}, `Stress is at its limit. Lose ${tally(q.n, "card")} for the rest of the battle.`), h("div", { class: "choices" }, x.hand.map((c) => cardButton(p, c, () => act(x.id, { type: "discard", uid: c.uid }))))];
-      case "dice": return [h("p", {}, `Select up to ${q.max} dice.`), btn(`${q.ignore ? "Ignore" : "Reroll"} ${ui.dice.size}`, () => act(x.id, { type: "pickDice", dice: [...ui.dice] }), { class: "main", disabled: ui.dice.size > q.max })];
-      case "returnCards": return [h("p", {}, `Return up to ${tally(q.max, "used card")} to your hand.`), h("div", { class: "choices" }, x.discard.filter((c) => !q.not || cardDef(p, c.card).ability !== q.not).map((c) => cardButton(p, c, () => toggle(v, ui.cards, c.uid), selected(c.uid)))),
-        btn(`Return ${ui.cards.size}`, () => act(x.id, { type: "pickCards", cards: [...ui.cards] }), { class: "main", disabled: ui.cards.size > q.max })];
+      case "dice": return [h("p", {}, `Click up to ${tally(q.max, "die", "dice")} above to ${q.ignore ? "ignore" : "reroll"}.`), btn(ui.dice.size ? `${q.ignore ? "Ignore" : "Reroll"} ${tally(ui.dice.size, "die", "dice")}` : "Keep the roll as it is", () => act(x.id, { type: "pickDice", dice: [...ui.dice] }), { class: "main", disabled: ui.dice.size > q.max })];
+      case "returnCards": return [h("p", {}, `Choose up to ${tally(q.max, "used card")} to take back into your hand.`), h("div", { class: "choices" }, x.discard.filter((c) => !q.not || cardDef(p, c.card).ability !== q.not).map((c) => cardButton(p, c, () => toggle(v, ui.cards, c.uid), selected(c.uid)))),
+        btn(ui.cards.size ? `Take back ${tally(ui.cards.size, "card")}` : "Take back none", () => act(x.id, { type: "pickCards", cards: [...ui.cards] }), { class: "main", disabled: ui.cards.size > q.max })];
       case "units": return spacePicker(v, x.id, q);
       case "choose": return pick(x.id);
     }

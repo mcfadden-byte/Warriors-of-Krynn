@@ -6,8 +6,8 @@ import { PACK_KEY, PLAY_KEY } from "./keys";
 import { btn } from "./cards";
 import { h } from "./dom";
 import { allyRow, heroPanel, honorPanel, isActing } from "./heroes";
-import { draw, hasScene, isVisual, play, playing, resetStage, stageNodes } from "./stage";
-import { clearSelection, enemyName, nameOf, ui, type View } from "./view";
+import { draw, hasScene, isVisual, play, playing, resetStage, stageNodes, waiting } from "./stage";
+import { clearSelection, enemyName, ui, type View } from "./view";
 
 const app = document.getElementById("app")!, toastEl = document.getElementById("toast")!;
 const store = {
@@ -146,12 +146,12 @@ function lobbyView(p: Pack, l: Lobby) {
     try { send({ t: "pack", pack: JSON.parse(await file.text()) }); } catch (x) { toast(`That file isn't valid JSON: ${(x as Error).message}`, 9000); }
   };
   return h("div", { class: "lobby" },
-    h("h1", {}, "Muster"),
-    h("div", { class: "panel row" }, h("span", { class: "code" }, l.code), btn("Copy invite link", () => navigator.clipboard.writeText(location.href).then(() => toast("Link copied."), () => toast(location.href, 15000)))),
-    h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), sc.goal && h("p", {}, `Goal: ${sc.goal}`), h("p", { class: "small muted" }, `${cap(sc.tier ?? "recruit")} tier. Pack: ${p.name}`),
+    h("h1", {}, "Battle lobby"),
+    h("div", { class: "panel row" }, h("span", {}, "Room code"), h("span", { class: "code" }, l.code), btn("Copy invite link", () => navigator.clipboard.writeText(location.href).then(() => toast("Link copied."), () => toast(location.href, 15000)))),
+    h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), sc.goal && h("p", {}, `Goal: ${sc.goal}`), h("p", { class: "small muted" }, `${cap(sc.tier ?? "recruit")} tier. Cards: ${p.name}`),
       host && p.scenarios.length > 1 && selectBox("scenario", "Scenario", p.scenarios, l.scenario, (id) => send({ t: "scenario", id })),
-      host && h("label", { class: "stack small" }, "Load a custom pack (JSON)", h("input", { type: "file", accept: ".json,application/json", onchange: upload })),
-      host && h("div", { class: "row" }, store.get(PACK_KEY) && btn("Use my pack from the editor", useEdited), h("a", { href: "/editor" }, "Open the scenario editor"))),
+      host && h("label", { class: "stack small" }, "Load a scenario file saved from the editor", h("input", { type: "file", accept: ".json,application/json", onchange: upload })),
+      host && h("div", { class: "row" }, store.get(PACK_KEY) && btn("Use my scenarios from the editor", useEdited), h("a", { href: "/editor" }, "Open the scenario editor"))),
     requests(p, l),
     h("div", { class: "panel stack" }, h("h2", {}, `Heroes (${l.seats.length} of ${rules.minHeroes} to ${rules.maxHeroes})`),
       l.seats.map((s) => h("div", { class: "seat" }, h("span", {}, `${s.name}, ${byId(p.classes, s.classId).name} `, h("span", { class: "muted small" }, `(${playerName(s.player)})`)), (s.player === you || host) && btn("Remove", () => send({ t: "removeHero", id: s.id })))),
@@ -165,7 +165,7 @@ function lobbyView(p: Pack, l: Lobby) {
         } })))) : h("p", {}, kinds.filter((a) => honor[a]).map((a) => `${honor[a]} ${abilityName(p, a)}`).join(", ") || "None"),
         h("p", { class: "small muted" }, "The whole team shares these, and each works once per battle.")),
       host ? h("label", { class: "check" }, h("input", { type: "checkbox", "data-key": "lost", checked: l.campaign.lost, onchange: () => send({ t: "campaign", lost: !l.campaign.lost }) }), h("span", {}, "Lost the last battle: start with 2 equipment cards and 2 extra tactic tokens")) : l.campaign.lost && h("p", {}, "After the last loss, you start with 2 equipment cards and 2 extra tactic tokens.")),
-    host ? btn("Start the battle", () => send({ t: "start" }), { class: "main", disabled: l.seats.length < rules.minHeroes || l.seats.length > rules.maxHeroes }) : h("p", { class: "muted" }, "Waiting for the host to start."));
+    host && btn("Start the battle", () => send({ t: "start" }), { class: "main", disabled: l.seats.length < rules.minHeroes || l.seats.length > rules.maxHeroes }), host && l.seats.length !== Math.min(rules.maxHeroes, Math.max(rules.minHeroes, l.seats.length)) && h("p", { class: "muted" }, l.seats.length < rules.minHeroes ? `Add ${tally(rules.minHeroes - l.seats.length, "more hero", "more heroes")} to start. One player can run several.` : `Remove ${tally(l.seats.length - rules.maxHeroes, "hero", "heroes")} to start.`), !host && h("p", { class: "muted" }, "Waiting for the host to start."));
 }
 /** Picks a class and adds a hero, in the lobby or during a game. */
 function heroForm(p: Pack) {
@@ -181,12 +181,12 @@ function heroForm(p: Pack) {
 /** Who plays each hero and the enemy. Heroes you hold, or all of them if you host, can be handed over. */
 function roles(p: Pack, l: Lobby) {
   const host = l.host === you, name = (x: { id: string; name: string; online: boolean }) => `${x.name}${x.id === you ? " (you)" : ""}${x.online ? "" : " (offline)"}`;
-  const foe = l.players.find((x) => x.id === l.enemy), people = l.players.map((x) => ({ id: x.id, name: name(x) })), nobody = { id: "", name: "Current player" };
+  const foe = l.players.find((x) => x.id === l.enemy), people = l.players.map((x) => ({ id: x.id, name: name(x) })), nobody = { id: "", name: "Nobody" };
   return [
     h("p", { class: "small muted" }, `Here now: ${l.players.filter((x) => x.online).map(name).join(", ")}`),
     h("div", { class: "role" }, h("span", { class: "enemy-text" }, enemyName(p)), host || foe?.id === you ? selectBox("role-enemy", `Who plays the ${enemyName(p)}`, [nobody, ...people], l.enemy ?? "", (id) => send({ t: "enemy", player: id || null }))
       : foe?.online ? h("span", {}, foe.name) : btn("Play the enemy", () => send({ t: "enemy", player: you }))),
-    h("p", { class: "small muted" }, "The enemy player makes the enemy's choices, such as where fire goes. With no enemy player, whoever's turn it is chooses."),
+    h("p", { class: "small muted" }, "The enemy player makes the enemy's choices, such as where fire goes. If nobody plays the enemy, whoever's turn it is makes those choices."),
     l.seats.filter((x) => x.player === you || host).map((x) => h("label", { class: "role" }, h("span", {}, x.name), selectBox(`role-${x.id}`, `Who plays ${x.name}`, people, x.player, (to) => send({ t: "giveHero", id: x.id, to })))),
   ];
 }
@@ -216,7 +216,7 @@ function game(p: Pack, s: PublicState) {
     render();
   };
   const event = s.turn.event && byId(p.events, s.turn.event), sc = byId(p.scenarios, s.scenario), others = s.heroes.filter((x) => !seats.has(x.id));
-  const status = s.over ? "The scenario is over." : v.busy ? "" : q ? `Waiting for ${q.heroes.map((id) => nameOf(v, id)).join(", ")}` : `${cur.name}: ${{ event: "Draw an event card", action: "Take actions", respite: "Take a respite", battle: "Battle" }[s.turn.phase]}`;
+  const status = s.over ? "The scenario is over." : v.busy ? "" : q ? waiting(v).replace(/\.$/, "") : `${cur.name}: ${{ event: "Draw an event card", action: `Take actions (${s.turn.actions} left)`, respite: "Take a respite", battle: "Battle" }[s.turn.phase]}`;
   const panels = [...mine].sort((a, b) => Number(b === cur) - Number(a === cur)); // the acting hero comes first
   draw(v);
   return h("div", { class: "game" },

@@ -1,7 +1,7 @@
 // The rules engine: reduce(pack, state, action) => new state. No network, no DOM, no hidden globals.
 // Work waits on `state.stack`. run() pops tasks until the stack is empty or a player must answer a prompt.
 import { LINES, SIDES } from "./types";
-import type { Ability, Prompt, Action, Amount, Beat, ChampionSpot, Face, Option, CardInst, Ctx, Effect, GameState, Hero, HitTarget, Line, LineRef, LineState, Pack, PublicState, Result, RuleSet, ScenarioDef, Side, Task, TileState, UnitSetup, Where, Who } from "./types";
+import type { Ability, Source, Prompt, Action, Amount, Beat, ChampionSpot, Face, Option, CardInst, Ctx, Effect, GameState, Hero, HitTarget, Line, LineRef, LineState, Pack, PublicState, Result, RuleSet, ScenarioDef, Side, Task, TileState, UnitSetup, Where, Who } from "./types";
 import { pick, shuffle, type Rng } from "./rng";
 import * as lines from "./lines";
 import { ENEMY, FACE_NAME, LINE_NAME, MAX_KEY_MOMENT, adjacent, attackerOf, battleStrength, blocked, byId, canRespite, cap, capacity, cardDef, championsOf, classOf, commandersOn, currentHero, flankAt, flanksBeside, handOf, honorFor, leaveStress, need, playable, reachable, reduced, rests, restsUsed, rulesFor, scenarioOf, startTiles, startingHand, stops, tagged, tally, test, tileDef, tileOf, tokenOf, unitDeck, units, within } from "./rules";
@@ -25,7 +25,10 @@ export function createGame(pack: Pack, scenarioId: string, heroes: HeroSetup[], 
 
   const starts = startTiles(sc), choose = starts.length > 1 ? heroes : [];
   const honor = honorFor(pack, sc, campaign.cards);
-  const help = campaign.lost ? LOSS_BONUS : 0, first = { hero: heroes[0].id };
+  const help = campaign.lost ? LOSS_BONUS : 0, tactics = rules.startingTactics + help;
+  const note: Source = help ? { kind: "card", deck: "setup", title: "Help after your last defeat", text: `Your team starts with ${help} equipment cards and ${tally(tactics, "tactic token")}. Choose who gets each card, then where each token goes.` }
+    : { kind: "card", deck: "setup", title: "Starting tactic tokens", text: `Your side places ${tally(tactics, "tactic token")} before the battle. Each one adds 1 strength to a line in its next fight.` };
+  const first = (step: string): Ctx => ({ hero: heroes[0].id, source: note, step });
 
   const state: GameState = {
     scenario: sc.id, rules,
@@ -39,8 +42,8 @@ export function createGame(pack: Pack, scenarioId: string, heroes: HeroSetup[], 
     turn: { index: 0, phase: "event", actions: 0, event: null },
     battle: null, roll: null, prompt: null, log: [sc.name], over: null,
     stack: [
-      ...Array.from({ length: rules.startingTactics + help }, (): Task => ({ t: "effect", effect: { do: "token", token: "tactic", side: "alliance", line: "choose", amount: 1, where: "choose" }, ctx: first })),
-      ...Array.from({ length: help }, (): Task => ({ t: "effect", effect: { do: "drawEquipment", who: "choose", amount: 1 }, ctx: first })),
+      ...Array.from({ length: tactics }, (_, i): Task => ({ t: "effect", effect: { do: "token", token: "tactic", side: "alliance", line: "choose", amount: 1, where: "choose" }, ctx: first(`Place tactic token ${tactics - i} of ${tactics}`) })),
+      ...Array.from({ length: help }, (_, i): Task => ({ t: "effect", effect: { do: "drawEquipment", who: "choose", amount: 1 }, ctx: first(`Draw equipment card ${help - i} of ${help}`) })),
       ...choose.map((h): Task => ({ t: "start", hero: h.id })).reverse(),
     ], // last is first
     secret: {
@@ -130,14 +133,17 @@ class Engine {
   /** Logs a result and shows it under whatever caused it. */
   private log(text: string) { this.write(text); this.beat({ kind: "line", text }); }
   /** Logs something that gets its own card or dice over the board. */
-  private show(beat: Beat, text: string) { this.write(text); this.beat(beat); }
+  private show(beat: Beat, text: string) { this.write(text); this.beat(beat); if (beat.kind !== "dice" && beat.kind !== "line") this.s.source = beat; }
   private showDice(text: string, note?: string) {
     const r = this.s.roll!;
     this.show({ kind: "dice", label: r.label, faces: [...r.faces], bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}), ...(note ? { note } : {}) }, text);
   }
   /** Queues tasks to run next, in the order given. */
   private push(...tasks: Task[]) { this.s.stack.push(...tasks.reverse()); }
-  private effects(effects: Effect[], ctx: Ctx): Task[] { return effects.map((effect) => ({ t: "effect", effect, ctx })); }
+  private effects(effects: Effect[], ctx: Ctx): Task[] {
+    const from = ctx.source ?? this.s.source, c = from ? { ...ctx, source: from } : ctx; // a response played in between mustn't replace the card being resolved
+    return effects.map((effect) => ({ t: "effect", effect, ctx: c }));
+  }
   private hero(id: string): Hero { return byId(this.s.heroes, id); }
   private heroesOn(tile: string): Hero[] { return this.s.heroes.filter((h) => h.tile === tile); }
   private side(side: Side) { return this.p.sideNames?.[side] ?? (side === "alliance" ? "Alliance" : "Enemy"); }
@@ -170,6 +176,7 @@ class Engine {
   act(heroId: string, a: Action) {
     const s = this.s;
     need(!s.over, "The scenario is over.");
+    if (!s.prompt) delete s.source; // a new action explains itself
     if (heroId === ENEMY) {
       const q = s.prompt;
       need((q?.kind === "choose" || q?.kind === "units") && q.heroes.includes(ENEMY), "The enemy has nothing to decide right now.");
@@ -455,6 +462,7 @@ class Engine {
       const i = triggers.findIndex((t, n) => !s.fired.includes(n) && test(this.p, s, t.when, { tile: currentHero(s).tile, hero: currentHero(s).id }));
       if (i < 0) break;
       s.fired.push(i);
+      delete s.source;
       this.push(...this.effects(triggers[i].effects, { by: "event", hero: currentHero(s).id }));
     }
     if (s.over) { s.stack = []; s.prompt = null; }
@@ -463,10 +471,12 @@ class Engine {
   private exec(t: Task) {
     const s = this.s;
     switch (t.t) {
-      case "effect": return this.effect(t.effect, t.ctx);
+      case "effect": if (t.ctx.source) s.source = t.ctx.source; return this.effect(t.effect, t.ctx);
       case "gain": return this.gain(this.hero(t.hero), t.card);
       case "draw": return this.drawEvent(this.hero(t.hero));
-      case "start": return this.ask(t.hero, `Where does ${this.hero(t.hero).name} start?`, startTiles(scenarioOf(this.p, s)).map((tile) => ({ label: this.tileName(tile), tile, tasks: [{ t: "effect", effect: { do: "moveHero", who: "self", tile }, ctx: { hero: t.hero } }] })));
+      case "start":
+        s.source = { kind: "card", deck: "setup", title: "Starting tiles", text: "Each hero starts the battle on one of these tiles." };
+        return this.ask(t.hero, `Where does ${this.hero(t.hero).name} start?`, startTiles(scenarioOf(this.p, s)).map((tile) => ({ label: this.tileName(tile), tile, tasks: [{ t: "effect", effect: { do: "moveHero", who: "self", tile }, ctx: { hero: t.hero } }] })));
       case "engine": {
         const tile = tileOf(s, t.tile), def = tile.warEngine && byId(this.p.warEngines ?? [], tile.warEngine);
         if (!def) return;
@@ -641,7 +651,7 @@ class Engine {
     const tile = s.turn.battleTile ?? s.activeFlank;
     if (!this.inPlay(tile)) return;
     if (ev.pickFace && face === undefined && this.heroesOn(tile).length) {
-      return this.ask(this.heroesOn(tile)[0].id, "Set the skirmish die, or roll it?", [
+      return this.ask(this.heroesOn(tile)[0].id, "This event lets you pick which line fights in the skirmish. Pick one, or leave it to the die?", [
         ...die.map((f, i) => ({ label: `${LINE_NAME[f.line]}${f.commander ? " and commanders" : ""}`, tasks: [{ t: "battleOn", face: i } as Task] })),
         { label: "Roll the die", tasks: [{ t: "battleOn", face: -1 }] },
       ]);
@@ -722,7 +732,7 @@ class Engine {
       const near = tileDef(this.p, s, t.id).battle!.neighbors.filter((x) => this.inPlay(x)), dests = near.length ? near : open;
       const go = (to: string): Task => ({ t: "advance", from: t.id, to, side });
       if (dests.length === 1) this.push(go(dests[0]));
-      else this.ask(side === "enemy" ? ENEMY : currentHero(s).id, "Where do the flank token and the victors go?", dests.map((to) => ({ label: this.tileName(to), tile: to, tasks: [go(to)] })));
+      else this.ask(side === "enemy" ? ENEMY : currentHero(s).id, `${this.tileName(t.id)} has fallen. Which flank do its flank token and one ${this.side(side)} unit of each type move to?`, dests.map((to) => ({ label: this.tileName(to), tile: to, tasks: [go(to)] })));
       return;
     }
   }
@@ -784,10 +794,10 @@ class Engine {
     }
   }
   /** Runs something at each place, or asks which one if there is a choice. `retry` is the same effect aimed at one tile. */
-  private atSpots(w: Where, ctx: Ctx, chooser: string, ids: string[], choose: boolean, one: (tile: string) => Task[], none = "There is nothing here to affect."): void {
+  private atSpots(w: Where, ctx: Ctx, chooser: string, ids: string[], choose: boolean, one: (tile: string) => Task[], none = "There is nothing here to affect.", why = ""): void {
     if (!ids.length) return this.log(none);
     if (!choose || ids.length === 1) return this.push(...ids.flatMap(one));
-    this.ask(chooser, "Choose a flank", ids.map((id) => ({ label: this.tileName(id), tile: id, tasks: one(id) })));
+    this.ask(chooser, why ? `${why}: Which flank?` : "Which flank?", ids.map((id) => ({ label: this.tileName(id), note: this.flankNote(id), tile: id, tasks: one(id) })));
   }
 
   private effect(e: Effect, ctx: Ctx): void {
@@ -799,16 +809,17 @@ class Engine {
     if ("line" in e && "side" in e && "where" in e) return this.onLines(e, ctx, chooser);
 
     if ("who" in e && e.do !== "place") {
-      const pickFrom = (list: Hero[], text: string, then: (h: Hero) => Task[] = () => []) => this.ask(chooser, text, list.map((h) => ({ label: h.name, tasks: [again({ ...e, who: "self" } as Effect, { ...ctx, hero: h.id }), ...then(h)] })));
-      if (e.who === "choose") return pickFrom(s.heroes, "Choose a hero");
+      const why = this.what(e, ctx);
+      const pickFrom = (list: Hero[], text: string, then: (h: Hero) => Task[] = () => []) => this.ask(chooser, why ? `${why}: ${text}` : text, list.map((h) => ({ label: h.name, note: this.heroNote(h), tasks: [again({ ...e, who: "self" } as Effect, { ...ctx, hero: h.id }), ...then(h)] })));
+      if (e.who === "choose") return pickFrom(s.heroes, "Which hero?");
       if (e.who === "choose2" || e.who === "others2") {
         const list = s.heroes.filter((h) => e.who === "choose2" || h.id !== hero), pairs = list.flatMap((a, i) => list.slice(i + 1).map((b) => [a, b]));
         if (!list.length) return;
-        return this.ask(chooser, "Choose two heroes", (pairs.length ? pairs : [list]).map((p) => ({ label: p.map((h) => h.name).join(" and "), tasks: p.map((h) => again({ ...e, who: "self" } as Effect, { ...ctx, hero: h.id })) })));
+        return this.ask(chooser, why ? `${why}: Which two heroes?` : "Which two heroes?", (pairs.length ? pairs : [list]).map((p) => ({ label: p.map((h) => h.name).join(" and "), tasks: p.map((h) => again({ ...e, who: "self" } as Effect, { ...ctx, hero: h.id })) })));
       }
       if (e.who === "chooseHere") {
         const here = this.who("here", ctx);
-        return here.length > 1 ? pickFrom(here, "Choose a hero on this tile") : this.push(...here.map((h) => again({ ...e, who: "self" } as Effect, { ...ctx, hero: h.id })));
+        return here.length > 1 ? pickFrom(here, "Which hero on this tile?") : this.push(...here.map((h) => again({ ...e, who: "self" } as Effect, { ...ctx, hero: h.id })));
       }
     }
 
@@ -821,14 +832,14 @@ class Engine {
         if (e.times && e.times > 1 && useful.length > e.times) {
           let sets: string[][] = [[]];
           for (const id of useful) sets = [...sets, ...sets.filter((x) => x.length < e.times!).map((x) => [...x, id])];
-          return this.ask(chooser, `Choose ${e.times} flanks`, sets.filter((x) => x.length === e.times).map((x) => ({ label: x.map((id) => this.tileName(id)).join(" and "), tasks: x.flatMap(go) })));
+          return this.ask(chooser, `${this.what(e, ctx) || "This card"}: Which ${e.times} flanks?`, sets.filter((x) => x.length === e.times).map((x) => ({ label: x.map((id) => this.tileName(id)).join(" and "), tasks: x.flatMap(go) })));
         }
-        return this.atSpots(e.where, ctx, chooser, useful, !!choose && !(e.times && e.times > 1), go);
+        return this.atSpots(e.where, ctx, chooser, useful, !!choose && !(e.times && e.times > 1), go, undefined, this.what(e, ctx));
       }
       case "asHero": {
         const here = this.heroesOn(ctx.tile ?? s.activeFlank), as = (h: Hero) => this.effects(e.effects, { ...ctx, by: undefined, hero: h.id });
         if (here.length < 2) return this.push(...here.flatMap(as));
-        return this.ask(chooser, "Which hero acts?", here.map((h) => ({ label: h.name, tasks: as(h) })));
+        return this.ask(chooser, "Which hero on this tile does this?", here.map((h) => ({ label: h.name, note: this.heroNote(h), tasks: as(h) })));
       }
       case "rollLine": { const face = pick(s.secret.rng, s.rules.skirmishDie); m.line = face.line; return this.log(`The skirmish die shows ${LINE_NAME[face.line]}.`); }
       case "commander": case "commandPower": {
@@ -837,20 +848,20 @@ class Engine {
         return this.atSpots(e.where, ctx, chooser, fits, !!choose, (id) => {
           if (choose && fits.length > 1) return [again({ ...e, where: { tile: id } } as Effect)];
           return this.commandersAct(e, id);
-        }, `No ${want ? "ready" : "shaken"} ${this.side(e.side)} commander is there.`);
+        }, `No ${want ? "ready" : "shaken"} ${this.side(e.side)} commander is there.`, this.what(e, ctx));
       }
       case "activeFlank": {
         const w = e.where, holder = typeof w === "object" && "tile" in w ? flankAt(s, tokenOf(tileDef(this.p, s, w.tile))) : null;
         const { ids, choose } = holder ? { ids: [holder], choose: false } : this.spots(w, ctx);
         const open = ids.filter((id) => this.inPlay(id));
         if (open.length === 1) { s.activeFlank = open[0]; m.tile = open[0]; return this.log(`${this.tileName(open[0])} is now the active flank.`); }
-        return this.atSpots(w, ctx, hero, open, !!choose, (tile) => [again({ do: "activeFlank", where: { tile } })], "That flank isn't in this battle.");
+        return this.atSpots(w, ctx, hero, open, !!choose, (tile) => [again({ do: "activeFlank", where: { tile } })], "That flank isn't in this battle.", "Change the active flank, where this turn's battle is fought");
       }
       case "removeTokens": {
         const at = e.where === "here" ? this.spots("here", ctx).ids : this.spots("all", ctx).ids;
         const found = at.flatMap((tile) => SIDES.flatMap((side) => LINES.flatMap((line) => e.tokens.filter((k) => this.line({ tile, side, line })[k] > 0).map((token) => ({ tile, side, line, token })))));
         if (!found.length) return this.log("There are no tokens to remove.");
-        return this.ask(chooser, `Remove a token (${e.amount} left)`, [...found.map((x) => ({
+        return this.ask(chooser, `Remove which token?${more(e.amount)}`, [...found.map((x) => ({
           label: `${cap(x.token)}: ${this.lineName(x)}`,
           tasks: [again({ do: "token", token: x.token, side: x.side, line: x.line, amount: -1, where: { tile: x.tile } }), ...(e.amount > 1 ? [again({ ...e, amount: e.amount - 1 })] : [])],
         })), { label: "Done", tasks: [] }]);
@@ -863,7 +874,7 @@ class Engine {
         const give: Effect = { do: "token", token: e.token, side: "alliance", line: "infantry", amount: 1, where: { tile } };
         const moves = from.flatMap((a) => all.filter((b) => a !== b && affects(give, s.rules, this.line(b))).map((b) => ({ a, b })));
         const name = (x: HitTarget) => `${this.side(x.side)} ${LINE_NAME[x.line]}`;
-        return this.ask(chooser, `Move a ${e.token} token (${e.amount} left)`, [...moves.map(({ a, b }) => ({
+        return this.ask(chooser, `Move which ${e.token} token, and where?${more(e.amount)}`, [...moves.map(({ a, b }) => ({
           label: `${name(a)} to ${name(b)}`,
           tasks: [again({ ...give, side: a.side, line: a.line, amount: -1 } as Effect), again({ ...give, side: b.side, line: b.line } as Effect), ...(e.amount > 1 ? [again({ ...e, amount: e.amount - 1 })] : [])],
         })), { label: "Done", tasks: [] }]);
@@ -876,7 +887,7 @@ class Engine {
         const f = s.battle?.fight;
         if (!f) return;
         const seen = Array.from({ length: Math.min(e.from, s.secret.units[f.side][f.line].length + s.secret.unitDiscard[f.side][f.line].length) }, () => this.drawUnit(f.side, f.line)).filter((x) => x !== null);
-        return this.ask(chooser, "Reveal one of these; the others are discarded", seen.map((id) => { const c = byId(this.p.unitCards, id); return { label: `${c.name ? `${c.name}: ` : ""}${c.text}`, tasks: [{ t: "reveal", card: id }] }; }));
+        return this.ask(chooser, "Which unit card is revealed? The others are discarded.", seen.map((id) => { const c = byId(this.p.unitCards, id); return { label: `${c.name ? `${c.name}: ` : ""}${c.text}`, tasks: [{ t: "reveal", card: id }] }; }));
       }
       case "cancelCard": if (s.battle?.fight) { s.battle.fight.cancelled = true; this.log("The unit card is ignored."); } return;
       case "retarget": {
@@ -884,7 +895,7 @@ class Engine {
         if (!f) return;
         if (e.line === "any") { f.retarget = "any"; return this.log("Its hits may go to any units on the defending side."); }
         const foe: Side = f.side === "enemy" ? "alliance" : "enemy", open = LINES.filter((l) => units(this.line({ tile, side: foe, line: l })) > 0);
-        return this.ask(chooser, "Which line does this card target?", open.map((line) => ({ label: LINE_NAME[line], tasks: [inner({ do: "aim", line }, ctx)] })));
+        return this.ask(chooser, "Which line should this unit card target instead?", open.map((line) => ({ label: LINE_NAME[line], tasks: [inner({ do: "aim", line }, ctx)] })));
       }
       case "fightRule": {
         const f = s.battle?.fight;
@@ -911,7 +922,7 @@ class Engine {
         const hurt = this.who("here", ctx).filter((h) => h.stress > 0);
         if (!hurt.length || e.amount < 1) return;
         if (hurt.length === 1) return this.push({ t: "stress", hero: hurt[0].id, n: -e.amount });
-        return this.ask(chooser, `Recover stress (${e.amount} left)`, [...hurt.flatMap((h) => Array.from({ length: Math.min(h.stress, e.amount) }, (_, i) => ({ label: `${h.name}: ${i + 1}`, tasks: [{ t: "stress", hero: h.id, n: -(i + 1) } as Task, again({ ...e, amount: e.amount - i - 1 })] }))), { label: "Done", tasks: [] }]);
+        return this.ask(chooser, `Who recovers stress? You can share out ${e.amount}.`, [...hurt.flatMap((h) => Array.from({ length: Math.min(h.stress, e.amount) }, (_, i) => ({ label: `${h.name}: ${i + 1}`, tasks: [{ t: "stress", hero: h.id, n: -(i + 1) } as Task, again({ ...e, amount: e.amount - i - 1 })] }))), { label: "Done", tasks: [] }]);
       }
       case "returnCards": {
         const [h, ...rest] = this.who(e.who, ctx);
@@ -928,12 +939,12 @@ class Engine {
         if (!kinds.length) return this.log(`${h.name} has no card to remove.`);
         const out = (c: CardInst) => { this.take(h.discard.includes(c) ? h.discard : h.hand, c.uid); this.log(`${h.name} removes ${cardDef(this.p, c.card).name} from the game.`); };
         if (kinds.length === 1) return out(kinds[0]);
-        return this.ask(h.id, "Remove one card from the game", kinds.map((c) => ({ label: `${cardDef(this.p, c.card).name}${h.discard.includes(c) ? " (used)" : ""}`, tasks: [{ t: "effect", effect: { do: "removeCard", ability: cardDef(this.p, c.card).ability! }, ctx }] })));
+        return this.ask(h.id, "Which card do you lose for the rest of the battle?", kinds.map((c) => ({ label: `${cardDef(this.p, c.card).name}${h.discard.includes(c) ? " (used)" : ""}`, tasks: [{ t: "effect", effect: { do: "removeCard", ability: cardDef(this.p, c.card).ability! }, ctx }] })));
       }
       case "discardFor": {
         const h = this.hero(hero), hand = [...new Map(handOf(s, h).map((c) => [c.card, c])).values()];
         if (!hand.length) return;
-        return this.ask(h.id, "Discard a card for this?", [...hand.map((c) => ({ label: cardDef(this.p, c.card).name, tasks: [inner({ do: "discardExtra", effects: e.effects, uid: c.uid, more: (e.most ?? 99) - 1 }, ctx)] })), { label: "No", tasks: [] }]);
+        return this.ask(h.id, `Use an ability card to add to this effect?${this.what(e.effects[0], { ...ctx, step: undefined }) ? ` Each card: ${this.what(e.effects[0], { ...ctx, step: undefined })}.` : ""}`, [...hand.map((c) => ({ label: cardDef(this.p, c.card).name, tasks: [inner({ do: "discardExtra", effects: e.effects, uid: c.uid, more: (e.most ?? 99) - 1 }, ctx)] })), { label: "No", tasks: [] }]);
       }
       case "drawEquipment":
         for (const h of this.who(e.who, ctx)) for (let i = 0; i < e.amount; i++) {
@@ -948,12 +959,12 @@ class Engine {
         this.push(...rest.map((x) => again({ ...e, who: "self" }, { ...ctx, hero: x.id })));
         const drawn = s.secret.equipment.splice(-e.from);
         if (!drawn.length) return this.log("The equipment deck is empty.");
-        return this.ask(h.id, "Keep one; the others are discarded", drawn.map((card) => ({ label: `${cardDef(this.p, card).name}: ${cardDef(this.p, card).text}`, tasks: [{ t: "gain", hero: h.id, card }] })));
+        return this.ask(h.id, `Which equipment card does ${h.name} keep? The others are discarded.`, drawn.map((card) => ({ label: `${cardDef(this.p, card).name}: ${cardDef(this.p, card).text}`, tasks: [{ t: "gain", hero: h.id, card }] })));
       }
       case "gainHonor": {
         const inPlay = [...(s.honor ?? []), ...(s.honorDiscard ?? [])].map((c) => c.card), left = (this.p.honor ?? []).filter((c) => !inPlay.includes(c.id));
         if (!left.length || e.amount < 1) return this.log("Every honor card is in play.");
-        return this.ask(hero, "Put an honor card into play", left.map((c) => ({ label: `${c.name} (${c.ability.toUpperCase()})`, tasks: [inner({ do: "takeHonor", more: e.amount - 1, card: c.id }, ctx)] })));
+        return this.ask(hero, `Which honor card does your team get?${more(e.amount)}`, left.map((c) => ({ label: `${c.name} (${c.ability.toUpperCase()})`, tasks: [inner({ do: "takeHonor", more: e.amount - 1, card: c.id }, ctx)] })));
       }
       case "moveSilently": s.turn.noLeaveStress = true; if (!e.stops) s.turn.silent = true; return;
       case "remoteEncounter": s.turn.remote = true; return this.log("Encounters work on any tile without a champion this turn.");
@@ -967,7 +978,7 @@ class Engine {
           for (const c of commandersOn(this.p, s, h.tile, "alliance")) if (!c.ready && byId(this.p.commanders, c.id).refresh?.ability === e.ability) add(`Refresh ${byId(this.p.commanders, c.id).name}`, [again({ do: "commander", side: "alliance", set: "ready", where: "here" })]);
         }
         need(options.length, `There is no ${e.ability.toUpperCase()} conflict or encounter on this tile.`);
-        return options.length === 1 ? this.push(...options[0].tasks) : this.ask(hero, "Which one succeeds?", options);
+        return options.length === 1 ? this.push(...options[0].tasks) : this.ask(hero, "Which one automatically succeeds?", options);
       }
       case "gainActions": s.turn.actions = Math.max(0, s.turn.actions + e.amount); return;
       case "moveHero": for (const h of this.who(e.who, ctx)) { h.tile = e.tile; this.log(`${h.name} moves to ${this.tileName(e.tile)}.`); } return;
@@ -978,7 +989,7 @@ class Engine {
         this.push(...rest.map((x) => again({ ...e, who: "self" }, { ...ctx, hero: x.id })));
         if (h === currentHero(s) && s.turn.stopped) return this.log(`${h.name} can't move again this turn.`);
         const left = e.amount ?? 1, stress = leaveStress(this.p, s, h.tile);
-        return this.ask(h.id, `${left > 1 ? `Move up to ${left} tiles` : "Move one tile"}${stress ? ` (${stress} stress to leave)` : ""}`, [...adjacent(this.p, s, h.tile).filter((t) => !blocked(this.p, s, h.tile, t)).map((tile) => ({
+        return this.ask(h.id, `Where does ${h.name} move?${left > 1 ? ` You can move up to ${left} tiles, one at a time.` : ""}${stress ? ` Leaving this tile costs ${stress} stress.` : ""}`, [...adjacent(this.p, s, h.tile).filter((t) => !blocked(this.p, s, h.tile, t)).map((tile) => ({
           label: this.tileName(tile), tile,
           tasks: [inner({ do: "walk", tile, stress }, { ...ctx, hero: h.id }), ...(left > 1 ? [again({ ...e, who: "self", amount: left - 1 }, { ...ctx, hero: h.id })] : [])],
         })), ...((e.amount ?? 1) > 1 ? [{ label: "Stop here", tasks: [] }] : [])]);
@@ -1000,7 +1011,7 @@ class Engine {
         const r = s.roll;
         if (!r?.open || e.amount < 1) return;
         const kinds = [...new Set(r.faces)];
-        return this.ask(hero, `Change a die (${e.amount} left)`, [...kinds.flatMap((from) => e.to.filter((to) => to !== from).map((to) => ({
+        return this.ask(hero, `Which die do you change?${more(e.amount)}`, [...kinds.flatMap((from) => e.to.filter((to) => to !== from).map((to) => ({
           label: `${FACE_NAME[from]} to ${FACE_NAME[to]}`,
           tasks: [inner({ do: "oneDie", from, to }, ctx), ...(e.amount > 1 ? [again({ ...e, amount: e.amount - 1 })] : [])],
         }))), { label: "Leave them", tasks: [] }]);
@@ -1015,7 +1026,7 @@ class Engine {
       // ---- map
       case "champion": {
         const spot = e.tile;
-        if (typeof spot === "object" || spot === "nearActive" || spot === "nearAny") return this.atChampionSpot(spot, ctx, chooser, (tile) => again({ ...e, tile }));
+        if (typeof spot === "object" || spot === "nearActive" || spot === "nearAny") return this.atChampionSpot(spot, ctx, chooser, (tile) => again({ ...e, tile }), this.what(e, ctx));
         const at = this.place(spot, ctx), t = tileOf(s, at), pool = this.p.champions;
         if (e.champion === null) { t.champions = []; return this.log(`No champions remain at ${this.tileName(at)}.`); }
         if (e.champion === "random" && !pool.length) return this.log("There are no champions to add.");
@@ -1026,7 +1037,7 @@ class Engine {
       }
       case "moveChampion": {
         const spot = e.tile;
-        if (typeof spot === "object" || spot === "nearActive" || spot === "nearAny") return this.atChampionSpot(spot, ctx, chooser, (tile) => again({ ...e, tile }));
+        if (typeof spot === "object" || spot === "nearActive" || spot === "nearAny") return this.atChampionSpot(spot, ctx, chooser, (tile) => again({ ...e, tile }), this.what(e, ctx));
         const from = s.tiles.find((t) => t.champions.includes(e.champion)), at = this.place(spot, ctx);
         if (!from) return;
         from.champions.splice(from.champions.indexOf(e.champion), 1);
@@ -1037,7 +1048,7 @@ class Engine {
         const at = e.at ?? ctx.tile ?? this.hero(hero).tile;
         const found = s.tiles.filter((t) => e.anywhere || t.id === at).flatMap((t) => [...new Set(t.champions)].map((id) => ({ t, id }))).filter((x) => (!e.champion || x.id === e.champion) && (!e.difficulty || byId(this.p.champions, x.id).difficulty === e.difficulty));
         if (!found.length) return this.log("There is no such champion.");
-        if (found.length > 1) return this.ask(hero, "Defeat which champion?", found.map(({ t, id }) => ({ label: `${byId(this.p.champions, id).name}${e.anywhere ? `, ${this.tileName(t.id)}` : ""}`, tasks: [again({ do: "defeatChampion", champion: id, at: t.id, ...(e.stress ? { stress: true } : {}) })] })));
+        if (found.length > 1) return this.ask(hero, "Which champion is defeated?", found.map(({ t, id }) => ({ label: `${byId(this.p.champions, id).name}${e.anywhere ? `, ${this.tileName(t.id)}` : ""}`, tasks: [again({ do: "defeatChampion", champion: id, at: t.id, ...(e.stress ? { stress: true } : {}) })] })));
         return this.push(...(e.stress ? [{ t: "stress", hero, n: byId(this.p.champions, found[0].id).difficulty } as Task] : []), ...this.defeat(found[0].t, found[0].id, { ...ctx, hero }));
       }
       case "warEngine": tileOf(s, e.tile).warEngine = e.engine; return this.log(e.engine ? `${byId(this.p.warEngines ?? [], e.engine).name} is now at ${this.tileName(e.tile)}.` : `The war engine at ${this.tileName(e.tile)} is gone.`);
@@ -1080,7 +1091,7 @@ class Engine {
         // The scenario always ends once its final key moment has been read.
         return this.push(...this.effects(k?.effects ?? [], ctx), ...(k && s.keyMoment === all.length ? [again({ do: "end" })] : []));
       }
-      case "choose": return this.ask(chooser, e.prompt, e.options.map((o) => ({ label: o.label, tasks: this.effects(o.effects, ctx) })));
+      case "choose": return this.ask(chooser, e.prompt === "Choose one" && ctx.source?.kind === "card" ? `${ctx.source.title}: Choose one` : e.prompt, e.options.map((o) => ({ label: o.label, tasks: this.effects(o.effects, ctx) })));
       case "if": return this.push(...this.effects(test(this.p, s, e.when, { hero, tile: ctx.tile ?? (ctx.by ? s.activeFlank : this.hero(hero).tile) }) ? e.then : e.else ?? [], ctx));
       case "log": return this.log(e.text);
       case "end": return e.result ? this.end(e.result, e.text ?? "") : this.finish();
@@ -1129,13 +1140,13 @@ class Engine {
   }
   private diceNow(note: string) { this.showDice(`Dice are now: ${this.s.roll!.faces.map((f: Face) => FACE_NAME[f]).join(", ") || "None left"}.`, note); }
 
-  private atChampionSpot(spot: ChampionSpot, ctx: Ctx, chooser: string, one: (tile: string) => Task) {
+  private atChampionSpot(spot: ChampionSpot, ctx: Ctx, chooser: string, one: (tile: string) => Task, why: string) {
     const s = this.s;
     if (typeof spot === "object") return this.push(...tagged(this.p, s, spot.tag).map(one));
     const flanks = spot === "nearActive" ? [s.activeFlank] : s.tiles.filter((t) => t.lines).map((t) => t.id);
     const ids = [...new Set(flanks.flatMap((f) => adjacent(this.p, s, f)))].filter((id) => !tileOf(s, id).lines);
     if (ids.length < 2) return this.push(...ids.map(one));
-    this.ask(chooser, "Choose a tile", ids.map((id) => ({ label: this.tileName(id), tile: id, tasks: [one(id)] })));
+    this.ask(chooser, `${why}: Which tile?`, ids.map((id) => ({ label: this.tileName(id), tile: id, tasks: [one(id)] })));
   }
 
   /** Puts a hero on another tile. This isn't a move, so stop tiles and champions don't matter. */
@@ -1144,7 +1155,7 @@ class Engine {
     if (e.who === "other") {
       const others = s.heroes.filter((h) => h !== me && h.tile !== here);
       if (!others.length) return this.log("There is no other hero to place.");
-      return this.ask(hero, "Place which hero?", others.map((h) => ({ label: h.name, tasks: [{ t: "effect", effect: { do: "moveHero", who: "self", tile: here }, ctx: { ...ctx, hero: h.id } } as Task] })));
+      return this.ask(hero, `Which hero joins you at ${this.tileName(here)}?`, others.map((h) => ({ label: h.name, tasks: [{ t: "effect", effect: { do: "moveHero", who: "self", tile: here }, ctx: { ...ctx, hero: h.id } } as Task] })));
     }
     const near = e.within ? within(this.p, s, me.tile, e.within) : s.tiles.map((t) => t.id).filter((id) => id !== me.tile);
     const ids = e.to === "here" ? [here] : near.filter((id) => { const t = tileOf(s, id), battle = !!t.lines; return e.to === "any" || (e.to === "battle" ? battle : e.to === "wilderness" ? t.wilderness : battle && t.wilderness); });
@@ -1153,7 +1164,7 @@ class Engine {
     const friends = e.bring ? this.heroesOn(me.tile).filter((h) => h !== me) : [];
     const then = (id: string) => this.effects(e.then ?? [], { ...ctx, tile: id });
     if (ids.length === 1 && !friends.length) return this.push(go(ids[0], me), ...then(ids[0]));
-    this.ask(hero, "Place your hero where?", ids.map((id) => ({ label: this.tileName(id), tile: id, tasks: [
+    this.ask(hero, `Which tile does ${me.name} go to?`, ids.map((id) => ({ label: this.tileName(id), tile: id, tasks: [
       ...(friends.length ? [{ t: "effect", effect: { do: "choose", by: "heroes", prompt: "Who comes along?", options: [...friends.map((h) => ({ label: h.name, effects: [{ do: "bring", hero: h.id, tile: id } as unknown as Effect] })), { label: "Nobody", effects: [] }] }, ctx } as Task] : []),
       go(id, me), ...then(id),
     ] })));
@@ -1173,7 +1184,7 @@ class Engine {
     const again = (x: Partial<LineEffect>, c: Ctx = ctx): Task => ({ t: "effect", effect: { ...e, ...x } as Effect, ctx: c });
     if (!here) {
       const useful = choose ? ids.filter((id) => this.useful(e, id)) : ids;
-      return this.atSpots(e.where, ctx, chooser, useful, !!choose, (tile) => [again({ where: { tile } })], "There are no units here to affect.");
+      return this.atSpots(e.where, ctx, chooser, useful, !!choose, (tile) => [again({ where: { tile } })], "There are no units here to affect.", this.what(e, ctx));
     }
     const tile = ids[0];
     if (!tile) return this.log("There are no units here to affect.");
@@ -1194,7 +1205,7 @@ class Engine {
       const go = (line: Line) => [again({ line, ...(one ? { amount: one } : {}) } as Partial<LineEffect>)];
       if (!list.length) return this.log("No line can be affected.");
       if (list.length === 1) return this.push(...go(list[0]));
-      return this.ask(chooser, `${EFFECT_NAMES[e.do]}: Choose a line (${this.side(e.side)}, ${this.tileName(tile)})`, list.map((line) => ({ label: LINE_NAME[line], tasks: go(line) })));
+      return this.ask(chooser, `${this.what(one ? { ...e, amount: one } as Effect : e, ctx)}: Which ${this.side(e.side)} line at ${this.tileName(tile)}?`, list.map((line) => ({ label: LINE_NAME[line], note: this.lineNote(at(line)), tasks: go(line) })));
     };
     switch (e.line) {
       case "all": return this.push(...LINES.filter((l) => this.allowed(e, at(l))).map((line) => again({ line })));
@@ -1211,7 +1222,7 @@ class Engine {
       case "most": case "mostReady": case "mostShaken": case "mostBare": { const k = e.line, top = Math.max(...fits.map((l) => count(l, k))); return askLine(fits.filter((l) => count(l, k) === top)); }
       case "choose2": {
         if (fits.length < 3) return fits.length ? this.push(...fits.map((line) => again({ line }))) : this.log("No line can be affected.");
-        return this.ask(chooser, `${EFFECT_NAMES[e.do]}: Choose two lines (${this.side(e.side)}, ${this.tileName(tile)})`, fits.flatMap((a, i) => fits.slice(i + 1).map((b) => ({ label: `${LINE_NAME[a]} and ${LINE_NAME[b]}`, tasks: [again({ line: a }), again({ line: b })] }))));
+        return this.ask(chooser, `${this.what(e, ctx)}: Which two ${this.side(e.side)} lines at ${this.tileName(tile)}?`, fits.flatMap((a, i) => fits.slice(i + 1).map((b) => ({ label: `${LINE_NAME[a]} and ${LINE_NAME[b]}`, tasks: [again({ line: a }), again({ line: b })] }))));
       }
       case "any": {
         if (!fits.length) return this.log("There are no units here to affect.");
@@ -1222,9 +1233,9 @@ class Engine {
         for (const l of fits) ways = ways.flatMap((w) => { const left = total - w.reduce((a, b) => a + b, 0); return Array.from({ length: Math.min(left, room(l)) + 1 }, (_, k) => [...w, k]); });
         if (total === 1) return askLine(fits.filter((l) => room(l) > 0), sign);
         ways = ways.filter((w) => w.reduce((a, b) => a + b, 0) === total).reverse().sort((a, b) => Math.max(...b) - Math.max(...a));
-        const text = `${EFFECT_NAMES[e.do]}: Divide ${total} between lines (${this.side(e.side)}, ${this.tileName(tile)})`;
+        const text = `${this.what({ ...e, amount: sign * total } as Effect, ctx)}: How do you share them between the ${this.side(e.side)} lines at ${this.tileName(tile)}?`;
         if (ways.length <= 10) return this.ask(chooser, text, ways.map((w) => ({ label: w.map((k, i) => (k ? `${k} ${LINE_NAME[fits[i]]}` : "")).filter(Boolean).join(", "), tasks: w.flatMap((k, i) => (k ? [again({ line: fits[i], amount: sign * k } as Partial<LineEffect>)] : [])) })));
-        return this.ask(chooser, `${text}, one at a time`, fits.map((line) => ({ label: LINE_NAME[line], tasks: [again({ line, amount: sign } as Partial<LineEffect>), again({ amount: sign * (total - 1) } as Partial<LineEffect>)] })));
+        return this.ask(chooser, `${text} Choose one line at a time.`, fits.map((line) => ({ label: LINE_NAME[line], note: this.lineNote(at(line)), tasks: [again({ line, amount: sign } as Partial<LineEffect>), again({ amount: sign * (total - 1) } as Partial<LineEffect>)] })));
       }
     }
     this.onLine(e, n, { tile, side: e.side, line: e.line }, ctx, chooser);
@@ -1268,7 +1279,7 @@ class Engine {
         if (n > 1) this.push({ t: "effect", effect: { ...e, amount: n - 1 }, ctx });
         const task = (block: number): Task => ({ t: "burn", target: t, block });
         if (free.length === 1) return this.push(task(free[0].block));
-        return this.ask(chooser, `Where does the fire go? (${this.lineName(t)})`, free.map((b) => ({ label: `The ${this.blockName(b.block)}: ${tally(b.units, "unit")} there`, tasks: [task(b.block)] })));
+        return this.ask(chooser, `Which half of the ${this.side(t.side)} ${LINE_NAME[t.line]} line at ${this.tileName(t.tile)} burns? Units there are removed.`, free.map((b) => ({ label: `The ${this.blockName(b.block)}: ${tally(b.units, "unit")} there`, tasks: [task(b.block)] })));
       }
     }
   }
@@ -1280,6 +1291,43 @@ class Engine {
     const list = (LINES as readonly string[]).includes(e.line) ? [e.line as Line] : LINES;
     return list.some((line) => { const l = this.line({ tile, side: e.side, line }); return this.allowed(e, l) && affects(e, this.s.rules, l); });
   }
+
+  /** What an effect does, to open a question with. Empty if there is nothing useful to say. */
+  private what(e: Effect | undefined, ctx: Ctx): string {
+    if (ctx.step) return ctx.step;
+    if (!e) return "";
+    const S = "side" in e && e.side ? this.side(e.side) : "", raw = "amount" in e ? e.amount : undefined;
+    const n = typeof raw === "number" ? raw : raw === undefined || raw === "halfStress" || this.varies(raw) ? null : this.amount(raw, ctx);
+    const some = (one: string, many = `${one}s`) => (n === null ? many : Math.abs(n) >= 20 ? `all ${many}` : tally(Math.abs(n), one, many));
+    switch (e.do) {
+      case "hit": return `Apply ${some("hit")}`;
+      case "roll": return "Attack";
+      case "addUnits": return `Add ${some(`${e.shaken ? "shaken " : ""}${S} unit`)}`;
+      case "removeUnits": return `Remove ${some(`${S} unit`)}`;
+      case "shakeUnits": return `Shake ${some(`${S} unit`)}`;
+      case "refreshUnits": return `Refresh ${some(`${S} unit`)}`;
+      case "ignoreShaken": return `Ignore shaken ${S} units`;
+      case "token": return `${n !== null && n < 0 ? "Remove" : "Place"} ${some(`${S} ${e.token}${e.token === "barricade" ? "" : " token"}`)}`;
+      case "stress": return n !== null && n < 0 ? `Recover ${-n} stress` : `Take ${n ?? ""} stress`.replace("  ", " ");
+      case "drawEquipment": return `Draw ${some("equipment card")}`;
+      case "pickEquipment": return `Look at ${e.from} equipment cards and keep one`;
+      case "returnCards": return `Take back up to ${some("used card")}`;
+      case "step": return `Move up to ${tally(e.amount ?? 1, "tile")}`;
+      case "moveHero": return `Go to ${this.tileName(e.tile)}`;
+      case "commander": return `${e.set === "ready" ? "Refresh" : "Shake"} ${an(S)} commander`;
+      case "commandPower": return `Use ${an(S)} commander's power`;
+      case "champion": return e.champion === null ? "Remove champions" : `${e.champion === "random" ? "A random champion" : byId(this.p.champions, e.champion).name} appears`;
+      case "moveChampion": return `${byId(this.p.champions, e.champion).name} moves`;
+      case "at": return this.what(e.effects[0], ctx);
+      default: return "";
+    }
+  }
+  private lineNote(l: LineState) { return [`${l.ready} ready`, l.shaken && `${l.shaken} shaken`, l.barricade && tally(l.barricade, "barricade"), l.tactic && tally(l.tactic, "tactic token"), l.fire && "on fire"].filter(Boolean).join(", "); }
+  private flankNote(id: string) {
+    const n = (side: Side) => LINES.reduce((k, l) => k + units(this.line({ tile: id, side, line: l })), 0);
+    return `${this.side("alliance")} ${tally(n("alliance"), "unit")}, ${this.side("enemy")} ${tally(n("enemy"), "unit")}${id === this.s.activeFlank ? ". Active flank" : ""}`;
+  }
+  private heroNote(h: Hero) { return `${this.tileName(h.tile)}, ${h.stress} of ${this.s.rules.maxStress} stress${h.equipment.length ? `, ${tally(h.equipment.length, "equipment card")}` : ""}`; }
 
   /** The enemy decides for its own cards, and for the parts of event cards that favor it. */
   private enemyDecides(e: Effect, ctx: Ctx): boolean {
@@ -1343,9 +1391,9 @@ type Internal =
 const inner = (x: Internal, ctx: Ctx): Task => ({ t: "effect", effect: x as unknown as Effect, ctx });
 
 const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
-const EFFECT_NAMES: Partial<Record<Effect["do"], string>> = {
-  hit: "Hits", roll: "Attack", addUnits: "Add units", refreshUnits: "Refresh units", shakeUnits: "Shake units", removeUnits: "Remove units", ignoreShaken: "Ignore shaken units", token: "Place tokens",
-};
+const an = (name: string) => `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
+/** For questions that are asked again until an amount runs out. */
+const more = (n: number) => (n > 1 ? ` You can do this up to ${n} times.` : "");
 /** Whether an effect would change this line. */
 function affects(e: LineEffect, r: GameState["rules"], l: LineState): boolean {
   const less = "amount" in e && typeof e.amount === "number" && e.amount < 0;
