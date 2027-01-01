@@ -1,7 +1,8 @@
 // The stage sits over the board. It plays what just happened, one step at a time, then asks the next question.
 import type { Beat, Hero, PublicState } from "../engine/types";
-import { handOf, cardDef, ENEMY, FACE_NAME, LINE_NAME, byId, tally, playable, tileDef } from "../engine/rules";
-import { btn, cardButton, powerButton, selected, toggle } from "./cards";
+import { handOf, cardDef, ENEMY, FACE_NAME, LINE_NAME, byId, tally, playable, tileDef, tileOf } from "../engine/rules";
+import { suggest } from "../engine/lines";
+import { btn, cardButton, lineSpaces, powerButton, selected, toggle } from "./cards";
 import { h } from "./dom";
 import { LINE_ICON, abilityClass, faceIcons, icon, type IconName } from "./icons";
 import { nameOf, sideName, ui, type View } from "./view";
@@ -139,27 +140,36 @@ export function draw(v: View | null = view) {
     q && s.back && (s.back === ENEMY ? v.enemy : v.mine.some((x) => x.id === s.back)) && btn("Back", () => v.act(s.back!, { type: "back" }), { "data-key": "back" }),
     q && scene && btn(ui.boardFirst ? "Show the card or dice" : "Look at the board", () => { ui.boardFirst = !ui.boardFirst; v.render(); }, { class: "quiet" })));
 }
-/** What the team takes into the next battle. The host picks the medal for a win. */
+/** What the team takes into the next battle. */
 function reward(v: View) {
-  const { p, s, lobby } = v, o = s.over!, got = o.reputation && p.honor?.find((c) => c.id === o.reputation);
-  const medals = (p.honor ?? []).filter((c) => c.kind === "medal");
-  return [
-    got && h("p", {}, `Your team earns the honor card ${got.name}.`),
-    o.result === "loss" && h("p", {}, "In the next battle, your team starts with 2 equipment cards and 2 tactic tokens."),
-    o.result === "win" && medals.length > 0 && (lobby.campaign.medal ? h("p", {}, `Medal: ${p.honor?.find((c) => c.id === lobby.campaign.medal)?.name}.`)
-      : lobby.host === v.you ? [h("p", {}, "Choose a medal for your team."), h("div", { class: "row center" }, medals.map((c) => btn(`${c.name} (${c.ability.toUpperCase()})`, () => v.send({ t: "medal", id: c.id }))))] : h("p", { class: "muted" }, "The host chooses a medal.")),
-  ];
+  const { p, s } = v, o = s.over!, got = o.reputation && p.honor?.find((c) => c.id === o.reputation);
+  return [got && h("p", {}, `Your team earns the honor card ${got.name}.`), o.result === "loss" && h("p", {}, "In the next battle, your team starts with 2 equipment cards and 2 tactic tokens.")];
 }
 export const stageNodes = () => [stage, live];
 
 // ---------- Questions ----------
+/** One line of the board, left to right. Empty spaces can be picked for new units. */
+function spacePicker(v: View, who: string, q: Extract<NonNullable<PublicState["prompt"]>, { kind: "units" }>) {
+  const { p, s, act } = v, { side, line, tile } = q.target, l = tileOf(s, tile).lines![side][line], n = q.ready + q.shaken;
+  const chosen = ui.spaces ??= n > 1 ? suggest(s.rules, l, n) : [];
+  const what = [q.ready && `${q.ready} ready`, q.shaken && `${q.shaken} shaken`].filter(Boolean).join(" and ");
+  const go = () => act(who, { type: "placeUnits", spaces: [...chosen].sort((a, b) => a - b) });
+  const click = (i: number) => {
+    if (n === 1) { ui.spaces = [i]; return act(who, { type: "placeUnits", spaces: [i] }); }
+    ui.spaces = chosen.includes(i) ? chosen.filter((x) => x !== i) : [...chosen, i].slice(-n); // one more than allowed replaces the first
+    v.render();
+  };
+  return [h("p", {}, `Where do the new ${sideName(p, side)} ${LINE_NAME[line]} units stand at ${tileDef(p, s, tile).name}? Place ${what}. Fire burns one half of a line.`),
+    lineSpaces(s.rules, l, side, line, (i, k) => ({ disabled: k !== "", chosen: chosen.includes(i), onclick: () => click(i), key: `space${i}` })),
+    n > 1 && btn(`Place ${n} units`, go, { class: "main", disabled: chosen.length !== n, "data-key": "place-units" })];
+}
 function promptView(v: View) {
   const { p, s, act } = v, q = s.prompt!;
   const heroes = v.mine.filter((x) => q.heroes.includes(x.id));
   const enemy = v.enemy && q.heroes.includes(ENEMY);
   if (!heroes.length && !enemy) return h("p", { class: "muted" }, `Waiting for ${q.heroes.map((id) => nameOf(v, id)).join(", ")}.`);
   const pick = (who: string) => q.kind === "choose" && [h("p", {}, q.text + (q.options.some((o) => o.tile) ? " (or click it on the board)" : "")), h("div", { class: "row" }, q.options.map((o, i) => btn(o.label, () => act(who, { type: "choose", option: i }))))];
-  if (enemy) return h("div", { class: "stack" }, h("h3", { class: "enemy-text" }, `${nameOf(v, ENEMY)}: You decide`), pick(ENEMY));
+  if (enemy) return h("div", { class: "stack" }, h("h3", { class: "enemy-text" }, `${nameOf(v, ENEMY)}: You decide`), q.kind === "units" ? spacePicker(v, ENEMY, q) : pick(ENEMY));
   const body = (x: Hero) => {
     switch (q.kind) {
       case "response": {
@@ -176,6 +186,7 @@ function promptView(v: View) {
       case "dice": return [h("p", {}, `Select up to ${q.max} dice.`), btn(`${q.ignore ? "Ignore" : "Reroll"} ${ui.dice.size}`, () => act(x.id, { type: "pickDice", dice: [...ui.dice] }), { class: "main", disabled: ui.dice.size > q.max })];
       case "returnCards": return [h("p", {}, `Return up to ${tally(q.max, "used card")} to your hand.`), h("div", { class: "choices" }, x.discard.filter((c) => !q.not || cardDef(p, c.card).ability !== q.not).map((c) => cardButton(p, c, () => toggle(v, ui.cards, c.uid), selected(c.uid)))),
         btn(`Return ${ui.cards.size}`, () => act(x.id, { type: "pickCards", cards: [...ui.cards] }), { class: "main", disabled: ui.cards.size > q.max })];
+      case "units": return spacePicker(v, x.id, q);
       case "choose": return pick(x.id);
     }
   };

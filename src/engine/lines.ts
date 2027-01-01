@@ -51,10 +51,27 @@ const change = (a: Slot[], n: number, map: [Slot, Slot][]): number => {
 };
 
 export const settle = (r: RuleSet, l: LineState): LineState => { l.barricade = Math.min(l.barricade, l.ready + l.shaken); edit(r, l, () => 0); return l; };
-export const addUnits = (r: RuleSet, l: LineState, n: number, kind: "r" | "s" = "r") => edit(r, l, (a) => {
-  let done = 0;
-  for (let i = nextSpace(r, a); done < n && i >= 0; i = nextSpace(r, a)) { a[i] = kind; done++; }
-  return done;
+/** Spaces a unit could go to. */
+export const freeSpaces = (r: RuleSet, l: LineState): number[] => slotsOf(r, l).flatMap((x, i) => (x === "" ? [i] : []));
+/** Where n units would go by default: spread over both halves. */
+export const suggest = (r: RuleSet, l: LineState, n: number): number[] => {
+  const a = slotsOf(r, l), out: number[] = [];
+  for (let i = nextSpace(r, a); out.length < n && i >= 0; i = nextSpace(r, a)) { a[i] = "r"; out.push(i); }
+  return out.sort((x, y) => x - y);
+};
+/** Puts units on the given empty spaces, ready ones first. */
+export const put = (r: RuleSet, l: LineState, at: number[], ready: number) => edit(r, l, (a) => at.forEach((i, k) => { a[i] = k < ready ? "r" : "s"; }));
+export const BRUSHES = ["ready", "shaken", "barricade", "fire", "clear"] as const;
+export type Brush = (typeof BRUSHES)[number];
+/** Changes one space by hand, as the editor does. Using a brush on a space that already has it clears the space. */
+export const paint = (r: RuleSet, l: LineState, i: number, brush: Brush) => edit(r, l, (a) => {
+  const was = a[i], block = spaces(r, blockOf(r, i));
+  if (was === "f") for (const k of block) a[k] = "";
+  if (brush === "fire") { if (was !== "f") for (const k of block) a[k] = "f"; return; }
+  if (brush === "clear") { a[i] = ""; return; }
+  const on = a[i] === "R" || a[i] === "S", shaken = a[i] === "s" || a[i] === "S";
+  if (brush === "barricade") a[i] = on ? (shaken ? "s" : "r") : shaken ? "S" : "R";
+  else { const next: Slot = brush === "ready" ? (on ? "R" : "r") : on ? "S" : "s"; a[i] = a[i] === next ? "" : next; }
 });
 export const refresh = (r: RuleSet, l: LineState, n: number) => edit(r, l, (a) => change(a, n, [["s", "r"], ["S", "R"]]));
 /** Cards can't shake a unit on a barricade. */

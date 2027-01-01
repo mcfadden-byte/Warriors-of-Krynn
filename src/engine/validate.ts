@@ -106,7 +106,7 @@ const card = { id, name: str, text: str, timing: one(TIMINGS), "only?": one(["ch
 const index: Check = (v, at, c) => { if (typeof v !== "string" || !/^[A-Z]?\d{1,3}$/.test(v)) err(c, at, "must be a card number such as 12, C7 or W3"); };
 const small = int(0, 20);
 const setup: Check = (v, at, c) => {
-  const l = obj({ "ready?": small, "shaken?": small, "barricade?": small, "tactic?": small, "fire?": small });
+  const l = obj({ "ready?": small, "shaken?": small, "barricade?": small, "tactic?": small, "fire?": small, "slots?": list(one(["", "r", "s", "R", "S", "f"]), 0, 20) });
   obj({ "infantry?": l, "missile?": l, "mounted?": l })(v, at, c);
 };
 const scenario = obj({

@@ -36,7 +36,7 @@ Each scenario has `tiles` and `paths`.
 - `terrain` sets the color: `field`, `forest`, `rock`, `water`, `road` or `ruin`.
 - Touching pieces are not connected automatically. Only `paths` decide where heroes can move, and the board marks each one: chevrons for roads, dots for the rest.
 - `kind` is `battle` or `adventure`.
-- A battle tile's `battle` section holds each side's starting units, its commanders, and `neighbors`: the flanks its victors can move to.
+- A battle tile's `battle` section holds each side's starting units (`slots` can list where each stands, such as `["r", "R", "", "", "s", ""]`: ready, ready on a barricade, shaken; `f` is fire), its commanders, and `neighbors`: the flanks its victors can move to.
 - Adventure tiles can have a `power`, `objectives` and a `champion`. `"stop": true` ends movement there.
 - An objective is a `conflict` (dice against `difficulty`) or an `examine` (costs `difficulty` actions). `requires` hides it until a condition is met.
 - Paths join `a` and `b`. `"road": true` allows travel along any distance of connected road for 1 action. `"enemySide": true` marks a path on the enemy half of a battle tile: heroes can enter that way but not leave.
@@ -60,7 +60,7 @@ Each scenario has `tiles` and `paths`.
 
 ## Honor cards
 
-`honor` holds Medals and Reputation cards. They look like ability cards, with a `kind` of `medal` or `reputation`, the whole team shares them, and each works once per battle. A scenario's `reputation` is the card earned for a win or a hold; a win also earns a medal the host picks. `honor` in a scenario lists cards in play from the start, and an id can repeat for more copies.
+`honor` holds Medals and Reputation cards. They look like ability cards, with a `kind` of `medal` or `reputation`, the whole team shares them, and each works once per battle. A scenario's `reputation` is the card earned for a win or a hold, kept for later battles in the same room. `honor` in a scenario lists cards in play from the start, and an id can repeat for more copies.
 
 ## Starting cards and equipment
 

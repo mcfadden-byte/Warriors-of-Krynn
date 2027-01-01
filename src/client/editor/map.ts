@@ -1,7 +1,9 @@
 // The map: drag, turn, snap and connect tiles, with an inspector for whatever is selected.
-import { LINES, SIDES, TERRAINS, type PublicState, type TileDef } from "../../engine/types";
+import { LINES, TERRAINS, type Line, type LineState, type PublicState, type Side, type TileDef } from "../../engine/types";
 import { initialTiles } from "../../engine/engine";
 import { LINE_NAME, championsOf, rulesFor, startTiles } from "../../engine/rules";
+import { BRUSHES, paint, type Brush } from "../../engine/lines";
+import { counter, lineSpaces } from "../cards";
 import { UNIT_X, UNIT_Y, board, center, corners, type Pt } from "../board";
 import { h, svg, type Child } from "../dom";
 import { cardText, choices, condition, effectList, sideName } from "./effects";
@@ -149,6 +151,26 @@ function removeTile(t: TileDef) {
 }
 export function setStarts(ids: string[]) { scenario().start = ids.length === 1 ? ids[0] : ids; }
 
+// ---------- Units ----------
+const BRUSH: Record<Brush, string> = { ready: "Ready", shaken: "Shaken", barricade: "Barricade", fire: "Fire", clear: "Clear" };
+let brush: Brush = "ready";
+/** Every line of a flank, space by space, as on the board. */
+function unitBoard(t: TileDef): Child {
+  const r = rulesFor(store.pack, scenario()), state = initialTiles(scenario(), r).find((x) => x.id === t.id)!.lines!;
+  const save = (side: Side, line: Line, l: LineState) => {
+    const all = t.battle![side], n = { ready: l.ready, shaken: l.shaken, barricade: l.barricade, tactic: l.tactic, fire: l.fire };
+    if (Object.values(n).some(Boolean)) all[line] = { ...Object.fromEntries(Object.entries(n).filter(([, k]) => k)), slots: l.slots }; else delete all[line];
+    commit();
+  };
+  return h("div", { class: "unit-board" },
+    h("div", { class: "row tight", role: "group", "aria-label": "What to place" }, BRUSHES.map((b) => btn(BRUSH[b], () => { brush = b; render(); }, { class: `tiny${b === brush ? " on" : ""}`, "aria-pressed": String(b === brush) }))),
+    (["enemy", "alliance"] as Side[]).map((side) => h("div", { class: "unit-side" }, h("h4", { class: `${side}-text` }, sideName(side)), (side === "enemy" ? [...LINES].reverse() : LINES).map((line) => {
+      const l = state[side][line], name = `${sideName(side)} ${LINE_NAME[line]}`, tactic = (by: number) => { l.tactic += by; save(side, line, l); };
+      return h("div", { class: "unit-line" }, h("span", { class: "small muted" }, LINE_NAME[line]), lineSpaces(r, l, side, line, (i) => ({ name, key: `u-${side}-${line}-${i}`, onclick: () => { paint(r, l, i, brush); save(side, line, l); } })),
+        counter(`tactic-${side}-${line}`, "", `tactic tokens, ${name}`, l.tactic, (n) => tactic(n - l.tactic), l.ready + l.shaken ? 20 : 0));
+    }))), h("p", { class: "hint" }, "The number beside each line is its tactic tokens."));
+}
+
 // ---------- Inspector ----------
 function inspector(t: TileDef): Child {
   const sc = scenario(), others = sc.tiles.filter((o) => o !== t), starts = startTiles(sc);
@@ -168,8 +190,7 @@ function inspector(t: TileDef): Child {
     } }), h("span", {}, "Heroes may start here")),
       check(t, "stop", "Stop: movement ends here", { then: () => delete t.wilderness }), check(t, "wilderness", "Wilderness", { then: () => delete t.stop })),
 
-    t.battle && section("Units", null, h("table", { class: "units" }, h("thead", {}, h("tr", {}, h("th", {}), ["Ready", "Shaken", "Barricades", "Tactics", "Fires"].map((x) => h("th", { scope: "col" }, x)))),
-      h("tbody", {}, SIDES.flatMap((side) => LINES.map((line) => h("tr", {}, h("th", { scope: "row", class: `${side}-text` }, `${sideName(side)} ${LINE_NAME[line]}`), (["ready", "shaken", "barricade", "tactic", "fire"] as const).map((k) => h("td", {}, unitCell(t.battle![side], line, k, `${sideName(side)} ${LINE_NAME[line]} ${k}`))))))))),
+    t.battle && section("Units", "Pick what to place, then click the spaces. Click again to clear one. A fire covers half a line.", unitBoard(t)),
     t.battle && section("Commanders", null, many(t.battle.commanders, [...choices.commander("alliance"), ...choices.commander("enemy")], (v) => { t.battle!.commanders = v as string[]; })),
     t.battle && section("Adjacent flanks", "When this flank falls, its flank token and one unit of each type from the winners go to one of these.", many(t.battle.neighbors, others.filter((o) => o.battle).map((o) => [o.id, o.name] as const), (v) => { t.battle!.neighbors = v as string[]; })),
 
@@ -193,13 +214,6 @@ function inspector(t: TileDef): Child {
     }))))),
   ];
 }
-function unitCell(army: Obj, line: string, k: string, label: string) {
-  const cell = army[line] ?? {}, max = k === "fire" ? 4 : 20;
-  return h("input", { type: "number", min: 0, max, value: cell[k] ?? 0, "aria-label": label, "data-key": `u-${label}`,
-    oninput: (e: Event) => { const n = Math.min(max, Math.max(0, Math.round(Number((e.target as HTMLInputElement).value) || 0))), c = (army[line] ??= {}); if (n) c[k] = n; else delete c[k]; if (!Object.keys(c).length) delete army[line]; drawMap(); },
-    onchange: () => commit(true) });
-}
-
 export function mapTab(): Child {
   const t = find(store.tile), tool = (id: Tool, label: string) => btn(label, () => { view.tool = id; view.from = null; render(); }, { class: view.tool === id ? "on" : "", "aria-pressed": String(view.tool === id) });
   watch(drawMap);

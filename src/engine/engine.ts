@@ -171,8 +171,9 @@ class Engine {
     const s = this.s;
     need(!s.over, "The scenario is over.");
     if (heroId === ENEMY) {
-      need(s.prompt?.kind === "choose" && s.prompt.heroes.includes(ENEMY), "The enemy has nothing to decide right now.");
-      return this.pickOption(s.prompt, a);
+      const q = s.prompt;
+      need((q?.kind === "choose" || q?.kind === "units") && q.heroes.includes(ENEMY), "The enemy has nothing to decide right now.");
+      return q.kind === "units" ? this.pickSpaces(q, a) : this.pickOption(q, a);
     }
     const h = this.hero(heroId);
     if (s.prompt) return this.answer(h, a);
@@ -409,11 +410,32 @@ class Engine {
         s.prompt = null;
         return;
       }
-      case "choose": {
-        return this.pickOption(q, a);
-      }
+      case "units": return this.pickSpaces(q, a);
+      case "choose": return this.pickOption(q, a);
     }
     need(false, "That doesn't answer the current question.");
+  }
+
+  /** New units go to a line. Their side decides where they stand, unless they fill it. */
+  private arrive(t: Extract<Task, { t: "units" }>) {
+    if (!this.inPlay(t.target.tile)) return;
+    const l = this.line(t.target), free = lines.freeSpaces(this.s.rules, l), n = Math.min(t.ready + t.shaken, free.length), ready = Math.min(t.ready, n);
+    if (!n) return this.log(`${this.lineName(t.target)}: No room for more units.`);
+    if (n === free.length) return this.stand(t.target, free.slice(0, n), ready);
+    this.s.prompt = { kind: "units", heroes: [t.target.side === "enemy" ? ENEMY : t.hero ?? currentHero(this.s).id], target: t.target, ready, shaken: n - ready };
+  }
+  private stand(t: HitTarget, at: number[], ready: number) {
+    lines.put(this.s.rules, this.line(t), at, ready);
+    this.touch(t, at.length);
+    this.log(`${this.lineName(t)}: ${at.length} added.`);
+  }
+  private pickSpaces(q: Extract<Prompt, { kind: "units" }>, a: Action) {
+    const n = q.ready + q.shaken;
+    need(a.type === "placeUnits" && Array.isArray(a.spaces) && a.spaces.length === n && new Set(a.spaces).size === n, `Choose ${tally(n, "space")}.`);
+    const free = lines.freeSpaces(this.s.rules, this.line(q.target));
+    need(a.spaces.every((i) => free.includes(i)), "That space isn't empty.");
+    this.s.prompt = null;
+    this.stand(q.target, a.spaces, q.ready);
   }
 
   private pickOption(q: Extract<Prompt, { kind: "choose" }>, a: Action) {
@@ -453,6 +475,7 @@ class Engine {
         this.begin();
         return this.push(...this.effects(crewed ? def.crewed : def.uncrewed ?? [{ do: "champion", tile: "here", champion: "random" }], { by: "enemy", tile: t.tile }));
       }
+      case "units": return this.arrive(t);
       case "burn": {
         const lost = lines.burn(s.rules, this.line(t.target), t.block);
         if (lost) this.gone(t.target.side, lost);
@@ -708,16 +731,16 @@ class Engine {
     const s = this.s, from = tileOf(s, t.from), to = tileOf(s, t.to);
     to.tokens = [...(to.tokens ?? []), ...(from.tokens ?? [])];
     from.tokens = [];
-    const moved: string[] = [];
+    const moved: string[] = [], arrive: Task[] = [];
     for (const l of LINES) {
       const a = from.lines![t.side][l], b = to.lines![t.side][l];
       const { ready, shaken } = lines.take(s.rules, a, Math.min(s.rules.advanceUnits ?? 1, capacity(s.rules, b) - units(b)));
-      lines.addUnits(s.rules, b, ready);
-      lines.addUnits(s.rules, b, shaken, "s");
+      if (ready + shaken) arrive.push({ t: "units", target: { tile: t.to, side: t.side, line: l }, ready, shaken });
       if (ready + shaken) moved.push(`${ready + shaken} ${LINE_NAME[l]}`);
     }
     this.log(`${moved.length ? `${this.side(t.side)} ${moved.join(", ")} and the flank token move` : "The flank token moves"} to ${this.tileName(t.to)}.`);
     if (s.activeFlank === from.id) { s.activeFlank = to.id; this.log(`${this.tileName(t.to)} is now the active flank.`); }
+    this.push(...arrive);
   }
 
   private finish() {
@@ -1218,7 +1241,7 @@ class Engine {
         s.memo!.line = t.line; s.memo!.tile = t.tile;
         return this.push({ t: "hit", target: t, n, ...(destroy ? { destroy: true } : {}), ...(e.pierce ? { pierce: true } : {}), ...(e.single ? { single: true } : {}) });
       }
-      case "addUnits": return say(lines.addUnits(s.rules, l, n, e.shaken ? "s" : "r"), "added");
+      case "addUnits": return this.push({ t: "units", target: t, ready: e.shaken ? 0 : n, shaken: e.shaken ? n : 0, ...(ctx.hero ? { hero: ctx.hero } : {}) });
       case "refreshUnits": return say(lines.refresh(s.rules, l, n), "refreshed");
       case "removeUnits": { const k = lines.remove(s.rules, l, n); say(k, "removed"); if (k) this.gone(t.side, k); return; }
       case "shakeUnits": {

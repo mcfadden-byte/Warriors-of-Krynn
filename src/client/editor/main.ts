@@ -83,7 +83,7 @@ function scenarioTab(): Child {
     h("div", { class: "panel stack" }, h("h2", {}, "Scenario"), fields(text(sc, "name", "Name"), text(sc, "goal", "Goal, shown to players during the game", { long: true, optional: true }), text(sc, "intro", "Introduction, shown in the lobby", { long: true })),
       section("Starting tiles", "With more than one, each player picks where their hero starts.", many(startTiles(sc), choices.tile(), (v) => { if (v.length) setStarts(v as string[]); else toast("Heroes need at least one starting tile."); })),
       fields(pick(sc, "activeFlank", "First active flank", choices.battleTile())),
-      section("Honor cards", "Shared by the team. The ones earned in earlier battles are added by the host in the lobby. Set how many the team starts with under Honor cards.", fields(pick(sc, "reputation", "Earned for a win or a hold", choices.honor(), { none: "None" })))),
+      section("Honor cards", "Set how many the team starts with under Honor cards.", fields(pick(sc, "reputation", "Earned for a win or a hold", choices.honor(), { none: "None" })))),
     h("div", { class: "panel stack" }, h("h2", {}, "Player status"),
       fields(pick(sc, "tier", "Tier", choices.tier(), { hint: "Class cards, unit cards and the stress limit all follow this." })),
       h("table", { class: "tiers" }, h("thead", {}, h("tr", {}, ["Tier", "Stress limit", "Ability cards", "Powers", "Unit cards"].map((x) => h("th", {}, x)))), h("tbody", {}, TIERS.map((t) => {
@@ -202,7 +202,7 @@ function abilityTab(): Child {
 }
 function honorTab(): Child {
   const p = store.pack, sc = scenario(), have = sc.honor ?? [];
-  return h("div", { class: "panel stack" }, h("h2", {}, "Honor cards the team starts with"), h("p", { class: "hint" }, "Shared by the whole team, and each card works once per battle. Any the team earned in earlier battles are added on top."),
+  return h("div", { class: "panel stack" }, h("h2", {}, "Honor cards the team starts with"), h("p", { class: "hint" }, "Shared by the whole team, and each card works once per battle. A Reputation card earned earlier in the same room is added on top."),
     ([["medal", "Medals"], ["reputation", "Reputation"]] as const).map(([kind, title]) => section(title, null, h("div", { class: "honor-list" }, (p.honor ?? []).filter((c) => c.kind === kind).map((c) =>
       h("div", {}, counter(`honor-${c.id}`, `${c.name} (${c.ability.toUpperCase()})`, c.text, have.filter((x) => x === c.id).length, (n) => { const next = setCount(have, c.id, n); if (next.length) sc.honor = next; else delete sc.honor; commit(); }), h("p", { class: "hint" }, c.text)))))));
 }
@@ -272,20 +272,33 @@ async function play() {
     location.href = `/#${(await r.json()).code}`;
   } catch { try { localStorage.removeItem(PLAY_KEY); } catch { /* storage off */ } toast("Couldn't create a room. Try again."); }
 }
+/** One flank and a camp, with the event deck of another scenario minus cards that name tiles on its map. */
+function blankScenario(name: string, base: ScenarioDef): ScenarioDef {
+  const p = store.pack, units = () => ({ infantry: { ready: 4 }, missile: { ready: 3 }, mounted: { ready: 2 } });
+  const plain = base.events.filter((k) => !/"tile":"(?!here)/.test(JSON.stringify(p.events.find((e) => e.id === k.event)?.now)));
+  return { id: newId(name, p.scenarios), name, intro: "", start: "camp", activeFlank: "center",
+    tiles: [{ id: "center", name: "Center", kind: "battle", x: 0, y: 0, terrain: "field", battle: { alliance: units(), enemy: units(), commanders: [], neighbors: [] } }, { id: "camp", name: "Command Camp", kind: "adventure", x: 0, y: 0.86, terrain: "field" }],
+    paths: [{ a: "center", b: "camp", road: true }], events: plain.length ? structuredClone(plain) : [{ event: p.events[0].id, count: 1 }], keyMoments: [] };
+}
 function addScenario(copy: boolean) {
   const p = store.pack, base = scenario(), name = copy ? `${base.name} copy` : "New scenario";
-  const units = () => ({ infantry: { ready: 4 }, missile: { ready: 3 }, mounted: { ready: 2 } });
-  // A new map has new tiles, so only events that don't name a tile can come along.
-  const plain = base.events.filter((k) => !/"tile":"(?!here)/.test(JSON.stringify(p.events.find((e) => e.id === k.event)?.now)));
-  const s: ScenarioDef = copy ? structuredClone(base) : { id: "", name, intro: "", start: "camp", activeFlank: "center",
-    tiles: [{ id: "center", name: "Center", kind: "battle", x: 0, y: 0, terrain: "field", battle: { alliance: units(), enemy: units(), commanders: [], neighbors: [] } }, { id: "camp", name: "Command Camp", kind: "adventure", x: 0, y: 0.86, terrain: "field" }],
-    paths: [{ a: "center", b: "camp", road: true }], events: structuredClone(plain), keyMoments: [] };
-  s.id = newId(name, p.scenarios); s.name = name;
+  const s = copy ? { ...structuredClone(base), id: newId(name, p.scenarios), name } : blankScenario(name, base);
   if (copy) for (const u of p.unitCards) if (u.scenarios?.includes(base.id)) u.scenarios.push(s.id); // its own cards come along
   p.scenarios.push(s); store.scenario = p.scenarios.length - 1; store.tile = null;
   if (!copy) store.tab = "Map";
   commit();
   if (!copy) toast("Added a scenario with one flank and a camp. Its event deck starts as a copy of the last one, without cards that name tiles on that map.", 8000);
+}
+
+function deleteScenario() {
+  const p = store.pack, old = scenario(), at = store.scenario;
+  p.scenarios = p.scenarios.filter((x) => x !== old);
+  // A card made only for this scenario goes with it. Otherwise it would join every other deck.
+  p.unitCards = p.unitCards.filter((u) => !u.scenarios || (u.scenarios = u.scenarios.filter((x) => x !== old.id)).length);
+  if (!p.scenarios.length) p.scenarios.push(blankScenario("New scenario", old));
+  store.scenario = Math.max(0, at - 1); store.tile = null;
+  commit();
+  toast(`Deleted "${old.name}". Undo brings it back.`);
 }
 
 function draw() {
@@ -297,7 +310,7 @@ function draw() {
   app.replaceChildren(h("div", { class: "editor" },
     h("header", { class: "bar-top" }, h("a", { href: "/" }, "Warriors of Krynn"), h("h1", {}, "Scenario editor"),
       h("div", { class: "row" }, select(store.scenario, p.scenarios.map((s, i) => [i, s.name] as const), (i) => { store.scenario = i as number; store.tile = null; render(); }, "Scenario"), btn("New", () => addScenario(false)), btn("Duplicate", () => addScenario(true)),
-        p.scenarios.length > 1 && btn("Delete", () => { const id = scenario().id; p.scenarios.splice(store.scenario, 1); for (const u of p.unitCards) if (u.scenarios) { u.scenarios = u.scenarios.filter((x) => x !== id); if (!u.scenarios.length) delete u.scenarios; } store.scenario = 0; store.tile = null; commit(); toast("Scenario deleted. Undo brings it back."); })),
+        btn("Delete", deleteScenario)),
       h("div", { class: "row right" }, undoButton("Undo", goBack, canUndo), undoButton("Redo", goForward, canRedo), ready, fix,
         h("label", { class: "file" }, "Open file", h("input", { type: "file", accept: ".json,application/json", onchange: importPack })), btn("Save file", exportPack), btn("Start over", () => { replacePack(builtIn()); toast("Back to the original cards and practice battle. Undo brings your work back."); }, { title: "Go back to the original cards and practice battle" }), btn("Test play", play, { class: "main" }))),
     h("nav", { class: "tabs", "aria-label": "Parts of the pack" }, TABS.map((t) => btn(t, () => { store.tab = t; render(); }, { class: t === store.tab ? "on" : "", "aria-current": t === store.tab ? "page" : undefined }))),

@@ -201,7 +201,7 @@ export interface Objective {
   kind: "conflict" | "examine"; difficulty: number; // for examine, difficulty is the action cost
   effects: Effect[]; repeatable?: boolean; requires?: Cond;
 }
-export type UnitSetup = Partial<Record<Line, { ready?: number; shaken?: number; barricade?: number; tactic?: number; fire?: number }>>;
+export type UnitSetup = Partial<Record<Line, { ready?: number; shaken?: number; barricade?: number; tactic?: number; fire?: number; slots?: Slot[] }>>; // slots = where each unit stands, left to right; without it they spread out
 export const TERRAINS = ["field", "forest", "rock", "water", "road", "ruin"] as const;
 export type Terrain = (typeof TERRAINS)[number];
 export interface TileDef {
@@ -271,6 +271,7 @@ export type Task =
   | { t: "engine"; tile: string }
   | { t: "draw"; hero: string }
   | { t: "burn"; target: HitTarget; block: number }
+  | { t: "units"; target: HitTarget; ready: number; shaken: number; hero?: string } // new units, whose side picks their spaces
   | { t: "gain"; hero: string; card: string }
   | { t: "roll"; n: number; label: string; tile: string; use: RollUse }
   | { t: "rollDone" }
@@ -297,6 +298,7 @@ export type Prompt =
   | { kind: "overflow"; heroes: string[]; n: number }
   | { kind: "dice"; heroes: string[]; max: number; ignore?: boolean }
   | { kind: "returnCards"; heroes: string[]; max: number; not?: Ability }
+  | { kind: "units"; heroes: string[]; target: HitTarget; ready: number; shaken: number } // pick a space for each
   | { kind: "choose"; heroes: string[]; text: string; options: Option[] };
 
 /** Something players should see happen, in order. The browser plays these over the board; the state itself is already final. */
@@ -354,4 +356,5 @@ export type Action =
   | { type: "discard"; uid: string }
   | { type: "pickDice"; dice: number[] }
   | { type: "pickCards"; cards: string[] }
+  | { type: "placeUnits"; spaces: number[] }
   | { type: "choose"; option: number };

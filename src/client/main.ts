@@ -3,7 +3,7 @@ import { ENEMY, MAX_KEY_MOMENT, byId, cap, tally, words, classAt, cardDef, curre
 import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 import { board } from "./board";
 import { PACK_KEY, PLAY_KEY } from "./keys";
-import { btn, counter, setCount } from "./cards";
+import { btn } from "./cards";
 import { h } from "./dom";
 import { allyRow, heroPanel, honorPanel, isActing } from "./heroes";
 import { draw, hasScene, isVisual, play, playing, resetStage, stageNodes } from "./stage";
@@ -137,7 +137,6 @@ function lobbyView(p: Pack, l: Lobby) {
   const host = l.host === you, sc = byId(p.scenarios, l.scenario);
   const rules = rulesFor(p, sc);
   const playerName = (id: string) => l.players.find((x) => x.id === id)?.name ?? "";
-  const earned = (x: Partial<{ honor: string[]; lost: boolean }>) => send({ t: "campaign", honor: l.campaign.honor, lost: l.campaign.lost, ...x });
   const upload = async (e: Event) => {
     const input = e.target as HTMLInputElement, file = input.files?.[0];
     input.value = "";
@@ -157,10 +156,9 @@ function lobbyView(p: Pack, l: Lobby) {
       l.seats.map((s) => h("div", { class: "seat" }, h("span", {}, `${s.name}, ${byId(p.classes, s.classId).name} `, h("span", { class: "muted small" }, `(${playerName(s.player)})`)), (s.player === you || host) && btn("Remove", () => send({ t: "removeHero", id: s.id })))),
       l.seats.length < rules.maxHeroes && heroForm(p)),
     h("div", { class: "panel stack" }, h("h2", {}, "Players"), roles(p, l)),
-    !!p.honor?.length && h("div", { class: "panel stack" }, h("h2", {}, "What your team has earned"), h("p", { class: "small muted" }, "Results in this room are added here. The host can change them, for example to pick up a campaign from another day."),
-      host ? h("details", { open: ui.honorOpen, ontoggle: (e: Event) => { ui.honorOpen = (e.target as HTMLDetailsElement).open; } }, h("summary", { class: "plain" }, `Honor cards (${l.campaign.honor.length})`), h("div", { class: "counts" }, p.honor.map((c) => counter(`honor-${c.id}`, `${c.name} (${c.ability.toUpperCase()})`, c.text, l.campaign.honor.filter((x) => x === c.id).length, (n) => earned({ honor: setCount(l.campaign.honor, c.id, n) })))))
-        : h("p", {}, l.campaign.honor.map((id) => p.honor!.find((c) => c.id === id)?.name).join(", ") || "No honor cards yet."),
-      host ? h("label", { class: "check" }, h("input", { type: "checkbox", "data-key": "lost", checked: l.campaign.lost, onchange: () => earned({ lost: !l.campaign.lost }) }), h("span", {}, "Lost the last battle: start with 2 equipment cards and 2 extra tactic tokens")) : l.campaign.lost && h("p", {}, "After the last loss, you start with 2 equipment cards and 2 extra tactic tokens.")),
+    (host || l.campaign.lost || l.campaign.honor.length > 0) && h("div", { class: "panel stack" }, h("h2", {}, "From earlier battles"),
+      l.campaign.honor.length > 0 && h("p", {}, `Honor cards earned: ${l.campaign.honor.map((id) => p.honor?.find((c) => c.id === id)?.name).filter(Boolean).join(", ")}`),
+      host ? h("label", { class: "check" }, h("input", { type: "checkbox", "data-key": "lost", checked: l.campaign.lost, onchange: () => send({ t: "campaign", lost: !l.campaign.lost }) }), h("span", {}, "Lost the last battle: start with 2 equipment cards and 2 extra tactic tokens")) : l.campaign.lost && h("p", {}, "After the last loss, you start with 2 equipment cards and 2 extra tactic tokens.")),
     host ? btn("Start the battle", () => send({ t: "start" }), { class: "main", disabled: l.seats.length < rules.minHeroes || l.seats.length > rules.maxHeroes }) : h("p", { class: "muted" }, "Waiting for the host to start."));
 }
 /** Picks a class and adds a hero, in the lobby or during a game. */

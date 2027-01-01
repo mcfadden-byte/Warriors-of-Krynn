@@ -46,7 +46,7 @@ The rules follow rulebook pages 8 to 11 and the printed cards. These points aren
 | Units removed by an effect | Shaken ones first | `lines.ts` |
 | Hits on a line | Barricades, then ready units, then shaken ones | `lines.ts` |
 | Barricaded units | Cards that shake units don't affect them | `lines.ts` |
-| Where units stand | Spread over both halves of a line. Fire removes the units on the half it burns | `lines.ts` |
+| Where units stand | New units go where their side chooses. Starting units go where the editor puts them, or spread over both halves. Fire removes the units on the half it burns | `lines.ts` |
 | Both sides out of ready units | The enemy takes the flank | `control()` |
 | Units that move on with a flank token | Ready ones first, one of each type, as far as there is room | Pack: `advanceUnits` |
 | "Any line" on a class power used as an action | Any line on any flank | The power's `where` |

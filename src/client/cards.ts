@@ -1,7 +1,8 @@
-import type { CardInst, Hero, Pack, PublicState } from "../engine/types";
+import type { CardInst, Hero, Line, LineState, Pack, PublicState, RuleSet, Side, Slot } from "../engine/types";
+import { blocks, slotsOf } from "../engine/lines";
 import { byId, cardDef, classOf } from "../engine/rules";
 import { h } from "./dom";
-import { abilityClass, icon } from "./icons";
+import { LINE_ICON, abilityClass, icon } from "./icons";
 import { ui, type View } from "./view";
 
 export const btn = (label: string, onclick: () => void, props: Record<string, unknown> = {}) => h("button", { onclick, ...props }, label);
@@ -26,3 +27,11 @@ export const counter = (key: string, name: string, title: string, n: number, set
     h("span", { class: "row tight" }, btn("-", () => set(n - 1), { disabled: n < 1, "aria-label": `Fewer ${name || title}`, "data-key": `${key}-less` }), h("strong", {}, String(n)), btn("+", () => set(n + 1), { disabled: n >= most, "aria-label": `More ${name || title}`, "data-key": `${key}-more` })));
 /** A list of ids where one of them appears exactly n times. */
 export const setCount = (ids: string[], id: string, n: number) => [...ids.filter((x) => x !== id), ...Array<string>(n).fill(id)];
+
+const SPACE: Record<Slot, string> = { "": "Empty", r: "Ready", s: "Shaken", R: "Ready, on a barricade", S: "Shaken, on a barricade", f: "On fire" };
+/** The spaces of a line as buttons, with a gap between the parts that burn separately. */
+export const lineSpaces = (r: RuleSet, l: LineState, side: Side, line: Line, each: (i: number, now: Slot) => { onclick: () => void; key: string; disabled?: boolean; chosen?: boolean; name?: string }) =>
+  h("div", { class: `spaces ${side}` }, slotsOf(r, l).map((k, i) => {
+    const o = each(i, k), on = k === "R" || k === "S", look = k === "f" ? "burning" : k === "" ? "empty" : k.toLowerCase() === "r" ? "ready" : "shaken", label = `${o.name ? `${o.name}, ` : ""}space ${i + 1}: ${o.chosen ? "new unit" : SPACE[k]}`;
+    return h("button", { type: "button", class: `space ${look}${on ? " on-barricade" : ""}${o.chosen ? " chosen" : ""}${i && i % r.fireSpaces === 0 && i / r.fireSpaces < blocks(r) ? " half" : ""}`, title: label, "aria-label": label, "aria-pressed": o.chosen === undefined ? undefined : String(o.chosen), "data-key": o.key, disabled: !!o.disabled, onclick: o.onclick }, k === "f" ? "Fire" : icon(LINE_ICON[line], 24));
+  }));

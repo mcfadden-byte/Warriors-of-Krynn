@@ -143,17 +143,9 @@ export class Room extends DurableObject<Env> {
         m.enemy = msg.player;
         break;
       }
-      case "medal": {
-        const over = this.game?.over, c = byId(this.pack.honor ?? [], msg.id), team = this.campaign();
-        need(isHost && over?.result === "win" && c.kind === "medal" && !team.medal, "You can't choose that medal.");
-        team.medal = c.id;
-        team.honor.push(c.id);
-        break;
-      }
       case "backToLobby":
         need(isHost, "Only the host can do that.");
         this.game = null;
-        delete this.campaign().medal;
         break;
       default: {
         need(!this.game, "The game has already started.");
@@ -163,11 +155,8 @@ export class Room extends DurableObject<Env> {
         } else {
           need(isHost, "Only the host can do that.");
           if (msg.t === "scenario") m.scenario = byId(this.pack.scenarios, msg.id).id;
-          else if (msg.t === "campaign") {
-            const known = (this.pack.honor ?? []).map((c) => c.id);
-            need(Array.isArray(msg.honor), "Malformed message.");
-            m.campaign = { honor: msg.honor.filter((id) => known.includes(id)).slice(0, 200), lost: !!msg.lost };
-          } else if (msg.t === "pack") {
+          else if (msg.t === "campaign") this.campaign().lost = !!msg.lost;
+          else if (msg.t === "pack") {
             const sent = upgrade(msg.pack), problems = validatePack(sent);
             if (problems.length) return this.send(ws, { t: "error", message: "That pack has problems.", details: problems.slice(0, 20) });
             this.pack = withCards(sent as Pack);
@@ -197,7 +186,7 @@ export class Room extends DurableObject<Env> {
     if (!over || this.meta!.settled) { if (!this.game?.over) this.meta!.settled = false; return; }
     this.meta!.settled = true;
     if (over.result === "loss") team.lost = true;
-    if (over.reputation) team.honor.push(over.reputation);
+    if (over.reputation && !team.honor.includes(over.reputation)) team.honor.push(over.reputation);
   }
   private async save() {
     await this.ctx.storage.put({ meta: this.meta, game: this.game });

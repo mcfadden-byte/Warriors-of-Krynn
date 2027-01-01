@@ -5,6 +5,7 @@ import { attackerOf, byId, classAt, reachable, test as condition, tileOf, unitDe
 import { LINES, type HonorDef, type PowerDef } from "../src/engine/types";
 import type { Action, Effect, Face, GameState, Line, Pack, Side, UnitCardDef } from "../src/engine/types";
 import { upgrade } from "../src/engine/migrate";
+import { paint, suggest } from "../src/engine/lines";
 import { addCards } from "../src/engine/merge";
 import { builtIn, withCards } from "../src/engine/library";
 import { validatePack } from "../src/engine/validate";
@@ -26,6 +27,11 @@ function start(p: Pack, edit?: (s: GameState) => void): GameState {
 }
 const acting = (p: Pack, edit?: (s: GameState) => void) => start(p, (s) => { s.turn.phase = "action"; s.turn.actions = 4; s.turn.event = "probe-west"; edit?.(s); });
 const run = (p: Pack, s: GameState, ...steps: [string, Action][]) => steps.reduce((x, [h, a]) => reduce(p, x, h, a), s);
+/** Puts new units wherever the game suggests. */
+const placed = (p: Pack, s: GameState): GameState => {
+  while (s.prompt?.kind === "units") { const q = s.prompt; s = reduce(p, s, q.heroes[0], { type: "placeUnits", spaces: suggest(s.rules, line(s, q.target.tile, q.target.side, q.target.line), q.ready + q.shaken) }); }
+  return s;
+};
 const uid = (s: GameState, hero: string, card: string) => s.heroes.find((h) => h.id === hero)!.hand.find((c) => c.card === card)!.uid;
 const line = (s: GameState, tile: string, side: "alliance" | "enemy", l: Line) => tileOf(s, tile).lines![side][l];
 
@@ -254,7 +260,8 @@ describe("battle", () => {
       for (const l of LINES) Object.assign(line(g, "west-bank", "alliance", l), { ready: 0, shaken: 1 });
       line(g, "west-bank", "enemy", "infantry").ready = 3; line(g, "ford", "enemy", "infantry").ready = 4;
     });
-    const before = LINES.map((l) => line(s, "ford", "enemy", l).ready), t = run(p, s, ...endTurn);
+    const before = LINES.map((l) => line(s, "ford", "enemy", l).ready), first = run(p, s, ...endTurn), t = placed(p, first);
+    expect(first.prompt).toMatchObject({ kind: "units", heroes: ["enemy"], ready: 1 });
     expect(t.prompt).toBeNull(); // one neighbor, so nothing to choose
     expect(tileOf(t, "west-bank")).toMatchObject({ controlled: "enemy", stop: true, commanders: [], tokens: [] });
     expect(LINES.map((l, i) => line(t, "ford", "enemy", l).ready - before[i])).toEqual([1, 1, 1]);
@@ -650,8 +657,8 @@ describe("rules from the rulebook", () => {
   it("puts the event discards under the deck after a key moment", () => {
     const p = rigged("miss");
     let s = start(p, (g) => { g.secret.events = ["lull", "stalker", "key-moment"]; g.secret.eventDiscard = ["fresh-levies"]; });
-    s = run(p, s, ["f", { type: "drawEvent" }], ...endTurn);
-    while (s.prompt) s = reduce(p, s, s.prompt.heroes[0], s.prompt.kind === "choose" ? { type: "choose", option: 0 } : { type: "pass" });
+    s = run(p, placed(p, run(p, s, ["f", { type: "drawEvent" }])), ...endTurn);
+    while (s.prompt) s = s.prompt.kind === "units" ? placed(p, s) : reduce(p, s, s.prompt.heroes[0], s.prompt.kind === "choose" ? { type: "choose", option: 0 } : { type: "pass" });
     expect(s.secret.events.slice(-2)).toEqual(["lull", "stalker"]);
     expect(s.secret.events.slice(0, 2).sort()).toEqual(["fresh-levies", "key-moment"]);
   });
@@ -703,7 +710,7 @@ describe("effects from the real cards", () => {
   it("adds units until a line matches the one facing it, or skips the battle and draws again", () => {
     const p = structuredClone(base);
     p.events.find((e) => e.id === "lull")!.now = [{ do: "addUnits", side: "enemy", line: "infantry", amount: "shortfall", where: "active" }, { do: "if", when: { not: { changed: true } }, then: [{ do: "drawAgain" }] }];
-    const go = (n: number) => reduce(p, start(p, (g) => { g.activeFlank = "ford"; g.secret.events = ["stalker", "lull"]; line(g, "ford", "enemy", "infantry").ready = n; }), "f", { type: "drawEvent" });
+    const go = (n: number) => placed(p, reduce(p, start(p, (g) => { g.activeFlank = "ford"; g.secret.events = ["stalker", "lull"]; line(g, "ford", "enemy", "infantry").ready = n; }), "f", { type: "drawEvent" }));
     expect([go(3).turn.event, units(line(go(3), "ford", "enemy", "infantry"))]).toEqual(["lull", 5]);
     expect(go(5).turn.event).toBe("stalker");
   });
@@ -765,5 +772,31 @@ describe("the built-in cards", () => {
     expect(s.secret.equipment.length).toBe(p.equipment.length - 1);
     sc.withoutEquipment = ["nothing"]; sc.hands = { nobody: {} };
     expect(validatePack(p).length).toBe(2);
+  });
+});
+
+describe("placing units", () => {
+  const draws = (side: Side, amount: number) => { const p = structuredClone(base); p.events.find((e) => e.id === "lull")!.now = [{ do: "addUnits", side, line: "infantry", amount, where: "active" }]; return p; };
+  const go = (p: Pack, side: Side) => reduce(p, start(p, (g) => { g.activeFlank = "ford"; g.secret.events = ["lull"]; Object.assign(line(g, "ford", side, "infantry"), { ready: 2, shaken: 0, barricade: 0, slots: ["r", "", "", "r", "", ""] }); }), "f", { type: "drawEvent" });
+  it("asks the units' own side for the spaces and uses exactly those", () => {
+    for (const [side, who] of [["alliance", "f"], ["enemy", "enemy"]] as const) {
+      const p = draws(side, 2), s = go(p, side);
+      expect(s.prompt).toMatchObject({ kind: "units", heroes: [who], ready: 2 });
+      expect(line(reduce(p, s, who, { type: "placeUnits", spaces: [4, 5] }), "ford", side, "infantry")).toMatchObject({ ready: 4, slots: ["r", "", "", "r", "r", "r"] });
+      for (const spaces of [[0, 1], [1], [1, 1], [1, 9], [1, 2, 4]]) expect(() => reduce(p, s, who, { type: "placeUnits", spaces })).toThrow();
+    }
+  });
+  it("doesn't ask when the units fill the line", () => {
+    const s = go(draws("alliance", 9), "alliance");
+    expect([s.prompt, line(s, "ford", "alliance", "infantry").ready]).toEqual([null, 6]);
+  });
+  it("starts units where the scenario puts them", () => {
+    const p = structuredClone(base), ford = p.scenarios[0].tiles.find((t) => t.id === "ford")!;
+    ford.battle!.alliance.infantry = { ready: 2, shaken: 1, barricade: 1, slots: ["", "", "", "s", "R", "r"] };
+    expect(validatePack(p)).toEqual([]);
+    const s = start(p), l = line(s, "ford", "alliance", "infantry");
+    expect(l.slots).toEqual(["", "", "", "s", "R", "r"]);
+    paint(s.rules, l, 0, "fire"); paint(s.rules, l, 5, "ready"); paint(s.rules, l, 3, "barricade");
+    expect(l).toMatchObject({ slots: ["f", "f", "f", "S", "R", ""], fire: 1, ready: 1, shaken: 1, barricade: 2 });
   });
 });
