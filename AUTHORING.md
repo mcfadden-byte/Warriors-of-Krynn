@@ -2,7 +2,7 @@
 
 The easiest way is the scenario editor at `/editor`. It covers everything here, checks your work, and saves the same JSON files. This page is for editing by hand.
 
-A pack is one JSON file with everything specific to your game. Copy `packs/demo.json`, edit it, then:
+A pack is one JSON file with everything specific to your game. Copy `packs/krynn.json`, edit it, then:
 
     npm run validate -- packs/my-pack.json
 
@@ -60,7 +60,11 @@ Each scenario has `tiles` and `paths`.
 
 ## Honor cards
 
-`honor` holds Medals and Reputation cards. They look like ability cards, with a `kind` of `medal` or `reputation`, the whole team shares them, and each works once per battle. A scenario's `reputation` is the card earned for a win or a hold; a win also earns a medal the host picks. `honor` in a scenario lists cards in play from the start.
+`honor` holds Medals and Reputation cards. They look like ability cards, with a `kind` of `medal` or `reputation`, the whole team shares them, and each works once per battle. A scenario's `reputation` is the card earned for a win or a hold; a win also earns a medal the host picks. `honor` in a scenario lists cards in play from the start, and an id can repeat for more copies.
+
+## Starting cards and equipment
+
+A scenario's `tier` decides which class and unit cards are used. `hands` changes how many ability cards a class starts with, as a difference from its tier: `"hands": { "fighter": { "strength": 1, "constitution": -1 } }`. `withoutEquipment` lists equipment left out of the deck; everything else is in it.
 
 ## Unit cards
 

@@ -1,6 +1,6 @@
 // One Room per game. It owns the only authoritative state: clients send intentions, and the engine decides.
 import { DurableObject } from "cloudflare:workers";
-import demo from "../../packs/demo.json";
+import { builtIn, oldDemo, withCards } from "../engine/library";
 import { addHero, createGame, publicView, reduce } from "../engine/engine";
 import { ENEMY, RuleError, byId, currentHero, need, rulesFor } from "../engine/rules";
 import type { Rng } from "../engine/rng";
@@ -35,8 +35,8 @@ export class Room extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.meta = await ctx.storage.get<Meta>("meta");
-      this.pack = upgrade(await ctx.storage.get<Pack>("pack")) ?? (demo as unknown as Pack);
       this.game = upgrade(await ctx.storage.get<GameState>("game")) ?? null;
+      this.pack = upgrade(await ctx.storage.get<Pack>("pack")) ?? (this.meta ? oldDemo() : builtIn()); // older rooms didn't store the demo they used
       // Games saved before tiles could hold several champions.
       for (const t of (this.game?.tiles ?? []) as (GameState["tiles"][number] & { champion?: string | null })[]) t.champions ??= t.champion ? [t.champion] : [];
     });
@@ -45,7 +45,7 @@ export class Room extends DurableObject<Env> {
   async create(code: string): Promise<boolean> {
     if (this.meta) return false;
     this.meta = { code, host: "", scenario: this.pack.scenarios[0].id, packVersion: 1, seats: [], players: [], nextId: 1 };
-    await this.ctx.storage.put("pack", this.pack); // keep this copy, so a later deployment can't change the demo pack under a running game
+    await this.ctx.storage.put("pack", this.pack); // keep this copy, so a later deployment can't change the cards under a running game
     await this.save();
     return true;
   }
@@ -75,7 +75,7 @@ export class Room extends DurableObject<Env> {
   async alarm() {
     if (this.ctx.getWebSockets().length) return void (await this.ctx.storage.setAlarm(Date.now() + IDLE_MS));
     await this.ctx.storage.deleteAll();
-    this.meta = undefined; this.game = null; this.pack = demo as unknown as Pack;
+    this.meta = undefined; this.game = null; this.pack = builtIn();
   }
 
   private async handle(ws: WebSocket, msg: ClientMessage) {
@@ -145,7 +145,7 @@ export class Room extends DurableObject<Env> {
       }
       case "medal": {
         const over = this.game?.over, c = byId(this.pack.honor ?? [], msg.id), team = this.campaign();
-        need(isHost && over?.result === "win" && c.kind === "medal" && !team.medal && !team.honor.includes(c.id), "You can't choose that medal.");
+        need(isHost && over?.result === "win" && c.kind === "medal" && !team.medal, "You can't choose that medal.");
         team.medal = c.id;
         team.honor.push(c.id);
         break;
@@ -166,11 +166,11 @@ export class Room extends DurableObject<Env> {
           else if (msg.t === "campaign") {
             const known = (this.pack.honor ?? []).map((c) => c.id);
             need(Array.isArray(msg.honor), "Malformed message.");
-            m.campaign = { honor: known.filter((id) => msg.honor.includes(id)), lost: !!msg.lost };
+            m.campaign = { honor: msg.honor.filter((id) => known.includes(id)).slice(0, 200), lost: !!msg.lost };
           } else if (msg.t === "pack") {
             const sent = upgrade(msg.pack), problems = validatePack(sent);
             if (problems.length) return this.send(ws, { t: "error", message: "That pack has problems.", details: problems.slice(0, 20) });
-            this.pack = sent as Pack;
+            this.pack = withCards(sent as Pack);
             m.packVersion++;
             m.scenario = this.pack.scenarios[0].id;
             const kept = this.campaign();
@@ -197,7 +197,7 @@ export class Room extends DurableObject<Env> {
     if (!over || this.meta!.settled) { if (!this.game?.over) this.meta!.settled = false; return; }
     this.meta!.settled = true;
     if (over.result === "loss") team.lost = true;
-    if (over.reputation && !team.honor.includes(over.reputation)) team.honor.push(over.reputation);
+    if (over.reputation) team.honor.push(over.reputation);
   }
   private async save() {
     await this.ctx.storage.put({ meta: this.meta, game: this.game });

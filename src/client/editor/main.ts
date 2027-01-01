@@ -1,41 +1,66 @@
 // The scenario editor: tabs for each part of a pack, a live problem list, and test play.
 import { LINES, SIDES, TIERS, type Pack, type ScenarioDef, type TierCard } from "../../engine/types";
-import { DEFAULT_RULES, LINE_NAME, MAX_KEY_MOMENT, blankTier, cap, classAt, rulesFor, startTiles, unitDeck, words } from "../../engine/rules";
+import { DEFAULT_RULES, LINE_NAME, MAX_KEY_MOMENT, cap, classAt, rulesFor, startTiles, startingHand, unitDeck, words } from "../../engine/rules";
 import { MAX_PACK_BYTES } from "../../protocol";
 import { h, type Child } from "../dom";
 import { cardText, choices, condition, effectList, say, sayCond, sideName, useOf } from "./effects";
 import { btn, check, clearWatchers, fields, live, many, num, pick, refresh, resetKeys, rowTools, section, select, text, watch, type Obj } from "./fields";
 import { mapTab, setStarts } from "./map";
 import { upgrade } from "../../engine/migrate";
-import { addCards } from "../../engine/merge";
+import { builtIn, withCards } from "../../engine/library";
+import { validatePack } from "../../engine/validate";
+import { counter, setCount } from "../cards";
 import { PLAY_KEY } from "../keys";
-import { TABS, canRedo, canUndo, commit, demoPack, goBack, goForward, hasPlaceholders, load, newId, onChange, render, replacePack, scenario, store, toast, type Tab } from "./store";
+import { TABS, canRedo, canUndo, commit, goBack, goForward, load, newId, onChange, render, replacePack, scenario, store, toast, type Tab } from "./store";
 
 const app = document.getElementById("app")!;
 
 // ---------- Lists with a form beside them ----------
-interface ListOpts { key: string; items: Obj[]; what: string; title: (x: Obj) => string; sub?: (x: Obj) => string; show?: (x: Obj) => boolean; make: () => Obj; form: (x: Obj) => Child; above?: Child; ordered?: boolean; cls?: (x: Obj) => string }
-/** Every place a value is mentioned, so nothing in use gets deleted. */
-function uses(id: string): string[] {
-  const found: string[] = [];
+interface ListOpts { key: string; items: Obj[]; what: string; title: (x: Obj) => string; sub?: (x: Obj) => string; show?: (x: Obj) => boolean; make: () => Obj; form: (x: Obj) => Child; above?: Child; ordered?: boolean; tick?: { label: string; on: (x: Obj) => boolean; set: (x: Obj, on: boolean) => void }; cls?: (x: Obj) => string }
+/** The fields that mention each kind of card. Other fields can hold the same word by chance. */
+const MENTIONS: Record<string, string[]> = { event: ["event"], champion: ["champion"], commander: ["commanders"], engine: ["engine", "warEngine"], honor: ["honor", "reputation"], equipment: ["withoutEquipment"], class: [], unit: [] };
+/** Takes a card off every map and out of every deck. */
+function detach(p: Obj, kind: string, id: string) {
+  for (const s of p.scenarios as Obj[]) {
+    if (kind === "event") s.events = s.events.filter((e: Obj) => e.event !== id);
+    if (kind === "honor") { if (s.honor) s.honor = s.honor.filter((x: string) => x !== id); if (s.reputation === id) delete s.reputation; }
+    if (kind === "equipment" && s.withoutEquipment) s.withoutEquipment = s.withoutEquipment.filter((x: string) => x !== id);
+    if (kind === "class" && s.hands) delete s.hands[id];
+    for (const t of s.tiles as Obj[]) {
+      if (kind === "champion" && t.champion) { const left = [t.champion].flat().filter((x) => x !== id); if (left.length) t.champion = left; else delete t.champion; }
+      if (kind === "commander" && t.battle) t.battle.commanders = t.battle.commanders.filter((x: string) => x !== id);
+      if (kind === "engine" && t.warEngine === id) delete t.warEngine;
+    }
+  }
+}
+/** Card effects and goals that name a card, which deleting it would break. */
+function uses(p: Obj, kind: string, id: string): string[] {
+  const found: string[] = [], keys = MENTIONS[kind] ?? [];
   const walk = (v: unknown, at: string, k: string) => {
-    if (v === id && !["id", "name", "text", "label", "prompt", "intro", "goal", "flag"].includes(k)) found.push(at);
+    if (v === id && keys.includes(k)) found.push(at);
     else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${at}[${i}]`, k));
     else if (v && typeof v === "object") for (const [kk, x] of Object.entries(v)) walk(x, at ? `${at}.${kk}` : kk, kk);
   };
-  walk(store.pack, "", "");
+  walk(p, "", "");
   return [...new Set(found.map((x) => place(x).where))];
 }
 function manage(o: ListOpts): HTMLElement {
   const shown = o.items.filter((x) => !o.show || o.show(x)).sort(o.ordered ? () => 0 : byIndex), at = o.items[store.sel[o.key] ?? 0], cur = at && shown.includes(at) ? at : shown[0];
   const choose = (x: Obj) => { store.sel[o.key] = o.items.indexOf(x); };
   const remove = () => {
-    const where = cur.id ? uses(cur.id) : [];
-    if (where.length) return toast(`"${o.title(cur)}" is still used by: ${where.slice(0, 5).join(", ")}${where.length > 5 ? ` and ${where.length - 5} more` : ""}. Remove it there first.`, 9000);
+    const name = o.title(cur) || "Untitled";
+    if (cur.id) {
+      const rest = structuredClone({ ...store.pack, [Object.keys(store.pack).find((k) => (store.pack as Obj)[k] === o.items)!]: o.items.map((x) => (x === cur ? {} : x)) }); // keeps positions, which the messages use
+      detach(rest, o.key, cur.id);
+      const where = uses(rest, o.key, cur.id);
+      if (where.length) return toast(`"${name}" can't be deleted yet, because these mention it: ${where.slice(0, 5).join(", ")}${where.length > 5 ? ` and ${where.length - 5} more` : ""}. Change them first.`, 9000);
+      detach(store.pack, o.key, cur.id);
+    }
     o.items.splice(o.items.indexOf(cur), 1); store.sel[o.key] = 0; commit();
+    toast(`Deleted "${name}". Undo brings it back.`);
   };
   return h("div", { class: "manage" },
-    h("div", { class: "list" }, o.above, h("div", { class: "entries" }, shown.map((x) => btn([live(() => o.title(x) || "Untitled"), o.sub && live(() => o.sub!(x), "hint")], () => { choose(x); render(); }, { class: `entry ${o.cls?.(x) ?? ""}${x === cur ? " on" : ""}`, "aria-pressed": String(x === cur) }))),
+    h("div", { class: "list" }, o.above, h("div", { class: "entries" }, shown.map((x) => { const entry = btn([live(() => o.title(x) || "Untitled"), o.sub && live(() => o.sub!(x), "hint")], () => { choose(x); render(); }, { class: `entry ${o.cls?.(x) ?? ""}${x === cur ? " on" : ""}`, "aria-pressed": String(x === cur) }); return o.tick ? h("div", { class: "ticked" }, h("input", { type: "checkbox", "data-key": `tick-${x.id}`, "aria-label": `${o.title(x)} ${o.tick.label}`, checked: o.tick.on(x), onchange: (e: Event) => o.tick!.set(x, (e.target as HTMLInputElement).checked) }), entry) : entry; })),
       btn(`Add ${o.what}`, () => { const x = o.make(); o.items.push(x); choose(x); commit(); }, { class: "main" })),
     h("div", { class: "panel detail-form" }, cur ? [h("div", { class: "nest-head" }, h("h2", {}, live(() => o.title(cur) || "Untitled")), h("div", { class: "tools" },
       o.ordered && o.items.length > 1 ? rowTools(o.items, o.items.indexOf(cur), o.what) : [btn("Duplicate", () => { const x = structuredClone(cur); if (x.id) { x.id = newId(x.id, o.items); if (x.name) x.name += " copy"; } o.items.splice(o.items.indexOf(cur) + 1, 0, x); choose(x); commit(); }, { class: "tiny" }), btn("Delete", remove, { class: "tiny" })])), o.form(cur)]
@@ -58,15 +83,13 @@ function scenarioTab(): Child {
     h("div", { class: "panel stack" }, h("h2", {}, "Scenario"), fields(text(sc, "name", "Name"), text(sc, "goal", "Goal, shown to players during the game", { long: true, optional: true }), text(sc, "intro", "Introduction, shown in the lobby", { long: true })),
       section("Starting tiles", "With more than one, each player picks where their hero starts.", many(startTiles(sc), choices.tile(), (v) => { if (v.length) setStarts(v as string[]); else toast("Heroes need at least one starting tile."); })),
       fields(pick(sc, "activeFlank", "First active flank", choices.battleTile())),
-      section("Honor cards", "Shared by the team. The ones earned in earlier battles are added by the host in the lobby.", fields(pick(sc, "reputation", "Earned for a win or a hold", choices.honor(), { none: "None" })), !!p.honor?.length && h("details", {}, h("summary", { class: "plain" }, live(() => `Also in play from the start (${sc.honor?.length ?? 0})`)), many(sc.honor ?? [], choices.honor(), (v) => { if (v.length) sc.honor = v as string[]; else delete sc.honor; })))),
+      section("Honor cards", "Shared by the team. The ones earned in earlier battles are added by the host in the lobby. Set how many the team starts with under Honor cards.", fields(pick(sc, "reputation", "Earned for a win or a hold", choices.honor(), { none: "None" })))),
     h("div", { class: "panel stack" }, h("h2", {}, "Player status"),
-      fields(pick(sc, "tier", "Tier", choices.tier(), { hint: "Heroes get the class cards of this tier and every tier below it." })),
+      fields(pick(sc, "tier", "Tier", choices.tier(), { hint: "Class cards, unit cards and the stress limit all follow this." })),
       h("table", { class: "tiers" }, h("thead", {}, h("tr", {}, ["Tier", "Stress limit", "Ability cards", "Powers", "Unit cards"].map((x) => h("th", {}, x)))), h("tbody", {}, TIERS.map((t) => {
         const ks = p.classes.map((c) => classAt(p, t, c.id)), range = (xs: number[]) => { const a = Math.min(...xs), b = Math.max(...xs); return a === b ? String(a) : `${a} to ${b}`; }, at = { ...sc, tier: t };
         return h("tr", { class: (sc.tier ?? "recruit") === t ? "on" : "" }, h("th", { scope: "row" }, cap(t)), h("td", {}, rulesFor(p, at).maxStress), h("td", {}, range(ks.map((c) => c.hand.length))), h("td", {}, range(ks.map((c) => c.powers.length))), h("td", {}, SIDES.reduce((n, s) => n + LINES.reduce((m, l) => m + unitDeck(p, at, s, l).reduce((q, u) => q + u.count, 0), 0), 0)));
       }))),
-      h("p", { class: "hint" }, "Set each tier's cards and powers under Classes."),
-      blankTier(p, sc.tier) && h("p", { class: "note" }, `No class in this pack gains powers at ${cap(sc.tier!)} tier. The demo pack leaves those blank. Use "Add cards" above to bring in a card file, or fill them in under Classes.`),
       h("h3", {}, "Overrides for this scenario"), h("p", { class: "hint" }, "Leave a box empty to use the normal value."),
       fields(rule("maxStress", "Stress limit", 1, 30), rule("actionsPerTurn", "Actions per turn", 1, 20), rule("respiteAmount", "Stress or cards per rest", 0, 10), rule("minHeroes", "Fewest heroes", 1, 8), rule("maxHeroes", "Most heroes", 1, 8), rule("advanceUnits", "Units per line that move on when a flank falls", 0, 3), rule("startingTactics", "Tactic tokens at setup", 0, 20), rule("championLeaveStress", "Stress to leave a champion", 0, 10), rule("lineCapacity", "Spaces per line", 1, 20))),
     h("div", { class: "panel stack" }, h("h2", {}, "Whole pack"), h("p", { class: "hint" }, "A pack holds your scenarios and every card they share."), fields(text(p, "name", "Pack name"), text(names, "alliance", "Name of the heroes' side"), text(names, "enemy", "Name of the enemy side"))));
@@ -114,12 +137,14 @@ function eventsTab(): Child {
         x.battle !== "draw-again" && section("Battle phase", null, fields(pick(x, "battleAt", "Fight at", choices.where(), { none: "The active flank" })), h("h4", {}, "Before the battle"), effectList(x.before ?? [], {}, (xs) => { if (xs.length) x.before = xs; else delete x.before; }), h("h4", {}, "After the battle"), effectList(x.after ?? [], {}, (xs) => { if (xs.length) x.after = xs; else delete x.after; }))];
     } });
 }
+/** The scenario's tier, repeated on the tabs it changes. */
+const tierPicker = () => pick(scenario(), "tier", `Tier of ${scenario().name}`, choices.tier(), { hint: "The cards below follow this." });
 function unitsTab(): Child {
   const p = store.pack, sc = scenario(), f = store.filter, filter = (k: string, label: string, cs: readonly (readonly [unknown, string])[]) => h("label", { class: "field" }, h("span", {}, label), select(f[k] ?? "", [["", "All"], ...cs], (v) => { f[k] = v as string; render(); }));
   return manage({ key: "unit", items: p.unitCards, what: "a unit card", title: (x) => x.name || x.text, sub: (x) => `${sideName(x.side)} ${LINE_NAME[x.line as "missile"]}, ${cap(x.tier)}, ${x.count} ${x.count === 1 ? "copy" : "copies"}${x.scenarios ? ", limited" : ""}`, cls: (x) => `${x.side}-edge`,
-    show: (x) => (!f.side || x.side === f.side) && (!f.line || x.line === f.line) && (!f.tier || x.tier === f.tier),
-    above: [hasPlaceholders() && h("p", { class: "note" }, "This pack still has the demo's placeholder unit cards. \"Add cards\" above swaps them for the ones in a card file."), h("table", { class: "tiers" }, h("thead", {}, h("tr", {}, h("th", {}, "This scenario's decks"), LINES.map((l) => h("th", {}, cap(l))))), h("tbody", {}, SIDES.map((s) => h("tr", {}, h("th", { scope: "row", class: `${s}-text` }, sideName(s)), LINES.map((l) => h("td", {}, live(() => String(unitDeck(p, sc, s, l).reduce((n, u) => n + u.count, 0))))))))), h("div", { class: "fields" }, filter("side", "Side", choices.side()), filter("line", "Line", choices.line()), filter("tier", "Tier", choices.tier()))],
-    make: () => ({ id: newId(`${f.side || "alliance"}-${f.line || "infantry"}`, p.unitCards), side: f.side || "alliance", line: f.line || "infantry", tier: f.tier || sc.tier || "recruit", count: 1, text: "Roll 2 battle dice.", effects: [{ do: "roll", dice: 2, side: f.side === "enemy" ? "alliance" : "enemy", line: f.line || "infantry", where: "here" }] }),
+    show: (x) => (!f.side || x.side === f.side) && (!f.line || x.line === f.line) && (f.tier === "all" || (f.tier ? x.tier === f.tier : unitDeck(p, sc, x.side as "enemy", x.line as "missile").some((u) => u === x))),
+    above: [tierPicker(), h("table", { class: "tiers" }, h("thead", {}, h("tr", {}, h("th", {}, "This scenario's decks"), LINES.map((l) => h("th", {}, cap(l))))), h("tbody", {}, SIDES.map((s) => h("tr", {}, h("th", { scope: "row", class: `${s}-text` }, sideName(s)), LINES.map((l) => h("td", {}, live(() => String(unitDeck(p, sc, s, l).reduce((n, u) => n + u.count, 0))))))))), h("div", { class: "fields" }, filter("side", "Side", choices.side()), filter("line", "Line", choices.line()), h("label", { class: "field" }, h("span", {}, "Show"), select(f.tier ?? "", [["", "In use"], ...choices.tier().map(([v, l]) => [v, `${l} only`] as const), ["all", "Every card"]], (v) => { f.tier = v as string; render(); })))],
+    make: () => ({ id: newId(`${f.side || "alliance"}-${f.line || "infantry"}`, p.unitCards), side: f.side || "alliance", line: f.line || "infantry", tier: (f.tier !== "all" && f.tier) || sc.tier || "recruit", count: 1, text: "Roll 2 battle dice.", effects: [{ do: "roll", dice: 2, side: f.side === "enemy" ? "alliance" : "enemy", line: f.line || "infantry", where: "here" }] }),
     form: (x) => [fields(text(x, "name", "Name", { optional: true }), pick(x, "side", "Whose card", choices.side()), pick(x, "line", "Line", choices.line()), pick(x, "tier", "Tier", choices.tier()), num(x, "count", "Copies", 1, 20), cardText(x, () => x.effects)), section("Effects", "\"Side\" is whoever is affected, not whose card it is.", effectList(x.effects, { fight: true })),
       p.scenarios.length > 1 && section("Scenarios", "Tick some to use this card only there. With none ticked, every scenario uses it.", many(x.scenarios ?? [], p.scenarios.map((s) => [s.id, s.name] as const), (v) => { if (v.length) x.scenarios = v; else delete x.scenarios; }))] });
 }
@@ -147,23 +172,49 @@ function handForm(hand: string[]): Child {
 }
 const classesTab = () => manage({ key: "class", items: store.pack.classes, what: "a class", title: (x) => x.name, sub: (x) => x.mastered.map((a: string) => a.toUpperCase()).join(" and "),
   make: () => ({ id: newId("class", store.pack.classes), name: "New class", mastered: ["str", "con"], hand: store.pack.abilityCards.slice(0, 4).map((c) => c.id), powers: [], veteran: { hand: [], powers: [] }, legendary: { hand: [], powers: [] } }),
+  above: tierPicker(),
   form: (x) => {
+    const sc = scenario(), now = classAt(store.pack, sc.tier, x.id), hand = startingHand(store.pack, sc, x.id), cardName = (id: string) => store.pack.abilityCards.find((c) => c.id === id)?.name ?? id;
     const all = () => [...x.powers, ...(x.veteran?.powers ?? []), ...(x.legendary?.powers ?? [])];
     const tier = (t: "veteran" | "legendary", n: number) => { const c: TierCard | undefined = x[t]; return section(`${cap(t)} card`, `Added at ${cap(t)} tier. The real cards add 2 ability cards, for ${n} in all.`, c ? [h("h4", {}, "Mastered abilities, added to the ones above"), many(c.mastered ?? [], choices.ability(), (v) => { c.mastered = v as TierCard["mastered"]; }), h("h4", {}, "Ability cards"), handForm(c.hand), h("h4", {}, "Powers"), powerForm(c.powers, all)] : btn(`Add a ${t} card`, () => { x[t] = { hand: [], powers: [] }; commit(); })); };
-    return [fields(text(x, "name", "Name")), section("Mastered abilities", "The real classes have 2.", many(x.mastered, choices.ability(), (v) => { x.mastered = v; })), section("Recruit card", "Every hero has this one. The real cards give 4 ability cards and 3 powers.", h("h4", {}, "Ability cards"), handForm(x.hand), h("h4", {}, "Powers"), powerForm(x.powers, all)), tier("veteran", 6), tier("legendary", 8)];
+    return [section(`At ${cap(sc.tier ?? "recruit")} tier`, null, h("p", {}, `Mastered: ${now.mastered.map((a) => a.toUpperCase()).join(", ")}.`), h("p", {}, `Starts with ${[...new Set(hand)].map((c) => `${hand.filter((k) => k === c).length} ${cardName(c)}`).join(", ")}.`), now.powers.map((w) => h("p", {}, h("strong", {}, `${w.name} (${w.ability.toUpperCase()}). `), w.text))),
+      h("details", { class: "stack", open: store.sel.editClass === 1, ontoggle: (e: Event) => { store.sel.editClass = (e.target as HTMLDetailsElement).open ? 1 : 0; } }, h("summary", {}, "Change this class"), h("div", { class: "stack" }, fields(text(x, "name", "Name")), section("Mastered abilities", "The real classes have 2.", many(x.mastered, choices.ability(), (v) => { x.mastered = v; })), section("Recruit card", "Every hero has this one. The real cards give 4 ability cards and 3 powers.", h("h4", {}, "Ability cards"), handForm(x.hand), h("h4", {}, "Powers"), powerForm(x.powers, all)), tier("veteran", 6), tier("legendary", 8)))];
   } });
-function cardsTab(): Child {
-  const p = store.pack, all = () => [...p.abilityCards, ...p.equipment, ...(p.honor ?? [])], kind = store.filter.cards === "equipment" ? "equipment" : store.filter.cards === "honor" ? "honor" : "ability";
-  const swap = (k: string, l: string) => btn(l, () => { store.filter.cards = k; render(); }, { class: kind === k ? "on" : "", "aria-pressed": String(kind === k) });
-  const common = (x: Obj) => [fields(text(x, "name", "Name"), kind !== "equipment" && pick(x, "ability", "Ability", choices.ability()), kind === "honor" && pick(x, "kind", "Kind", [["medal", "Medal, chosen after a win"], ["reputation", "Reputation, set by the scenario"]]), pick(x, "timing", "When it can be played", choices.timing()), pick(x, "only", "Limit", choices.only(), { none: "No limit" }), cardText(x, () => x.effects)), section("Effects", null, effectList(x.effects, useOf(x.timing)))];
-  const above = h("div", { class: "row" }, swap("ability", "Ability cards"), swap("equipment", "Equipment"), swap("honor", "Honor cards"));
-  if (kind === "honor") return manage({ key: "honor", items: (p.honor ??= []), what: "an honor card", above: [above, h("p", { class: "hint" }, "Medals and Reputation cards. They work like ability cards, but the whole team shares them and each works once per battle.")], title: (x) => x.name, sub: (x) => `${cap(x.kind)}, ${x.ability.toUpperCase()}`, form: common,
-    make: () => { const like = p.abilityCards[0]; return { id: newId("honor", all()), name: "New honor card", kind: "medal", ability: like.ability, timing: like.timing, text: like.text, effects: structuredClone(like.effects) }; } });
-  return kind === "ability"
-    ? manage({ key: "ability", items: p.abilityCards, what: "an ability card", above, title: (x) => x.name, sub: (x) => x.ability.toUpperCase(), make: () => ({ id: newId("ability", all()), name: "New ability card", ability: "str", timing: "free", text: "", effects: [] }), form: common })
-    : manage({ key: "equipment", items: p.equipment, what: "equipment", above, title: (x) => x.name, sub: (x) => String(choices.timing().find(([t]) => t === x.timing)?.[1] ?? ""), make: () => ({ id: newId("equipment", all()), name: "New equipment", timing: "free", text: "", effects: [] }), form: common });
+const cardIds = () => [...store.pack.abilityCards, ...store.pack.equipment, ...(store.pack.honor ?? [])];
+/** How many of each ability card every class starts with. What the cards do is fixed. */
+function abilityTab(): Child {
+  const p = store.pack, sc = scenario(), changed = Object.values(sc.hands ?? {}).some((x) => Object.keys(x).length);
+  const set = (cls: string, card: string, by: number) => {
+    const all = (sc.hands ??= {}), mine = (all[cls] ??= {}), n = (mine[card] ?? 0) + by;
+    if (n) mine[card] = n; else delete mine[card];
+    if (!Object.keys(mine).length) delete all[cls];
+    if (!Object.keys(all).length) delete sc.hands;
+    commit();
+  };
+  return h("div", { class: "stack" },
+    h("div", { class: "panel stack" }, h("h2", {}, "Ability cards each hero starts with"), h("p", { class: "hint" }, "Filled in from the scenario's tier. Changes here apply to this scenario only and are shown in yellow."), fields(tierPicker()),
+      h("div", { class: "scroll-x" }, h("table", { class: "hands" }, h("thead", {}, h("tr", {}, h("th", {}, "Class"), p.abilityCards.map((c) => h("th", { title: c.text }, c.name)), h("th", {}, "Total"))), h("tbody", {}, p.classes.map((k) => {
+        const hand = startingHand(p, sc, k.id);
+        return h("tr", {}, h("th", { scope: "row" }, k.name), p.abilityCards.map((c) => h("td", {}, counter(`hand-${k.id}-${c.id}`, "", `${c.name} for ${k.name}`, hand.filter((x) => x === c.id).length, (n) => set(k.id, c.id, n - hand.filter((x) => x === c.id).length), hand.length < 20 ? 20 : 0, !!sc.hands?.[k.id]?.[c.id]))), h("td", {}, hand.length));
+      })))),
+      changed && btn("Go back to the tier's cards", () => { delete sc.hands; commit(); })),
+    h("div", { class: "panel stack" }, h("h2", {}, "What they do"), p.abilityCards.map((c) => h("p", {}, h("strong", {}, `${c.name}. `), c.text))));
 }
-const VIEWS: Record<Tab, () => Child> = { Scenario: scenarioTab, Map: mapTab, Goals: goalsTab, "Key moments": momentsTab, Events: eventsTab, "Unit cards": unitsTab, Commanders: commandersTab, Champions: championsTab, "War engines": enginesTab, Classes: classesTab, Cards: cardsTab };
+function honorTab(): Child {
+  const p = store.pack, sc = scenario(), have = sc.honor ?? [];
+  return h("div", { class: "panel stack" }, h("h2", {}, "Honor cards the team starts with"), h("p", { class: "hint" }, "Shared by the whole team, and each card works once per battle. Any the team earned in earlier battles are added on top."),
+    ([["medal", "Medals"], ["reputation", "Reputation"]] as const).map(([kind, title]) => section(title, null, h("div", { class: "honor-list" }, (p.honor ?? []).filter((c) => c.kind === kind).map((c) =>
+      h("div", {}, counter(`honor-${c.id}`, `${c.name} (${c.ability.toUpperCase()})`, c.text, have.filter((x) => x === c.id).length, (n) => { const next = setCount(have, c.id, n); if (next.length) sc.honor = next; else delete sc.honor; commit(); }), h("p", { class: "hint" }, c.text)))))));
+}
+function equipmentTab(): Child {
+  const p = store.pack, sc = scenario(), out = () => sc.withoutEquipment ?? [];
+  const put = (id: string, on: boolean) => { const next = on ? out().filter((x) => x !== id) : [...out(), id]; if (next.length) sc.withoutEquipment = next; else delete sc.withoutEquipment; commit(); };
+  return manage({ key: "equipment", items: p.equipment, what: "custom equipment", title: (x) => x.name, sub: (x) => (out().includes(x.id) ? "Left out" : "In this scenario"), cls: (x) => (out().includes(x.id) ? "faded" : ""),
+    above: h("p", { class: "hint" }, "Every card is in this scenario's equipment deck unless you untick it."), tick: { label: "in this scenario", on: (x) => !out().includes(x.id), set: (x, on) => put(x.id, on) },
+    make: () => ({ id: newId("equipment", cardIds()), name: "New equipment", timing: "free", text: "", effects: [] }),
+    form: (x) => [fields(text(x, "name", "Name"), pick(x, "timing", "When it can be played", choices.timing()), pick(x, "only", "Limit", choices.only(), { none: "No limit" }), cardText(x, () => x.effects)), section("Effects", null, effectList(x.effects, useOf(x.timing)))] });
+}
+const VIEWS: Record<Tab, () => Child> = { Scenario: scenarioTab, Map: mapTab, Goals: goalsTab, "Key moments": momentsTab, Events: eventsTab, "Unit cards": unitsTab, Commanders: commandersTab, Champions: championsTab, "War engines": enginesTab, Classes: classesTab, "Ability cards": abilityTab, "Honor cards": honorTab, Equipment: equipmentTab };
 
 // ---------- Problems, in plain words ----------
 /** Turns a path such as events[2].now[0] into a name and a way to get there. */
@@ -179,16 +230,16 @@ function place(at: string): { where: string; go: () => void } {
     const tab: Tab = /^\.(triggers|outcomes|special)/.test(rest) ? "Goals" : /^\.events/.test(rest) ? "Events" : /^\.paths/.test(rest) ? "Map" : "Scenario";
     return { where: `${tab} of ${sc?.name ?? "a scenario"}`, go: here(tab) };
   }
-  const lists: Record<string, [Tab, string]> = { events: ["Events", "event"], unitCards: ["Unit cards", "unit"], commanders: ["Commanders", "commander"], champions: ["Champions", "champion"], warEngines: ["War engines", "engine"], classes: ["Classes", "class"], abilityCards: ["Cards", "ability"], equipment: ["Cards", "equipment"], honor: ["Cards", "honor"] };
+  const lists: Record<string, [Tab, string]> = { events: ["Events", "event"], unitCards: ["Unit cards", "unit"], commanders: ["Commanders", "commander"], champions: ["Champions", "champion"], warEngines: ["War engines", "engine"], classes: ["Classes", "class"], abilityCards: ["Ability cards", "ability"], equipment: ["Equipment", "equipment"], honor: ["Honor cards", "honor"] };
   const l = /^(\w+)(?:\[(\d+)\])?/.exec(at), card = /^card "([^"]+)"/.exec(at);
-  if (card) for (const [k, [tab, key]] of Object.entries(lists)) { const i = (p[k] ?? []).findIndex((x: Obj) => x.id === card[1] || (k === "classes" && JSON.stringify(x).includes(`"id":"${card[1]}"`))); if (i >= 0) return { where: p[k][i].name ?? tab, go: open(tab, () => { store.sel[key] = i; if (tab === "Cards") store.filter.cards = key; }) }; }
-  if (l && lists[l[1]]) { const [tab, key] = lists[l[1]], x = p[l[1]]?.[Number(l[2])]; return { where: x ? `${tab}: ${x.name ?? x.text}` : tab, go: open(tab, () => { if (l[2]) { store.sel[key] = Number(l[2]); store.filter = tab === "Cards" ? { cards: key } : {}; } }) }; }
+  if (card) for (const [k, [tab, key]] of Object.entries(lists)) { const i = (p[k] ?? []).findIndex((x: Obj) => x.id === card[1] || (k === "classes" && JSON.stringify(x).includes(`"id":"${card[1]}"`))); if (i >= 0) return { where: p[k][i].name ?? tab, go: open(tab, () => { store.sel[key] = i; }) }; }
+  if (l && lists[l[1]]) { const [tab, key] = lists[l[1]], x = p[l[1]]?.[Number(l[2])]; return { where: x ? `${tab}: ${x.name ?? x.text}` : tab, go: open(tab, () => { if (l[2]) { store.sel[key] = Number(l[2]); store.filter = tab === "Unit cards" ? { tier: "all" } : {}; } }) }; }
   return { where: "This pack", go: open("Scenario") };
 }
 function problemList(): Child {
   const names = new Map<string, string>();
   JSON.stringify(store.pack, (_, v) => { if (v && typeof v === "object" && v.id && v.name) names.set(v.id, v.name); return v; });
-  return h("div", { class: "panel stack problems" }, h("h2", {}, store.problems.length ? "Problems to fix before playing" : "No problems"), store.problems.slice(0, 30).map((x) => {
+  return h("div", { class: "panel stack problems" }, h("h2", {}, "Problems to fix before playing"), store.problems.slice(0, 30).map((x) => {
     const at = x.indexOf(": "), { where, go } = place(x.slice(0, at));
     return h("div", { class: "role" }, h("span", {}, h("strong", {}, `${where}: `), cap(x.slice(at + 2)).replace(/"([a-z][a-z0-9-]*)"/g, (m, id) => (names.has(id) ? `"${names.get(id)}"` : m))), btn("Go there", go, { class: "tiny" }));
   }));
@@ -199,7 +250,7 @@ function exportPack() {
   const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(store.pack, null, 2)], { type: "application/json" })), download: `${newId(store.pack.name, [])}.json` }) as HTMLAnchorElement;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-async function importPack(e: Event, cardsOnly = false) {
+async function importPack(e: Event) {
   const input = e.target as HTMLInputElement, file = input.files?.[0];
   input.value = ""; // so the same file can be picked again after fixing it
   if (!file) return;
@@ -207,8 +258,7 @@ async function importPack(e: Event, cardsOnly = false) {
     const p = upgrade(JSON.parse(await file.text()) as Pack);
     const lists = ["abilityCards", "equipment", "classes", "commanders", "champions", "unitCards", "events", "scenarios"] as const;
     if (!p || lists.some((k) => !Array.isArray(p[k])) || !p.scenarios.length || p.scenarios.some((s) => !Array.isArray(s.tiles) || !Array.isArray(s.paths) || !Array.isArray(s.events) || !Array.isArray(s.keyMoments))) return toast("That file isn't a Warriors of Krynn pack.");
-    if (cardsOnly) { replacePack(addCards(store.pack, p, demoPack()), true); return toast(`Added the cards from ${p.name}. Your scenarios are unchanged. Event cards still need adding to each scenario's deck, under Events.`, 12000); }
-    replacePack(p); toast(`Opened ${p.name}. Undo brings back what you had.`);
+    replacePack(validatePack(p).length ? p : withCards(p)); toast(`Opened ${p.name}. Undo brings back what you had.`);
   } catch { toast("That file isn't valid JSON."); }
 }
 async function play() {
@@ -226,31 +276,32 @@ function addScenario(copy: boolean) {
   const p = store.pack, base = scenario(), name = copy ? `${base.name} copy` : "New scenario";
   const units = () => ({ infantry: { ready: 4 }, missile: { ready: 3 }, mounted: { ready: 2 } });
   // A new map has new tiles, so only events that don't name a tile can come along.
-  const plain = p.events.filter((e) => !/"tile":"(?!here)/.test(JSON.stringify(e.now)));
+  const plain = base.events.filter((k) => !/"tile":"(?!here)/.test(JSON.stringify(p.events.find((e) => e.id === k.event)?.now)));
   const s: ScenarioDef = copy ? structuredClone(base) : { id: "", name, intro: "", start: "camp", activeFlank: "center",
     tiles: [{ id: "center", name: "Center", kind: "battle", x: 0, y: 0, terrain: "field", battle: { alliance: units(), enemy: units(), commanders: [], neighbors: [] } }, { id: "camp", name: "Command Camp", kind: "adventure", x: 0, y: 0.86, terrain: "field" }],
-    paths: [{ a: "center", b: "camp", road: true }], events: plain.map((e) => ({ event: e.id, count: 2 })), keyMoments: [] };
+    paths: [{ a: "center", b: "camp", road: true }], events: structuredClone(plain), keyMoments: [] };
   s.id = newId(name, p.scenarios); s.name = name;
   if (copy) for (const u of p.unitCards) if (u.scenarios?.includes(base.id)) u.scenarios.push(s.id); // its own cards come along
   p.scenarios.push(s); store.scenario = p.scenarios.length - 1; store.tile = null;
   if (!copy) store.tab = "Map";
   commit();
-  if (!copy) toast("Added a scenario with one flank and a camp. Events that name tiles on another map were left out of its deck.", 8000);
+  if (!copy) toast("Added a scenario with one flank and a camp. Its event deck starts as a copy of the last one, without cards that name tiles on that map.", 8000);
 }
 
 function draw() {
   const focus = (document.activeElement as HTMLElement | null)?.dataset.key, y = document.querySelector(".inspector")?.scrollTop ?? 0;
   clearWatchers(); resetKeys();
-  const p = store.pack, count = h("span", {});
-  watch(() => { count.textContent = store.problems.length ? `${store.problems.length} problem${store.problems.length === 1 ? "" : "s"}` : "No problems"; });
+  const p = store.pack, ready = h("span", { class: "ready", title: "The editor checks your work as you go" }, "Ready to play");
+  const fix = btn("", () => { store.showProblems = !store.showProblems; render(); }, { class: "fix", "aria-expanded": String(store.showProblems) });
+  watch(() => { const n = store.problems.length; ready.hidden = n > 0; fix.hidden = !n; fix.textContent = store.showProblems ? "Hide problems" : n === 1 ? "Show 1 problem to fix" : `Show ${n} problems to fix`; });
   app.replaceChildren(h("div", { class: "editor" },
     h("header", { class: "bar-top" }, h("a", { href: "/" }, "Warriors of Krynn"), h("h1", {}, "Scenario editor"),
       h("div", { class: "row" }, select(store.scenario, p.scenarios.map((s, i) => [i, s.name] as const), (i) => { store.scenario = i as number; store.tile = null; render(); }, "Scenario"), btn("New", () => addScenario(false)), btn("Duplicate", () => addScenario(true)),
         p.scenarios.length > 1 && btn("Delete", () => { const id = scenario().id; p.scenarios.splice(store.scenario, 1); for (const u of p.unitCards) if (u.scenarios) { u.scenarios = u.scenarios.filter((x) => x !== id); if (!u.scenarios.length) delete u.scenarios; } store.scenario = 0; store.tile = null; commit(); toast("Scenario deleted. Undo brings it back."); })),
-      h("div", { class: "row right" }, undoButton("Undo", goBack, canUndo), undoButton("Redo", goForward, canRedo), btn(count, () => { store.showProblems = !store.showProblems; render(); }, { "aria-expanded": String(store.showProblems) }),
-        h("label", { class: "file" }, "Open file", h("input", { type: "file", accept: ".json,application/json", onchange: (e: Event) => importPack(e) })), h("label", { class: "file", title: "Brings in a file's cards and keeps your scenarios" }, "Add cards", h("input", { type: "file", accept: ".json,application/json", "aria-label": "Add cards from a file", onchange: (e: Event) => importPack(e, true) })), btn("Save file", exportPack), btn("Reset to demo", () => { replacePack(demoPack()); toast("Back to the demo pack. Undo brings yours back."); }), btn("Test play", play, { class: "main" }))),
+      h("div", { class: "row right" }, undoButton("Undo", goBack, canUndo), undoButton("Redo", goForward, canRedo), ready, fix,
+        h("label", { class: "file" }, "Open file", h("input", { type: "file", accept: ".json,application/json", onchange: importPack })), btn("Save file", exportPack), btn("Start over", () => { replacePack(builtIn()); toast("Back to the original cards and practice battle. Undo brings your work back."); }, { title: "Go back to the original cards and practice battle" }), btn("Test play", play, { class: "main" }))),
     h("nav", { class: "tabs", "aria-label": "Parts of the pack" }, TABS.map((t) => btn(t, () => { store.tab = t; render(); }, { class: t === store.tab ? "on" : "", "aria-current": t === store.tab ? "page" : undefined }))),
-    store.showProblems && problemList(),
+    store.showProblems && store.problems.length > 0 && problemList(),
     h("main", {}, VIEWS[store.tab]())));
   if (focus) app.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
   const box = document.querySelector(".inspector"); if (box) box.scrollTop = y;

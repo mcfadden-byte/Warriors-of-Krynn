@@ -1,0 +1,7293 @@
+{
+ "format": 1,
+ "id": "warriors-of-krynn",
+ "name": "Warriors of Krynn cards",
+ "sideNames": {
+  "alliance": "Alliance",
+  "enemy": "Dragon Army"
+ },
+ "honor": [
+  {
+   "id": "strength-medal",
+   "name": "Strength Medal",
+   "kind": "medal",
+   "ability": "str",
+   "timing": "afterDice",
+   "text": "Roll 1 additional die.",
+   "effects": [
+    {
+     "do": "addDice",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "wisdom-medal",
+   "name": "Wisdom Medal",
+   "kind": "medal",
+   "ability": "wis",
+   "timing": "afterDice",
+   "text": "Reroll up to 2 dice.",
+   "effects": [
+    {
+     "do": "rerollDice",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "dexterity-medal",
+   "name": "Dexterity Medal",
+   "kind": "medal",
+   "ability": "dex",
+   "timing": "free",
+   "text": "Move exactly 1 tile.",
+   "effects": [
+    {
+     "do": "step",
+     "who": "self"
+    }
+   ]
+  },
+  {
+   "id": "constitution-medal",
+   "name": "Constitution Medal",
+   "kind": "medal",
+   "ability": "con",
+   "timing": "free",
+   "text": "Reduce the stress of a hero on your tile by 2.",
+   "effects": [
+    {
+     "do": "stress",
+     "who": "chooseHere",
+     "amount": -2
+    }
+   ]
+  },
+  {
+   "id": "intelligence-medal",
+   "name": "Intelligence Medal",
+   "kind": "medal",
+   "ability": "int",
+   "timing": "free",
+   "text": "Add 1 tactic token to your tile.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "token": "tactic",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "charisma-medal",
+   "name": "Charisma Medal",
+   "kind": "medal",
+   "ability": "cha",
+   "timing": "free",
+   "text": "Refresh 2 units on your tile.",
+   "effects": [
+    {
+     "do": "refreshUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "far-scouts",
+   "name": "Far Scouts",
+   "kind": "reputation",
+   "ability": "wis",
+   "timing": "afterDice",
+   "text": "Reroll up to 2 dice.",
+   "effects": [
+    {
+     "do": "rerollDice",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "invisible-agents",
+   "name": "Invisible Agents",
+   "kind": "reputation",
+   "ability": "dex",
+   "timing": "free",
+   "text": "Move exactly 1 tile.",
+   "effects": [
+    {
+     "do": "step",
+     "who": "self"
+    }
+   ]
+  },
+  {
+   "id": "infiltrators",
+   "name": "Infiltrators",
+   "kind": "reputation",
+   "ability": "dex",
+   "timing": "free",
+   "text": "Move exactly 1 tile.",
+   "effects": [
+    {
+     "do": "step",
+     "who": "self"
+    }
+   ]
+  },
+  {
+   "id": "saviors-of-vogler",
+   "name": "Saviors of Vogler",
+   "kind": "reputation",
+   "ability": "cha",
+   "timing": "free",
+   "text": "Refresh 2 units on your tile.",
+   "effects": [
+    {
+     "do": "refreshUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "survivors",
+   "name": "Survivors",
+   "kind": "reputation",
+   "ability": "wis",
+   "timing": "afterDice",
+   "text": "Reroll up to 2 dice.",
+   "effects": [
+    {
+     "do": "rerollDice",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "winged-riders-of-kalaman",
+   "name": "Winged Riders of Kalaman",
+   "kind": "reputation",
+   "ability": "int",
+   "timing": "free",
+   "text": "Add 1 tactic token to your tile.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "token": "tactic",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "protectors",
+   "name": "Protectors",
+   "kind": "reputation",
+   "ability": "str",
+   "timing": "afterDice",
+   "text": "Roll 1 additional die.",
+   "effects": [
+    {
+     "do": "addDice",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "heralds-of-the-west",
+   "name": "Heralds of the West",
+   "kind": "reputation",
+   "ability": "cha",
+   "timing": "free",
+   "text": "Refresh 2 units on your tile.",
+   "effects": [
+    {
+     "do": "refreshUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "diehards",
+   "name": "Diehards",
+   "kind": "reputation",
+   "ability": "con",
+   "timing": "free",
+   "text": "Reduce the stress of a hero on your tile by 2.",
+   "effects": [
+    {
+     "do": "stress",
+     "who": "chooseHere",
+     "amount": -2
+    }
+   ]
+  },
+  {
+   "id": "marauders",
+   "name": "Marauders",
+   "kind": "reputation",
+   "ability": "int",
+   "timing": "free",
+   "text": "Add 1 tactic token to your tile.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "token": "tactic",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "saboteurs",
+   "name": "Saboteurs",
+   "kind": "reputation",
+   "ability": "str",
+   "timing": "afterDice",
+   "text": "Roll 1 additional die.",
+   "effects": [
+    {
+     "do": "addDice",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "life-guards",
+   "name": "Life Guards",
+   "kind": "reputation",
+   "ability": "con",
+   "timing": "free",
+   "text": "Reduce the stress of a hero on your tile by 2.",
+   "effects": [
+    {
+     "do": "stress",
+     "who": "chooseHere",
+     "amount": -2
+    }
+   ]
+  }
+ ],
+ "abilityCards": [
+  {
+   "id": "strength",
+   "name": "Strength",
+   "ability": "str",
+   "timing": "afterDice",
+   "text": "Roll 1 additional die.",
+   "effects": [
+    {
+     "do": "addDice",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "wisdom",
+   "name": "Wisdom",
+   "ability": "wis",
+   "timing": "afterDice",
+   "text": "Reroll up to 2 dice.",
+   "effects": [
+    {
+     "do": "rerollDice",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "dexterity",
+   "name": "Dexterity",
+   "ability": "dex",
+   "timing": "free",
+   "text": "Move exactly 1 tile.",
+   "effects": [
+    {
+     "do": "step",
+     "who": "self"
+    }
+   ]
+  },
+  {
+   "id": "constitution",
+   "name": "Constitution",
+   "ability": "con",
+   "timing": "free",
+   "text": "Reduce the stress of a hero on your tile by 2.",
+   "effects": [
+    {
+     "do": "stress",
+     "who": "chooseHere",
+     "amount": -2
+    }
+   ]
+  },
+  {
+   "id": "intelligence",
+   "name": "Intelligence",
+   "ability": "int",
+   "timing": "free",
+   "text": "Add 1 tactic token to your tile.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "token": "tactic",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "charisma",
+   "name": "Charisma",
+   "ability": "cha",
+   "timing": "free",
+   "text": "Refresh 2 units on your tile.",
+   "effects": [
+    {
+     "do": "refreshUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  }
+ ],
+ "equipment": [
+  {
+   "id": "bag-of-coins",
+   "name": "Bag of Coins",
+   "timing": "free",
+   "text": "Automatically succeed on a Charisma conflict or encounter.",
+   "effects": [
+    {
+     "do": "succeed",
+     "ability": "cha"
+    }
+   ]
+  },
+  {
+   "id": "letter-from-command",
+   "name": "Letter from Command",
+   "timing": "free",
+   "text": "Refresh a shaken commander on your tile.",
+   "effects": [
+    {
+     "do": "commander",
+     "side": "alliance",
+     "set": "ready",
+     "where": "here"
+    }
+   ]
+  },
+  {
+   "id": "potion-of-speed",
+   "name": "Potion of Speed",
+   "timing": "free",
+   "text": "Gain 2 actions.",
+   "effects": [
+    {
+     "do": "gainActions",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "healers-kit",
+   "name": "Healer's Kit",
+   "timing": "free",
+   "text": "Reduce the stress of heroes on your tile by up to 5 total (in any combination).",
+   "effects": [
+    {
+     "do": "shareHeal",
+     "amount": 5
+    }
+   ]
+  },
+  {
+   "id": "caltrops",
+   "name": "Caltrops",
+   "timing": "free",
+   "text": "You don't take stress from leaving tiles with vile champions this turn.",
+   "effects": [
+    {
+     "do": "moveSilently",
+     "stops": true
+    }
+   ]
+  },
+  {
+   "id": "basic-poison",
+   "name": "Basic Poison",
+   "timing": "afterDice",
+   "only": "champion",
+   "text": "After you roll battle dice in a conflict with a vile champion, add 1 hit.",
+   "effects": [
+    {
+     "do": "addHits",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "stolen-plans",
+   "name": "Stolen Plans",
+   "timing": "turnStart",
+   "text": "Before the event card is drawn, look at the next 3 event cards and put them back on top in any order.",
+   "effects": [
+    {
+     "do": "orderEvents",
+     "from": 3
+    }
+   ]
+  },
+  {
+   "id": "conscription-orders",
+   "name": "Conscription Orders",
+   "timing": "battleStart",
+   "text": "Add 2 Alliance units to your battle tile.",
+   "effects": [
+    {
+     "do": "addUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "forged-papers",
+   "name": "Forged Papers",
+   "timing": "free",
+   "text": "Place yourself on any tile up to 4 tiles away.",
+   "effects": [
+    {
+     "do": "place",
+     "who": "self",
+     "to": "any",
+     "within": 4
+    }
+   ]
+  },
+  {
+   "id": "scroll-of-fear",
+   "name": "Scroll of Fear",
+   "timing": "battleStart",
+   "text": "Shake the Dragon Army commander or up to 3 Dragon Army units on your tile.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Shake the Dragon Army commander",
+       "effects": [
+        {
+         "do": "commander",
+         "side": "enemy",
+         "set": "shaken",
+         "where": "here"
+        }
+       ]
+      },
+      {
+       "label": "Shake up to 3 Dragon Army units",
+       "effects": [
+        {
+         "do": "shakeUnits",
+         "side": "enemy",
+         "line": "any",
+         "where": "here",
+         "amount": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alchemists-fire",
+   "name": "Alchemist's Fire",
+   "timing": "free",
+   "text": "While on a battle tile, roll the skirmish die. Add 1 fire token to the Dragon Army line matching the result.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "skirmish",
+     "where": "here",
+     "token": "fire",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "sacred-banner",
+   "name": "Sacred Banner",
+   "timing": "battleStart",
+   "text": "Refresh all units in 1 line on your tile.",
+   "effects": [
+    {
+     "do": "refreshUnits",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "amount": 20
+    }
+   ]
+  }
+ ],
+ "classes": [
+  {
+   "id": "barbarian",
+   "name": "Barbarian",
+   "mastered": [
+    "con",
+    "str"
+   ],
+   "hand": [
+    "constitution",
+    "constitution",
+    "strength",
+    "wisdom"
+   ],
+   "powers": [
+    {
+     "id": "awake",
+     "name": "Awake",
+     "ability": "con",
+     "timing": "action",
+     "text": "Take 1 stress. Refresh the Alliance commander on your tile.",
+     "effects": [
+      {
+       "do": "stress",
+       "who": "self",
+       "amount": 1
+      },
+      {
+       "do": "commander",
+       "side": "alliance",
+       "set": "ready",
+       "where": "here"
+      }
+     ]
+    },
+    {
+     "id": "dauntless",
+     "name": "Dauntless",
+     "ability": "con",
+     "timing": "afterDice",
+     "text": "Apply extra hits equal to half your stress rounded up.",
+     "effects": [
+      {
+       "do": "addHits",
+       "amount": "halfStress"
+      }
+     ]
+    },
+    {
+     "id": "rage",
+     "name": "Rage",
+     "ability": "str",
+     "timing": "battleStart",
+     "text": "Add 1 tactic token to any line. If you're on a wilderness tile, add 2 tokens instead.",
+     "effects": [
+      {
+       "do": "if",
+       "when": {
+        "wilderness": true
+       },
+       "then": [
+        {
+         "do": "token",
+         "side": "alliance",
+         "line": "choose",
+         "where": "here",
+         "token": "tactic",
+         "amount": 2
+        }
+       ],
+       "else": [
+        {
+         "do": "token",
+         "side": "alliance",
+         "line": "choose",
+         "where": "here",
+         "token": "tactic",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "con",
+     "wis"
+    ],
+    "hand": [
+     "constitution",
+     "wisdom"
+    ],
+    "powers": [
+     {
+      "id": "mindless-rage",
+      "name": "Mindless Rage",
+      "ability": "con",
+      "timing": "action",
+      "text": "Take up to 3 stress. Apply hits to Dragon Army units on your tile equal to the stress you took.",
+      "effects": [
+       {
+        "do": "choose",
+        "prompt": "Choose one",
+        "options": [
+         {
+          "label": "Take 1 stress",
+          "effects": [
+           {
+            "do": "stress",
+            "who": "self",
+            "amount": 1
+           },
+           {
+            "do": "hit",
+            "side": "enemy",
+            "line": "any",
+            "where": "here",
+            "amount": 1
+           }
+          ]
+         },
+         {
+          "label": "Take 2 stress",
+          "effects": [
+           {
+            "do": "stress",
+            "who": "self",
+            "amount": 2
+           },
+           {
+            "do": "hit",
+            "side": "enemy",
+            "line": "any",
+            "where": "here",
+            "amount": 2
+           }
+          ]
+         },
+         {
+          "label": "Take 3 stress",
+          "effects": [
+           {
+            "do": "stress",
+            "who": "self",
+            "amount": 3
+           },
+           {
+            "do": "hit",
+            "side": "enemy",
+            "line": "any",
+            "where": "here",
+            "amount": 3
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "make-an-example",
+      "name": "Make an Example",
+      "ability": "wis",
+      "timing": "championDefeated",
+      "text": "Shake a Dragon Army commander on any tile.",
+      "effects": [
+       {
+        "do": "commander",
+        "side": "enemy",
+        "set": "shaken",
+        "where": "choose"
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "con",
+     "str"
+    ],
+    "hand": [
+     "constitution",
+     "strength"
+    ],
+    "powers": [
+     {
+      "id": "intimidating-presence",
+      "name": "Intimidating Presence",
+      "ability": "con",
+      "timing": "action",
+      "text": "Take 1 stress. Add tactic tokens equal to your stress to any line. Remove 1 of your Constitution ability cards.",
+      "effects": [
+       {
+        "do": "stress",
+        "who": "self",
+        "amount": 1
+       },
+       {
+        "do": "token",
+        "side": "alliance",
+        "line": "choose",
+        "where": "choose",
+        "token": "tactic",
+        "amount": "stress"
+       },
+       {
+        "do": "removeCard",
+        "ability": "con"
+       }
+      ]
+     },
+     {
+      "id": "fiery-speech",
+      "name": "Fiery Speech",
+      "ability": "str",
+      "timing": "afterDice",
+      "text": "Change all Woe results to Double Hits.",
+      "effects": [
+       {
+        "do": "changeDice",
+        "from": "woe",
+        "to": "double"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "bard",
+   "name": "Bard",
+   "mastered": [
+    "cha",
+    "dex"
+   ],
+   "hand": [
+    "charisma",
+    "charisma",
+    "dexterity",
+    "intelligence"
+   ],
+   "powers": [
+    {
+     "id": "cheer-on",
+     "name": "Cheer On",
+     "ability": "cha",
+     "timing": "action",
+     "text": "Add 2 tactic tokens to your tile.",
+     "effects": [
+      {
+       "do": "token",
+       "side": "alliance",
+       "line": "any",
+       "where": "here",
+       "token": "tactic",
+       "amount": 2
+      }
+     ]
+    },
+    {
+     "id": "vicious-mockery",
+     "name": "Vicious Mockery",
+     "ability": "cha",
+     "timing": "afterDice",
+     "text": "Each Woe result counts as 2 Woe.",
+     "effects": [
+      {
+       "do": "doubleWoe"
+      }
+     ]
+    },
+    {
+     "id": "misdirection",
+     "name": "Misdirection",
+     "ability": "dex",
+     "timing": "unitCard",
+     "text": "Choose which line that card targets (the line must have at least 1 unit, and a card can't target a line on its own side).",
+     "effects": [
+      {
+       "do": "retarget",
+       "line": "choose"
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "cha",
+     "int"
+    ],
+    "hand": [
+     "charisma",
+     "intelligence"
+    ],
+    "powers": [
+     {
+      "id": "countercharm",
+      "name": "Countercharm",
+      "ability": "cha",
+      "timing": "action",
+      "text": "Refresh all Alliance units on your tile.",
+      "effects": [
+       {
+        "do": "refreshUnits",
+        "side": "alliance",
+        "line": "all",
+        "where": "here",
+        "amount": 20
+       }
+      ]
+     },
+     {
+      "id": "to-me-my-friend",
+      "name": "To Me, My Friend!",
+      "ability": "int",
+      "timing": "battleStart",
+      "text": "If you're on the active flank, place another hero on your tile.",
+      "effects": [
+       {
+        "do": "place",
+        "who": "other",
+        "to": "here"
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "cha",
+     "dex"
+    ],
+    "hand": [
+     "charisma",
+     "dexterity"
+    ],
+    "powers": [
+     {
+      "id": "song-of-rest",
+      "name": "Song of Rest",
+      "ability": "cha",
+      "timing": "action",
+      "text": "Choose 2 heroes on any tile. Each may return 3 ability cards from their discard pile to their hand. Remove 1 of your Charisma ability cards.",
+      "effects": [
+       {
+        "do": "returnCards",
+        "who": "choose2",
+        "amount": 3
+       },
+       {
+        "do": "removeCard",
+        "ability": "cha"
+       }
+      ]
+     },
+     {
+      "id": "battle-magic",
+      "name": "Battle Magic",
+      "ability": "dex",
+      "timing": "championDefeated",
+      "text": "Defeat a vile champion with a difficulty of 2 on any tile.",
+      "effects": [
+       {
+        "do": "defeatChampion",
+        "anywhere": true,
+        "difficulty": 2
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "cleric",
+   "name": "Cleric",
+   "mastered": [
+    "wis",
+    "con"
+   ],
+   "hand": [
+    "wisdom",
+    "wisdom",
+    "constitution",
+    "charisma"
+   ],
+   "powers": [
+    {
+     "id": "bless",
+     "name": "Bless",
+     "ability": "wis",
+     "timing": "battleStart",
+     "text": "Add 2 tactic tokens to your tile, or Refresh 3 units on your tile.",
+     "effects": [
+      {
+       "do": "choose",
+       "prompt": "Choose one",
+       "options": [
+        {
+         "label": "Add 2 tactic tokens",
+         "effects": [
+          {
+           "do": "token",
+           "side": "alliance",
+           "line": "any",
+           "where": "here",
+           "token": "tactic",
+           "amount": 2
+          }
+         ]
+        },
+        {
+         "label": "Refresh 3 units",
+         "effects": [
+          {
+           "do": "refreshUnits",
+           "side": "alliance",
+           "line": "any",
+           "where": "here",
+           "amount": 3
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "spiritual-hammer",
+     "name": "Spiritual Hammer",
+     "ability": "wis",
+     "timing": "battleStart",
+     "text": "Remove 1 Dragon Army unit on your tile.",
+     "effects": [
+      {
+       "do": "removeUnits",
+       "side": "enemy",
+       "line": "any",
+       "where": "here",
+       "amount": 1
+      }
+     ]
+    },
+    {
+     "id": "field-medicine",
+     "name": "Field Medicine",
+     "ability": "con",
+     "timing": "action",
+     "text": "Reduce the stress of 1 hero on your tile to 0.",
+     "effects": [
+      {
+       "do": "stress",
+       "who": "chooseHere",
+       "amount": -20
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "wis",
+     "cha"
+    ],
+    "hand": [
+     "wisdom",
+     "charisma"
+    ],
+    "powers": [
+     {
+      "id": "divine-intervention",
+      "name": "Divine Intervention",
+      "ability": "wis",
+      "timing": "action",
+      "text": "Make any flank the active flank. Remove 1 non-Wisdom ability card.",
+      "effects": [
+       {
+        "do": "activeFlank",
+        "where": "choose"
+       },
+       {
+        "do": "removeCard",
+        "not": "wis"
+       }
+      ]
+     },
+     {
+      "id": "spies-on-the-inside",
+      "name": "Spies on the Inside",
+      "ability": "cha",
+      "timing": "unitCard",
+      "text": "After resolving that unit card, reveal another from the same deck and resolve it. This doesn't count as a new battle.",
+      "effects": [
+       {
+        "do": "nextCard",
+        "later": true
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "wis",
+     "con"
+    ],
+    "hand": [
+     "wisdom",
+     "constitution"
+    ],
+    "powers": [
+     {
+      "id": "be-at-rest",
+      "name": "Be at Rest",
+      "ability": "wis",
+      "timing": "action",
+      "text": "Reduce the stress of 2 other heroes (even those on other tiles) by 5 each. Remove 1 of your Wisdom ability cards.",
+      "effects": [
+       {
+        "do": "stress",
+        "who": "others2",
+        "amount": -5
+       },
+       {
+        "do": "removeCard",
+        "ability": "wis"
+       }
+      ]
+     },
+     {
+      "id": "bolster-the-faithful",
+      "name": "Bolster the Faithful",
+      "ability": "con",
+      "timing": "action",
+      "text": "Add 1 Alliance unit to any line that has 2 or fewer units. Add 3 tactic tokens to that line.",
+      "effects": [
+       {
+        "do": "addUnits",
+        "side": "alliance",
+        "line": "choose",
+        "where": "choose",
+        "amount": 1,
+        "having": {
+         "max": 2
+        }
+       },
+       {
+        "do": "token",
+        "side": "alliance",
+        "line": "same",
+        "where": "same",
+        "token": "tactic",
+        "amount": 3
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "druid",
+   "name": "Druid",
+   "mastered": [
+    "wis",
+    "int"
+   ],
+   "hand": [
+    "wisdom",
+    "wisdom",
+    "intelligence",
+    "strength"
+   ],
+   "powers": [
+    {
+     "id": "animal-allies",
+     "name": "Animal Allies",
+     "ability": "wis",
+     "timing": "battleStart",
+     "text": "Add 1 tactic token to your tile. If you're on a wilderness tile, add 2 tokens instead.",
+     "effects": [
+      {
+       "do": "if",
+       "when": {
+        "wilderness": true
+       },
+       "then": [
+        {
+         "do": "token",
+         "side": "alliance",
+         "line": "any",
+         "where": "here",
+         "token": "tactic",
+         "amount": 2
+        }
+       ],
+       "else": [
+        {
+         "do": "token",
+         "side": "alliance",
+         "line": "choose",
+         "where": "here",
+         "token": "tactic",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "grasping-vines",
+     "name": "Grasping Vines",
+     "ability": "wis",
+     "timing": "action",
+     "text": "Remove 1 Dragon Army unit on any wilderness battle tile.",
+     "effects": [
+      {
+       "do": "removeUnits",
+       "side": "enemy",
+       "line": "any",
+       "where": "wilderness",
+       "amount": 1
+      }
+     ]
+    },
+    {
+     "id": "nature-sense",
+     "name": "Nature Sense",
+     "ability": "int",
+     "timing": "action",
+     "text": "Place yourself on any wilderness battle tile.",
+     "effects": [
+      {
+       "do": "place",
+       "who": "self",
+       "to": "wildernessBattle"
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "wis",
+     "str"
+    ],
+    "hand": [
+     "wisdom",
+     "strength"
+    ],
+    "powers": [
+     {
+      "id": "call-the-trees",
+      "name": "Call the Trees",
+      "ability": "wis",
+      "timing": "action",
+      "text": "Add a wilderness token to your tile. If both are in play, you may not use this power.",
+      "effects": [
+       {
+        "do": "wilderness",
+        "tile": "here",
+        "on": true,
+        "limit": 2
+       }
+      ]
+     },
+     {
+      "id": "wildshape",
+      "name": "Wildshape",
+      "ability": "str",
+      "timing": "battleStart",
+      "text": "Add 1 tactic token to any line. If you're on a wilderness tile, add 3 tokens instead.",
+      "effects": [
+       {
+        "do": "if",
+        "when": {
+         "wilderness": true
+        },
+        "then": [
+         {
+          "do": "token",
+          "side": "alliance",
+          "line": "choose",
+          "where": "here",
+          "token": "tactic",
+          "amount": 3
+         }
+        ],
+        "else": [
+         {
+          "do": "token",
+          "side": "alliance",
+          "line": "choose",
+          "where": "here",
+          "token": "tactic",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "wis",
+     "int"
+    ],
+    "hand": [
+     "wisdom",
+     "intelligence"
+    ],
+    "powers": [
+     {
+      "id": "tracker",
+      "name": "Tracker",
+      "ability": "wis",
+      "timing": "action",
+      "text": "Place yourself on any wilderness tile. Gain 1 action. Remove 1 of your Wisdom ability cards.",
+      "effects": [
+       {
+        "do": "place",
+        "who": "self",
+        "to": "wilderness"
+       },
+       {
+        "do": "gainActions",
+        "amount": 1
+       },
+       {
+        "do": "removeCard",
+        "ability": "wis"
+       }
+      ]
+     },
+     {
+      "id": "cleansing-rains",
+      "name": "Cleansing Rains",
+      "ability": "int",
+      "timing": "action",
+      "text": "Remove any number of fire tokens from any battle tiles.",
+      "effects": [
+       {
+        "do": "removeTokens",
+        "tokens": [
+         "fire"
+        ],
+        "amount": 20,
+        "where": "choose"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "fighter",
+   "name": "Fighter",
+   "mastered": [
+    "str",
+    "con"
+   ],
+   "hand": [
+    "strength",
+    "strength",
+    "constitution",
+    "dexterity"
+   ],
+   "powers": [
+    {
+     "id": "mighty-strike",
+     "name": "Mighty Strike",
+     "ability": "str",
+     "timing": "action",
+     "text": "Defeat a vile champion. Take stress equal to their difficulty.",
+     "effects": [
+      {
+       "do": "defeatChampion",
+       "stress": true
+      }
+     ]
+    },
+    {
+     "id": "surprise-attack",
+     "name": "Surprise Attack",
+     "ability": "str",
+     "timing": "battleStart",
+     "text": "Shake 2 Dragon Army units on your tile. They don't add to combat strength this battle.",
+     "effects": [
+      {
+       "do": "shakeUnits",
+       "side": "enemy",
+       "line": "any",
+       "where": "here",
+       "amount": 2,
+       "discount": true
+      }
+     ]
+    },
+    {
+     "id": "unbreakable",
+     "name": "Unbreakable",
+     "ability": "con",
+     "timing": "battleStart",
+     "text": "If the Alliance commander is ready, Alliance wins ties in combat strength this battle.",
+     "effects": [
+      {
+       "do": "if",
+       "when": {
+        "commander": "alliance",
+        "is": "ready"
+       },
+       "then": [
+        {
+         "do": "battleRule",
+         "rule": "ties"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "str",
+     "dex"
+    ],
+    "hand": [
+     "strength",
+     "dexterity"
+    ],
+    "powers": [
+     {
+      "id": "ferocious-attack",
+      "name": "Ferocious Attack",
+      "ability": "str",
+      "timing": "afterDice",
+      "text": "Apply 1 extra hit. Apply 1 more hit for each additional ability card you discard.",
+      "effects": [
+       {
+        "do": "addHits",
+        "amount": 1
+       },
+       {
+        "do": "discardFor",
+        "effects": [
+         {
+          "do": "addHits",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "stealth-mission",
+      "name": "Stealth Mission",
+      "ability": "dex",
+      "timing": "action",
+      "text": "Remove up to 2 fire, tactic, or barricade tokens in any combination.",
+      "effects": [
+       {
+        "do": "removeTokens",
+        "tokens": [
+         "fire",
+         "tactic",
+         "barricade"
+        ],
+        "amount": 2,
+        "where": "choose"
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "str",
+     "con"
+    ],
+    "hand": [
+     "strength",
+     "constitution"
+    ],
+    "powers": [
+     {
+      "id": "improved-critical",
+      "name": "Improved Critical",
+      "ability": "str",
+      "timing": "battleStart",
+      "only": "all-out",
+      "text": "At the start of an all-out battle: Take 2 stress. The Alliance is the attacker on all lines that have at least 1 Alliance unit. Remove 1 of your Strength ability cards.",
+      "effects": [
+       {
+        "do": "stress",
+        "who": "self",
+        "amount": 2
+       },
+       {
+        "do": "battleRule",
+        "rule": "attack"
+       },
+       {
+        "do": "removeCard",
+        "ability": "str"
+       }
+      ]
+     },
+     {
+      "id": "made-of-grit",
+      "name": "Made of Grit",
+      "ability": "con",
+      "timing": "championDefeated",
+      "text": "Reduce your stress by 2. Gain 2 actions.",
+      "effects": [
+       {
+        "do": "stress",
+        "who": "self",
+        "amount": -2
+       },
+       {
+        "do": "gainActions",
+        "amount": 2
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "monk",
+   "name": "Monk",
+   "mastered": [
+    "str",
+    "dex"
+   ],
+   "hand": [
+    "strength",
+    "strength",
+    "dexterity",
+    "constitution"
+   ],
+   "powers": [
+    {
+     "id": "flurry-of-blows",
+     "name": "Flurry of Blows",
+     "ability": "str",
+     "timing": "action",
+     "text": "Take 3 stress. Defeat a vile champion on your tile.",
+     "effects": [
+      {
+       "do": "stress",
+       "who": "self",
+       "amount": 3
+      },
+      {
+       "do": "defeatChampion"
+      }
+     ]
+    },
+    {
+     "id": "patient-defense",
+     "name": "Patient Defense",
+     "ability": "str",
+     "timing": "unitCard",
+     "text": "Refresh 2 Alliance units. Add 1 tactic token to any line.",
+     "effects": [
+      {
+       "do": "refreshUnits",
+       "side": "alliance",
+       "line": "any",
+       "where": "here",
+       "amount": 2
+      },
+      {
+       "do": "token",
+       "side": "alliance",
+       "line": "choose",
+       "where": "here",
+       "token": "tactic",
+       "amount": 1
+      }
+     ]
+    },
+    {
+     "id": "a-thousand-strides",
+     "name": "A Thousand Strides",
+     "ability": "dex",
+     "timing": "action",
+     "text": "Move up to 3 tiles.",
+     "effects": [
+      {
+       "do": "step",
+       "who": "self",
+       "amount": 3
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "str",
+     "con"
+    ],
+    "hand": [
+     "strength",
+     "constitution"
+    ],
+    "powers": [
+     {
+      "id": "stunning-strike",
+      "name": "Stunning Strike",
+      "ability": "str",
+      "timing": "battleStart",
+      "text": "Add 1 tactic token to any line. Add 1 more for each additional ability card you discard.",
+      "effects": [
+       {
+        "do": "token",
+        "side": "alliance",
+        "line": "choose",
+        "where": "here",
+        "token": "tactic",
+        "amount": 1
+       },
+       {
+        "do": "discardFor",
+        "effects": [
+         {
+          "do": "token",
+          "side": "alliance",
+          "line": "same",
+          "where": "here",
+          "token": "tactic",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "stoic",
+      "name": "Stoic",
+      "ability": "con",
+      "timing": "afterDice",
+      "text": "Change all Woe or Single Hit results to Blank.",
+      "effects": [
+       {
+        "do": "choose",
+        "prompt": "Choose one",
+        "options": [
+         {
+          "label": "Change every Woe to Blank",
+          "effects": [
+           {
+            "do": "changeDice",
+            "from": "woe",
+            "to": "miss"
+           }
+          ]
+         },
+         {
+          "label": "Change every Single Hit to Blank",
+          "effects": [
+           {
+            "do": "changeDice",
+            "from": "hit",
+            "to": "miss"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "str",
+     "dex"
+    ],
+    "hand": [
+     "strength",
+     "dexterity"
+    ],
+    "powers": [
+     {
+      "id": "timeless-body",
+      "name": "Timeless Body",
+      "ability": "str",
+      "timing": "action",
+      "text": "Return your discard pile to your hand. Reduce your stress by 2. Remove 1 of your Strength ability cards.",
+      "effects": [
+       {
+        "do": "removeCard",
+        "ability": "str"
+       },
+       {
+        "do": "returnCards",
+        "who": "self",
+        "amount": 20
+       },
+       {
+        "do": "stress",
+        "who": "self",
+        "amount": -2
+       }
+      ]
+     },
+     {
+      "id": "step-of-the-wind",
+      "name": "Step of the Wind",
+      "ability": "dex",
+      "timing": "action",
+      "text": "Place yourself on any tile.",
+      "effects": [
+       {
+        "do": "place",
+        "who": "self",
+        "to": "any"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "paladin",
+   "name": "Paladin",
+   "mastered": [
+    "cha",
+    "wis"
+   ],
+   "hand": [
+    "charisma",
+    "charisma",
+    "wisdom",
+    "strength"
+   ],
+   "powers": [
+    {
+     "id": "its-not-over",
+     "name": "It's Not Over",
+     "ability": "cha",
+     "timing": "afterDice",
+     "only": "champion",
+     "text": "After battle dice are rolled against a vile champion: Take 1 stress. Add 2 more hits to the roll.",
+     "effects": [
+      {
+       "do": "stress",
+       "who": "self",
+       "amount": 1
+      },
+      {
+       "do": "addHits",
+       "amount": 2
+      }
+     ]
+    },
+    {
+     "id": "lead-the-charge",
+     "name": "Lead the Charge",
+     "ability": "cha",
+     "timing": "battleStart",
+     "text": "Take 2 stress. Add 3 tactic tokens to any line.",
+     "effects": [
+      {
+       "do": "stress",
+       "who": "self",
+       "amount": 2
+      },
+      {
+       "do": "token",
+       "side": "alliance",
+       "line": "choose",
+       "where": "here",
+       "token": "tactic",
+       "amount": 3
+      }
+     ]
+    },
+    {
+     "id": "protection",
+     "name": "Protection",
+     "ability": "wis",
+     "timing": "absorbed",
+     "text": "Refresh 1 Alliance unit for each hit you absorbed.",
+     "effects": [
+      {
+       "do": "refreshUnits",
+       "side": "alliance",
+       "line": "any",
+       "where": "here",
+       "amount": "absorbed"
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "cha",
+     "str"
+    ],
+    "hand": [
+     "charisma",
+     "strength"
+    ],
+    "powers": [
+     {
+      "id": "undying-sentinel",
+      "name": "Undying Sentinel",
+      "ability": "cha",
+      "timing": "action",
+      "text": "If you have 3 or more stress, reduce your stress by 2 and return 1 non-Charisma ability card from your discard pile to your hand.",
+      "effects": [
+       {
+        "do": "if",
+        "when": {
+         "stress": 3
+        },
+        "then": [
+         {
+          "do": "stress",
+          "who": "self",
+          "amount": -2
+         },
+         {
+          "do": "returnCards",
+          "who": "self",
+          "amount": 1,
+          "not": "cha"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "justice-served",
+      "name": "Justice Served",
+      "ability": "str",
+      "timing": "absorbed",
+      "text": "Shake the Dragon Army commander on your tile.",
+      "effects": [
+       {
+        "do": "commander",
+        "side": "enemy",
+        "set": "shaken",
+        "where": "here"
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "cha",
+     "wis"
+    ],
+    "hand": [
+     "charisma",
+     "wisdom"
+    ],
+    "powers": [
+     {
+      "id": "beacon-of-hope",
+      "name": "Beacon of Hope",
+      "ability": "cha",
+      "timing": "action",
+      "text": "Put into play any 2 honor cards that aren't in play. Remove 1 of your Charisma ability cards.",
+      "effects": [
+       {
+        "do": "gainHonor",
+        "amount": 2
+       },
+       {
+        "do": "removeCard",
+        "ability": "cha"
+       }
+      ]
+     },
+     {
+      "id": "aura-of-courage",
+      "name": "Aura of Courage",
+      "ability": "wis",
+      "timing": "action",
+      "text": "Refresh the Alliance commander on your tile. Add 1 tactic token to each Alliance line on your tile.",
+      "effects": [
+       {
+        "do": "commander",
+        "side": "alliance",
+        "set": "ready",
+        "where": "here"
+       },
+       {
+        "do": "token",
+        "side": "alliance",
+        "line": "all",
+        "where": "here",
+        "token": "tactic",
+        "amount": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "ranger",
+   "name": "Ranger",
+   "mastered": [
+    "dex",
+    "str"
+   ],
+   "hand": [
+    "dexterity",
+    "dexterity",
+    "strength",
+    "intelligence"
+   ],
+   "powers": [
+    {
+     "id": "camouflage",
+     "name": "Camouflage",
+     "ability": "dex",
+     "timing": "afterDice",
+     "text": "Ignore 1 die. Ignore up to 3 if you're on a wilderness tile.",
+     "effects": [
+      {
+       "do": "if",
+       "when": {
+        "wilderness": true
+       },
+       "then": [
+        {
+         "do": "ignoreDice",
+         "amount": 3
+        }
+       ],
+       "else": [
+        {
+         "do": "ignoreDice",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nature-sense",
+     "name": "Nature Sense",
+     "ability": "dex",
+     "timing": "battleStart",
+     "text": "If you're on a wilderness tile, the Alliance wins ties in combat strength this battle.",
+     "effects": [
+      {
+       "do": "if",
+       "when": {
+        "wilderness": true
+       },
+       "then": [
+        {
+         "do": "battleRule",
+         "rule": "ties"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "call-archers",
+     "name": "Call Archers",
+     "ability": "str",
+     "timing": "battleStart",
+     "text": "Add 2 tactic tokens to the Alliance Missile line on your tile.",
+     "effects": [
+      {
+       "do": "token",
+       "side": "alliance",
+       "line": "missile",
+       "where": "here",
+       "token": "tactic",
+       "amount": 2
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "dex",
+     "int"
+    ],
+    "hand": [
+     "dexterity",
+     "intelligence"
+    ],
+    "powers": [
+     {
+      "id": "secret-ways",
+      "name": "Secret Ways",
+      "ability": "dex",
+      "timing": "action",
+      "text": "Place yourself and 1 other hero on your tile on any wilderness battle tile.",
+      "effects": [
+       {
+        "do": "place",
+        "who": "self",
+        "to": "wildernessBattle",
+        "bring": true
+       }
+      ]
+     },
+     {
+      "id": "hidden-snares",
+      "name": "Hidden Snares",
+      "ability": "int",
+      "timing": "battleStart",
+      "text": "Add 1 barricade to a unit on each Alliance line.",
+      "effects": [
+       {
+        "do": "token",
+        "side": "alliance",
+        "line": "all",
+        "where": "here",
+        "token": "barricade",
+        "amount": 1
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "dex",
+     "str"
+    ],
+    "hand": [
+     "dexterity",
+     "strength"
+    ],
+    "powers": [
+     {
+      "id": "reinforcement",
+      "name": "Reinforcement",
+      "ability": "dex",
+      "timing": "heroMoved",
+      "text": "After another hero moves onto a battle tile: Place yourself on that battle tile. Remove 1 of your Dexterity ability cards.",
+      "effects": [
+       {
+        "do": "place",
+        "who": "self",
+        "to": "here"
+       },
+       {
+        "do": "removeCard",
+        "ability": "dex"
+       }
+      ]
+     },
+     {
+      "id": "tactician",
+      "name": "Tactician",
+      "ability": "str",
+      "timing": "battleStart",
+      "only": "skirmish",
+      "text": "At the start of a skirmish: If the fighting line has at least 1 Alliance unit, the Alliance is the attacker.",
+      "effects": [
+       {
+        "do": "battleRule",
+        "rule": "attack"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "rogue",
+   "name": "Rogue",
+   "mastered": [
+    "dex",
+    "int"
+   ],
+   "hand": [
+    "dexterity",
+    "dexterity",
+    "intelligence",
+    "constitution"
+   ],
+   "powers": [
+    {
+     "id": "move-silently",
+     "name": "Move Silently",
+     "ability": "dex",
+     "timing": "action",
+     "text": "After moving this turn, you don't stop at stop tiles, and you don't take stress when leaving tiles with vile champions.",
+     "effects": [
+      {
+       "do": "moveSilently"
+      }
+     ]
+    },
+    {
+     "id": "sneak-attack",
+     "name": "Sneak Attack",
+     "ability": "dex",
+     "timing": "afterDice",
+     "text": "Roll 2 more dice.",
+     "effects": [
+      {
+       "do": "addDice",
+       "amount": 2
+      }
+     ]
+    },
+    {
+     "id": "dirty-fighting",
+     "name": "Dirty Fighting",
+     "ability": "int",
+     "timing": "action",
+     "text": "Take 3 stress. Defeat a vile champion on your tile.",
+     "effects": [
+      {
+       "do": "stress",
+       "who": "self",
+       "amount": 3
+      },
+      {
+       "do": "defeatChampion"
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "dex",
+     "con"
+    ],
+    "hand": [
+     "dexterity",
+     "constitution"
+    ],
+    "powers": [
+     {
+      "id": "infiltration",
+      "name": "Infiltration",
+      "ability": "dex",
+      "timing": "action",
+      "text": "Shake the Dragon Army commander on your tile.",
+      "effects": [
+       {
+        "do": "commander",
+        "side": "enemy",
+        "set": "shaken",
+        "where": "here"
+       }
+      ]
+     },
+     {
+      "id": "ambush",
+      "name": "Ambush",
+      "ability": "con",
+      "timing": "unitCard",
+      "text": "Ignore that unit card. If it was a Dragon Army Mounted unit card, apply 2 hits to the Dragon Army Mounted line.",
+      "effects": [
+       {
+        "do": "cancelCard"
+       },
+       {
+        "do": "if",
+        "when": {
+         "attack": "enemy",
+         "line": "mounted"
+        },
+        "then": [
+         {
+          "do": "hit",
+          "side": "enemy",
+          "line": "mounted",
+          "where": "here",
+          "amount": 2
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "dex",
+     "int"
+    ],
+    "hand": [
+     "dexterity",
+     "intelligence"
+    ],
+    "powers": [
+     {
+      "id": "stroke-of-luck",
+      "name": "Stroke of Luck",
+      "ability": "dex",
+      "timing": "afterDice",
+      "text": "Set 2 battle dice to any result. Remove 1 of your Dexterity ability cards.",
+      "effects": [
+       {
+        "do": "setDice",
+        "amount": 2,
+        "to": [
+         "double",
+         "hit",
+         "miss",
+         "woe"
+        ]
+       },
+       {
+        "do": "removeCard",
+        "ability": "dex"
+       }
+      ]
+     },
+     {
+      "id": "long-term-plan",
+      "name": "Long-Term Plan",
+      "ability": "int",
+      "timing": "action",
+      "text": "This turn, you may initiate an encounter on any tile as though you were on it (the tile cannot have a vile champion on it).",
+      "effects": [
+       {
+        "do": "remoteEncounter"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "sorcerer",
+   "name": "Sorcerer",
+   "mastered": [
+    "con",
+    "cha"
+   ],
+   "hand": [
+    "constitution",
+    "constitution",
+    "charisma",
+    "dexterity"
+   ],
+   "powers": [
+    {
+     "id": "dark-presence",
+     "name": "Dark Presence",
+     "ability": "con",
+     "timing": "action",
+     "text": "Add 2 tactic tokens to your tile.",
+     "effects": [
+      {
+       "do": "token",
+       "side": "alliance",
+       "line": "any",
+       "where": "here",
+       "token": "tactic",
+       "amount": 2
+      }
+     ]
+    },
+    {
+     "id": "tides-of-chaos",
+     "name": "Tides of Chaos",
+     "ability": "con",
+     "timing": "action",
+     "text": "Draw 3 equipment cards. Take 1 and discard the other 2.",
+     "effects": [
+      {
+       "do": "pickEquipment",
+       "who": "self",
+       "from": 3
+      }
+     ]
+    },
+    {
+     "id": "fear",
+     "name": "Fear",
+     "ability": "cha",
+     "timing": "battleStart",
+     "text": "Shaken units in 1 Dragon Army line don't count toward combat strength this battle.",
+     "effects": [
+      {
+       "do": "ignoreShaken",
+       "side": "enemy",
+       "line": "choose",
+       "where": "here"
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "con",
+     "dex"
+    ],
+    "hand": [
+     "constitution",
+     "dexterity"
+    ],
+    "powers": [
+     {
+      "id": "distant-spell",
+      "name": "Distant Spell",
+      "ability": "con",
+      "timing": "action",
+      "text": "Refresh a shaken Alliance commander on any tile.",
+      "effects": [
+       {
+        "do": "commander",
+        "side": "alliance",
+        "set": "ready",
+        "where": "choose"
+       }
+      ]
+     },
+     {
+      "id": "bend-luck",
+      "name": "Bend Luck",
+      "ability": "dex",
+      "timing": "unitCard",
+      "text": "You may apply hits from that unit card to any units on the defending side.",
+      "effects": [
+       {
+        "do": "retarget",
+        "line": "any"
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "con",
+     "cha"
+    ],
+    "hand": [
+     "constitution",
+     "charisma"
+    ],
+    "powers": [
+     {
+      "id": "fearful-visage",
+      "name": "Fearful Visage",
+      "ability": "con",
+      "timing": "action",
+      "text": "Place yourself on any battle tile. Shake 3 Dragon Army units on that tile. Remove 1 of your Constitution ability cards.",
+      "effects": [
+       {
+        "do": "place",
+        "who": "self",
+        "to": "battle",
+        "then": [
+         {
+          "do": "shakeUnits",
+          "side": "enemy",
+          "line": "any",
+          "where": "here",
+          "amount": 3
+         }
+        ]
+       },
+       {
+        "do": "removeCard",
+        "ability": "con"
+       }
+      ]
+     },
+     {
+      "id": "controlled-chaos",
+      "name": "Controlled Chaos",
+      "ability": "cha",
+      "timing": "action",
+      "text": "You may move 3 tactic tokens, 3 barricades, or 1 fire token to another location on your tile.",
+      "effects": [
+       {
+        "do": "choose",
+        "prompt": "Choose one",
+        "options": [
+         {
+          "label": "Move tactic tokens",
+          "effects": [
+           {
+            "do": "moveTokens",
+            "token": "tactic",
+            "amount": 3
+           }
+          ]
+         },
+         {
+          "label": "Move barricades",
+          "effects": [
+           {
+            "do": "moveTokens",
+            "token": "barricade",
+            "amount": 3
+           }
+          ]
+         },
+         {
+          "label": "Move a fire token",
+          "effects": [
+           {
+            "do": "moveTokens",
+            "token": "fire",
+            "amount": 1
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "warlock",
+   "name": "Warlock",
+   "mastered": [
+    "int",
+    "cha"
+   ],
+   "hand": [
+    "intelligence",
+    "intelligence",
+    "charisma",
+    "wisdom"
+   ],
+   "powers": [
+    {
+     "id": "darkness",
+     "name": "Darkness",
+     "ability": "int",
+     "timing": "battleStart",
+     "text": "All heroes on your tile take 2 stress. Shake 3 Dragon Army units on your tile.",
+     "effects": [
+      {
+       "do": "stress",
+       "who": "here",
+       "amount": 2
+      },
+      {
+       "do": "shakeUnits",
+       "side": "enemy",
+       "line": "any",
+       "where": "here",
+       "amount": 3
+      }
+     ]
+    },
+    {
+     "id": "eldritch-blast",
+     "name": "Eldritch Blast",
+     "ability": "int",
+     "timing": "action",
+     "text": "Roll 3 battle dice. If you roll 3 or more hits, Shake the Dragon Army commander on your tile.",
+     "effects": [
+      {
+       "do": "rollCheck",
+       "dice": 3,
+       "results": [
+        {
+         "min": 3,
+         "effects": [
+          {
+           "do": "commander",
+           "side": "enemy",
+           "set": "shaken",
+           "where": "here"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "awakened-mind",
+     "name": "Awakened Mind",
+     "ability": "cha",
+     "timing": "afterDice",
+     "text": "Set 1 die to any result.",
+     "effects": [
+      {
+       "do": "setDice",
+       "amount": 1,
+       "to": [
+        "double",
+        "hit",
+        "miss",
+        "woe"
+       ]
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "int",
+     "wis"
+    ],
+    "hand": [
+     "intelligence",
+     "wisdom"
+    ],
+    "powers": [
+     {
+      "id": "teleport",
+      "name": "Teleport",
+      "ability": "int",
+      "timing": "action",
+      "text": "Place yourself on any battle tile.",
+      "effects": [
+       {
+        "do": "place",
+        "who": "self",
+        "to": "battle"
+       }
+      ]
+     },
+     {
+      "id": "tactical-insight",
+      "name": "Tactical Insight",
+      "ability": "wis",
+      "timing": "action",
+      "text": "Add 3 tactic tokens to your tile.",
+      "effects": [
+       {
+        "do": "token",
+        "side": "alliance",
+        "line": "any",
+        "where": "here",
+        "token": "tactic",
+        "amount": 3
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "int",
+     "cha"
+    ],
+    "hand": [
+     "intelligence",
+     "charisma"
+    ],
+    "powers": [
+     {
+      "id": "chains-of-carceri",
+      "name": "Chains of Carceri",
+      "ability": "int",
+      "timing": "action",
+      "text": "Defeat a vile champion on any tile. Remove 1 of your Intelligence ability cards.",
+      "effects": [
+       {
+        "do": "defeatChampion",
+        "anywhere": true
+       },
+       {
+        "do": "removeCard",
+        "ability": "int"
+       }
+      ]
+     },
+     {
+      "id": "mass-suggestion",
+      "name": "Mass Suggestion",
+      "ability": "cha",
+      "timing": "battleStart",
+      "text": "Roll the skirmish die. Shake all Dragon Army units in the line matching the result.",
+      "effects": [
+       {
+        "do": "shakeUnits",
+        "side": "enemy",
+        "line": "skirmish",
+        "where": "here",
+        "amount": 20
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "wizard",
+   "name": "Wizard",
+   "mastered": [
+    "int",
+    "wis"
+   ],
+   "hand": [
+    "intelligence",
+    "intelligence",
+    "wisdom",
+    "charisma"
+   ],
+   "powers": [
+    {
+     "id": "dimension-door",
+     "name": "Dimension Door",
+     "ability": "int",
+     "timing": "action",
+     "text": "Place yourself and another hero on your tile up to 2 tiles away.",
+     "effects": [
+      {
+       "do": "place",
+       "who": "self",
+       "to": "any",
+       "within": 2,
+       "bring": true
+      }
+     ]
+    },
+    {
+     "id": "shield",
+     "name": "Shield",
+     "ability": "int",
+     "timing": "afterDice",
+     "text": "Set 1 die result to Woe or Blank.",
+     "effects": [
+      {
+       "do": "setDice",
+       "amount": 1,
+       "to": [
+        "woe",
+        "miss"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cunning-plan",
+     "name": "Cunning Plan",
+     "ability": "wis",
+     "timing": "action",
+     "text": "Shake the Dragon Army commander on your tile.",
+     "effects": [
+      {
+       "do": "commander",
+       "side": "enemy",
+       "set": "shaken",
+       "where": "here"
+      }
+     ]
+    }
+   ],
+   "veteran": {
+    "mastered": [
+     "int",
+     "cha"
+    ],
+    "hand": [
+     "intelligence",
+     "charisma"
+    ],
+    "powers": [
+     {
+      "id": "wall-of-fire",
+      "name": "Wall of Fire",
+      "ability": "int",
+      "timing": "battleStart",
+      "text": "Apply 2 hits to each line where the Dragon Army would be the attacker.",
+      "effects": [
+       {
+        "do": "hit",
+        "side": "enemy",
+        "line": "attacking",
+        "where": "here",
+        "amount": 2
+       }
+      ]
+     },
+     {
+      "id": "they-know-who-i-am",
+      "name": "They Know Who I Am",
+      "ability": "cha",
+      "timing": "battleStart",
+      "text": "Skip the battle and end the turn. Remove 1 of your Charisma ability cards.",
+      "effects": [
+       {
+        "do": "battleRule",
+        "rule": "skip"
+       },
+       {
+        "do": "removeCard",
+        "ability": "cha"
+       }
+      ]
+     }
+    ]
+   },
+   "legendary": {
+    "mastered": [
+     "int",
+     "wis"
+    ],
+    "hand": [
+     "intelligence",
+     "wisdom"
+    ],
+    "powers": [
+     {
+      "id": "delayed-blast-fireball",
+      "name": "Delayed Blast Fireball",
+      "ability": "int",
+      "timing": "action",
+      "text": "If the Delayed Blast Fireball event card (29) isn't in play, put it at the bottom of the event discard pile. Remove 1 of your Intelligence ability cards.",
+      "effects": [
+       {
+        "do": "addEvent",
+        "event": "delayed-blast-fireball",
+        "discard": true
+       },
+       {
+        "do": "removeCard",
+        "ability": "int"
+       }
+      ]
+     },
+     {
+      "id": "animate-dead",
+      "name": "Animate Dead",
+      "ability": "wis",
+      "timing": "battleStart",
+      "text": "Whenever a Dragon Army unit is removed during this battle, add a shaken Alliance unit of any type to your tile.",
+      "effects": [
+       {
+        "do": "battleRule",
+        "rule": "raise"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "commanders": [
+  {
+   "id": "darrett-highwater",
+   "index": "C1",
+   "name": "Darrett Highwater",
+   "tier": "recruit",
+   "side": "alliance",
+   "text": "Shake 2 units in any Dragon Army line.",
+   "effects": [
+    {
+     "do": "shakeUnits",
+     "side": "enemy",
+     "line": "choose",
+     "where": "here",
+     "amount": 2
+    }
+   ],
+   "refresh": {
+    "ability": "cha",
+    "cost": 2
+   }
+  },
+  {
+   "id": "raven-uth-vogler",
+   "index": "C2",
+   "name": "Raven Uth Vogler",
+   "tier": "recruit",
+   "side": "alliance",
+   "text": "Add 2 shaken units to any Alliance line.",
+   "effects": [
+    {
+     "do": "addUnits",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "amount": 2,
+     "shaken": true
+    }
+   ],
+   "refresh": {
+    "ability": "wis",
+    "cost": 3
+   }
+  },
+  {
+   "id": "willem-the-guard",
+   "index": "C3",
+   "name": "Willem the Guard",
+   "tier": "recruit",
+   "side": "alliance",
+   "text": "Refresh 2 Alliance units.",
+   "effects": [
+    {
+     "do": "refreshUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "here",
+     "amount": 2
+    }
+   ],
+   "refresh": {
+    "ability": "int",
+    "cost": 3
+   }
+  },
+  {
+   "id": "cudgel-ironsmile",
+   "index": "C4",
+   "name": "Cudgel Ironsmile",
+   "tier": "recruit",
+   "side": "alliance",
+   "text": "Roll 2 battle dice. Apply hits to any Dragon Army line. Apply Woe results to any Alliance units.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "enemy",
+     "line": "choose",
+     "where": "here",
+     "dice": 2,
+     "woe": "alliance"
+    }
+   ],
+   "refresh": {
+    "ability": "wis",
+    "cost": 2
+   }
+  },
+  {
+   "id": "bakaris-the-younger",
+   "index": "C5",
+   "name": "Bakaris the Younger",
+   "tier": "recruit",
+   "side": "alliance",
+   "text": "Remove 1 Alliance unit from any battle tile. Add 1 ready Alliance Mounted unit to this tile.",
+   "effects": [
+    {
+     "do": "removeUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "choose",
+     "amount": 1
+    },
+    {
+     "do": "addUnits",
+     "side": "alliance",
+     "line": "mounted",
+     "where": "here",
+     "amount": 1
+    }
+   ],
+   "refresh": {
+    "ability": "cha",
+    "cost": 3
+   }
+  },
+  {
+   "id": "marshal-vendri",
+   "index": "C6",
+   "name": "Marshal Vendri",
+   "tier": "recruit",
+   "side": "alliance",
+   "text": "Add 1 Alliance Mounted unit.",
+   "effects": [
+    {
+     "do": "addUnits",
+     "side": "alliance",
+     "line": "mounted",
+     "where": "here",
+     "amount": 1
+    }
+   ],
+   "refresh": {
+    "ability": "int",
+    "cost": 3
+   }
+  },
+  {
+   "id": "commander-graystone",
+   "index": "C7",
+   "name": "Commander Graystone",
+   "tier": "recruit",
+   "side": "alliance",
+   "text": "Add 3 barricades to any Alliance line.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "token": "barricade",
+     "amount": 3
+    }
+   ],
+   "refresh": {
+    "ability": "int",
+    "cost": 2
+   }
+  },
+  {
+   "id": "hana-shadowbolt",
+   "index": "C8",
+   "name": "Hana Shadowbolt",
+   "tier": "recruit",
+   "side": "alliance",
+   "text": "Add 2 tactic tokens to the Alliance line with the fewest units.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "fewest",
+     "where": "here",
+     "token": "tactic",
+     "amount": 2
+    }
+   ],
+   "refresh": {
+    "ability": "cha",
+    "cost": 2
+   }
+  },
+  {
+   "id": "dram-nosebiter",
+   "index": "C9",
+   "name": "Dram Nosebiter",
+   "tier": "recruit",
+   "side": "enemy",
+   "text": "Add 1 Dragon Army Infantry unit.",
+   "effects": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "infantry",
+     "where": "here",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "xemira",
+   "index": "C10",
+   "name": "Xemira",
+   "tier": "recruit",
+   "side": "enemy",
+   "text": "Add 1 unit to the Dragon Army line with the fewest units.",
+   "effects": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "fewest",
+     "where": "here",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "lohezet-of-the-black-robes",
+   "index": "C11",
+   "name": "Lohezet of the Black Robes",
+   "tier": "recruit",
+   "side": "enemy",
+   "text": "Add 1 fire token to an Alliance line.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "token": "fire",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "fewmaster-roake",
+   "index": "C12",
+   "name": "Fewmaster Roake",
+   "tier": "recruit",
+   "side": "enemy",
+   "text": "Shake 2 Alliance Infantry units.",
+   "effects": [
+    {
+     "do": "shakeUnits",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "belephaion-breath-of-takhisis",
+   "index": "C13",
+   "name": "Belephaion, Breath of Takhisis",
+   "tier": "recruit",
+   "side": "enemy",
+   "text": "If all Dragon Army units are ready, Shake 2 Alliance units. Otherwise, Refresh 2 Dragon Army units.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "shaken": "enemy"
+     },
+     "then": [
+      {
+       "do": "refreshUnits",
+       "side": "enemy",
+       "line": "any",
+       "where": "here",
+       "amount": 2
+      }
+     ],
+     "else": [
+      {
+       "do": "shakeUnits",
+       "side": "alliance",
+       "line": "any",
+       "where": "here",
+       "amount": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "grikan-ghar",
+   "index": "C14",
+   "name": "Grikan Ghar",
+   "tier": "recruit",
+   "side": "enemy",
+   "text": "Shake 2 units in the Alliance line with the most ready units.",
+   "effects": [
+    {
+     "do": "shakeUnits",
+     "side": "alliance",
+     "line": "mostReady",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "keza-daywatcher",
+   "index": "C15",
+   "name": "Keza Daywatcher",
+   "tier": "recruit",
+   "side": "enemy",
+   "text": "Add 1 Dragon Army Missile unit.",
+   "effects": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "missile",
+     "where": "here",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "korav-the-shadow-weaver",
+   "index": "C16",
+   "name": "Korav the Shadow Weaver",
+   "tier": "recruit",
+   "side": "enemy",
+   "text": "Apply 2 hits to 1 Alliance unit.",
+   "effects": [
+    {
+     "do": "hit",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "amount": 2,
+     "single": true
+    }
+   ]
+  },
+  {
+   "id": "lord-deveral-of-starmount",
+   "index": "C17",
+   "name": "Lord Deveral of Starmount",
+   "tier": "veteran",
+   "side": "alliance",
+   "text": "Add 2 units to any Alliance line that has 1-3 units.",
+   "effects": [
+    {
+     "do": "addUnits",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "amount": 2,
+     "having": {
+      "min": 1,
+      "max": 3
+     }
+    }
+   ],
+   "refresh": {
+    "ability": "cha",
+    "cost": 3
+   }
+  },
+  {
+   "id": "thea-of-the-red-robes",
+   "index": "C18",
+   "name": "Thea of the Red Robes",
+   "tier": "veteran",
+   "side": "alliance",
+   "text": "Add 2 tactic tokens to any Alliance line.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "here",
+     "token": "tactic",
+     "amount": 2
+    }
+   ],
+   "refresh": {
+    "ability": "int",
+    "cost": 2
+   }
+  },
+  {
+   "id": "tatina-rookledust",
+   "index": "C19",
+   "name": "Tatina Rookledust",
+   "tier": "veteran",
+   "side": "alliance",
+   "text": "Roll a battle die. 0 hits: Add 1 fire to an Alliance line. 1 hit: Remove 1 Dragon Army unit. 2+ hits: Add 1 fire to a Dragon Army line.",
+   "effects": [
+    {
+     "do": "rollCheck",
+     "dice": 1,
+     "results": [
+      {
+       "min": 0,
+       "effects": [
+        {
+         "do": "token",
+         "side": "alliance",
+         "line": "choose",
+         "where": "here",
+         "token": "fire",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "min": 1,
+       "effects": [
+        {
+         "do": "removeUnits",
+         "side": "enemy",
+         "line": "any",
+         "where": "here",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "min": 2,
+       "effects": [
+        {
+         "do": "token",
+         "side": "enemy",
+         "line": "choose",
+         "where": "here",
+         "token": "fire",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "refresh": {
+    "ability": "int",
+    "cost": 3
+   }
+  },
+  {
+   "id": "willem-the-steady",
+   "index": "C20",
+   "name": "Willem the Steady",
+   "tier": "veteran",
+   "side": "alliance",
+   "text": "If all Alliance units are ready, add 1 tactic token to any Alliance line. Otherwise, refresh all units in any Alliance line.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "shaken": "alliance"
+     },
+     "then": [
+      {
+       "do": "refreshUnits",
+       "side": "alliance",
+       "line": "choose",
+       "where": "here",
+       "amount": 20
+      }
+     ],
+     "else": [
+      {
+       "do": "token",
+       "side": "alliance",
+       "line": "choose",
+       "where": "here",
+       "token": "tactic",
+       "amount": 1
+      }
+     ]
+    }
+   ],
+   "refresh": {
+    "ability": "wis",
+    "cost": 2
+   }
+  },
+  {
+   "id": "jorl-morg-hammer-of-nordmaar",
+   "index": "C21",
+   "name": "Jorl Morg, Hammer of Nordmaar",
+   "tier": "veteran",
+   "side": "enemy",
+   "text": "Add 1 tactic token to the Dragon Army Infantry and Missile lines.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "infantry",
+     "where": "here",
+     "token": "tactic",
+     "amount": 1
+    },
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "missile",
+     "where": "here",
+     "token": "tactic",
+     "amount": 1
+    }
+   ]
+  },
+  {
+   "id": "wersten-kern",
+   "index": "C22",
+   "name": "Wersten Kern",
+   "tier": "veteran",
+   "side": "enemy",
+   "text": "Add 1 unit to each Dragon Army line. Shake the Alliance commander.",
+   "effects": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "all",
+     "where": "here",
+     "amount": 1
+    },
+    {
+     "do": "commander",
+     "side": "alliance",
+     "set": "shaken",
+     "where": "here"
+    }
+   ]
+  },
+  {
+   "id": "morphir-the-gold",
+   "index": "C23",
+   "name": "Morphir the Gold",
+   "tier": "veteran",
+   "side": "enemy",
+   "text": "Add 1 unit to each Dragon Army line with 2 or fewer units. If no units were added, Refresh all Dragon Army units.",
+   "effects": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "all",
+     "where": "here",
+     "amount": 1,
+     "having": {
+      "max": 2
+     }
+    },
+    {
+     "do": "if",
+     "when": {
+      "not": {
+       "changed": true
+      }
+     },
+     "then": [
+      {
+       "do": "refreshUnits",
+       "side": "enemy",
+       "line": "all",
+       "where": "here",
+       "amount": 20
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "luang-charfingers",
+   "index": "C24",
+   "name": "Luang Charfingers",
+   "tier": "veteran",
+   "side": "enemy",
+   "text": "Add 2 barricades to the Dragon Army line that has the most units without barricades.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "mostBare",
+     "where": "here",
+     "token": "barricade",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "bakaris-the-traitor",
+   "index": "C25",
+   "name": "Bakaris the Traitor",
+   "tier": "legendary",
+   "side": "enemy",
+   "text": "Apply 2 hits to the Alliance line with the fewest units.",
+   "effects": [
+    {
+     "do": "hit",
+     "side": "alliance",
+     "line": "fewest",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "kansaldi-fire-eyes",
+   "index": "C26",
+   "name": "Kansaldi Fire-Eyes",
+   "tier": "legendary",
+   "side": "enemy",
+   "text": "Each hero in play takes 2 stress.",
+   "effects": [
+    {
+     "do": "stress",
+     "who": "all",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "red-ruin",
+   "index": "C27",
+   "name": "Red Ruin",
+   "tier": "legendary",
+   "side": "enemy",
+   "text": "For each Red Dragon vile champion, shake 5 Alliance units on each battle tile that neighbors its tile.",
+   "effects": [
+    {
+     "do": "at",
+     "where": {
+      "champion": "red-dragon"
+     },
+     "effects": [
+      {
+       "do": "at",
+       "where": "neighbors",
+       "effects": [
+        {
+         "do": "shakeUnits",
+         "side": "alliance",
+         "line": "any",
+         "where": "here",
+         "amount": 5
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "champions": [
+  {
+   "id": "hill-giant",
+   "name": "Hill Giant",
+   "ability": "con",
+   "difficulty": 3
+  },
+  {
+   "id": "draconian",
+   "name": "Draconian",
+   "ability": "str",
+   "difficulty": 2
+  },
+  {
+   "id": "red-dragon",
+   "name": "Red Dragon",
+   "ability": "str",
+   "difficulty": 4
+  },
+  {
+   "id": "death-dragon",
+   "name": "Death Dragon",
+   "ability": "wis",
+   "difficulty": 4
+  }
+ ],
+ "warEngines": [
+  {
+   "id": "grim-banners",
+   "index": "W1",
+   "name": "Grim Banners",
+   "tier": "recruit",
+   "text": "If crewed: Add 2 Dragon Army Mounted units to an adjacent battle tile. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "mounted",
+     "where": "neighbor",
+     "amount": 2
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  },
+  {
+   "id": "war-drums",
+   "index": "W2",
+   "name": "War Drums",
+   "tier": "recruit",
+   "text": "If crewed: Add 1 tactic token to the Dragon Army Infantry line of each battle tile. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "infantry",
+     "where": "all",
+     "token": "tactic",
+     "amount": 1
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  },
+  {
+   "id": "catapults",
+   "index": "W3",
+   "name": "Catapults",
+   "tier": "recruit",
+   "text": "If crewed: Remove 1 Alliance unit from each of 2 different battle tiles. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "at",
+     "where": "choose",
+     "effects": [
+      {
+       "do": "removeUnits",
+       "side": "alliance",
+       "line": "any",
+       "where": "here",
+       "amount": 1
+      }
+     ],
+     "times": 2
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  },
+  {
+   "id": "ballista",
+   "index": "W4",
+   "name": "Ballista",
+   "tier": "recruit",
+   "text": "If crewed: Remove 2 Alliance units in the same line on a neighboring battle tile. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "removeUnits",
+     "side": "alliance",
+     "line": "choose",
+     "where": "neighbor",
+     "amount": 2
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  },
+  {
+   "id": "archer-tower",
+   "index": "W5",
+   "name": "Archer Tower",
+   "tier": "recruit",
+   "text": "If crewed: Remove 1 Alliance unit on a neighboring battle tile. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "removeUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "neighbor",
+     "amount": 1
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  },
+  {
+   "id": "gnomish-flamethrower",
+   "index": "W6",
+   "name": "Gnomish Flamethrower",
+   "tier": "veteran",
+   "text": "If crewed: Add 2 fire tokens to 2 Alliance lines on an adjacent battle tile. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose2",
+     "where": "neighbor",
+     "token": "fire",
+     "amount": 1
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  },
+  {
+   "id": "doom-horn",
+   "index": "W7",
+   "name": "Doom Horn",
+   "tier": "veteran",
+   "text": "If crewed: Refresh 2 shaken Dragon Army units on each battle tile. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "refreshUnits",
+     "side": "enemy",
+     "line": "any",
+     "where": "all",
+     "amount": 2
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  },
+  {
+   "id": "gnomish-burrower",
+   "index": "W8",
+   "name": "Gnomish Burrower",
+   "tier": "legendary",
+   "text": "If crewed: Remove 3 barricades from Alliance units on any battle tile or tiles. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "choose",
+     "token": "barricade",
+     "amount": -1
+    },
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "choose",
+     "token": "barricade",
+     "amount": -1
+    },
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "choose",
+     "token": "barricade",
+     "amount": -1
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  },
+  {
+   "id": "unholy-altar",
+   "index": "W9",
+   "name": "Unholy Altar",
+   "tier": "legendary",
+   "text": "If crewed: Remove 2 Alliance units on each battle tile that has a fire token on an Alliance line. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "at",
+     "where": "all",
+     "effects": [
+      {
+       "do": "if",
+       "when": {
+        "fire": "alliance"
+       },
+       "then": [
+        {
+         "do": "removeUnits",
+         "side": "alliance",
+         "line": "any",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  },
+  {
+   "id": "gnomish-cannon",
+   "index": "W10",
+   "name": "Gnomish Cannon",
+   "tier": "legendary",
+   "text": "If crewed: Remove 3 Alliance units from any Alliance line that has at least 3 units. If not crewed: Add a random vile champion to this tile.",
+   "crewed": [
+    {
+     "do": "removeUnits",
+     "side": "alliance",
+     "line": "choose",
+     "where": "choose",
+     "amount": 3,
+     "having": {
+      "min": 3
+     }
+    }
+   ],
+   "uncrewed": [
+    {
+     "do": "champion",
+     "tile": "here",
+     "champion": "random"
+    }
+   ]
+  }
+ ],
+ "unitCards": [
+  {
+   "id": "a-mercenary-company",
+   "name": "Mercenary Company",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to any line. / Shake the Dragon Army commander.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to any line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "choose",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Shake the Dragon Army commander",
+       "effects": [
+        {
+         "do": "commander",
+         "side": "enemy",
+         "set": "shaken",
+         "where": "here"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-pike-square",
+   "name": "Pike Square",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Mounted line. / Roll 3 battle dice. Apply hits to the Mounted line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Mounted line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "mounted",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Mounted line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "mounted",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-lord-guard",
+   "name": "Lord Guard",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Missile line. / Roll 3 battle dice. Apply hits to the Missile line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Missile line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Missile line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-heavy-infantry",
+   "name": "Heavy Infantry",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Infantry line. / Roll 3 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Infantry line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Infantry line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-heavy-spears",
+   "name": "Heavy Spears",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 2 battle dice. Apply hits to the Mounted line. If the Alliance commander is ready, apply 2 extra hits.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "commander": "alliance",
+      "is": "ready"
+     },
+     "then": [
+      {
+       "do": "roll",
+       "side": "enemy",
+       "line": "mounted",
+       "where": "here",
+       "dice": 2,
+       "bonus": 2
+      }
+     ],
+     "else": [
+      {
+       "do": "roll",
+       "side": "enemy",
+       "line": "mounted",
+       "where": "here",
+       "dice": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-local-militia",
+   "name": "Local Militia",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 1 battle die. Apply hits to any line. If the Alliance commander is ready, you may roll 3 dice instead.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "commander": "alliance",
+      "is": "ready"
+     },
+     "then": [
+      {
+       "do": "choose",
+       "prompt": "Choose one",
+       "options": [
+        {
+         "label": "Roll 3 battle dice",
+         "effects": [
+          {
+           "do": "roll",
+           "side": "enemy",
+           "line": "choose",
+           "where": "here",
+           "dice": 3
+          }
+         ]
+        },
+        {
+         "label": "Roll 1 battle die",
+         "effects": [
+          {
+           "do": "roll",
+           "side": "enemy",
+           "line": "choose",
+           "where": "here",
+           "dice": 1
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "else": [
+      {
+       "do": "roll",
+       "side": "enemy",
+       "line": "choose",
+       "where": "here",
+       "dice": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-wall-of-shields",
+   "name": "Wall of Shields",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 1 hit to the Infantry line. / Apply hits to the Infantry line equal to the difference in combat strength. / Shake the Dragon Army commander.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 1 hit to the Infantry line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "label": "Apply hits equal to the difference",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "amount": "strengthDifference"
+        }
+       ]
+      },
+      {
+       "label": "Shake the Dragon Army commander",
+       "effects": [
+        {
+         "do": "commander",
+         "side": "enemy",
+         "set": "shaken",
+         "where": "here"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-infantry-knight-wedge",
+   "name": "Infantry Knight Wedge",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Ignore all Woe results during this fight. Reveal another Infantry unit card.",
+   "effects": [
+    {
+     "do": "fightRule",
+     "rule": "noWoe"
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "a-mercenary-axes",
+   "name": "Mercenary Axes",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Shake 3 units in any line.",
+   "effects": [
+    {
+     "do": "shakeUnits",
+     "side": "enemy",
+     "line": "choose",
+     "where": "here",
+     "amount": 3
+    }
+   ]
+  },
+  {
+   "id": "a-heroic-charge",
+   "name": "Heroic Charge",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Each Woe result during this fight also counts as a hit. Reveal another Infantry unit card.",
+   "effects": [
+    {
+     "do": "fightRule",
+     "rule": "woeHits"
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "a-determination",
+   "name": "Determination",
+   "side": "alliance",
+   "line": "infantry",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Add 3 tactic tokens to either the Alliance Missile line or the Alliance Mounted line. Apply 2 hits to any line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "3 tactic tokens to the Missile line",
+       "effects": [
+        {
+         "do": "token",
+         "side": "alliance",
+         "line": "missile",
+         "where": "here",
+         "token": "tactic",
+         "amount": 3
+        }
+       ]
+      },
+      {
+       "label": "3 tactic tokens to the Mounted line",
+       "effects": [
+        {
+         "do": "token",
+         "side": "alliance",
+         "line": "mounted",
+         "where": "here",
+         "token": "tactic",
+         "amount": 3
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "do": "hit",
+     "side": "enemy",
+     "line": "choose",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "a-harrowing-fire",
+   "name": "Harrowing Fire",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Missile line. / Roll 3 battle dice. Apply hits to the Missile line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Missile line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Missile line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-heavy-javelins",
+   "name": "Heavy Javelins",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Infantry line. / Roll 3 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Infantry line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Infantry line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-armored-crossbows",
+   "name": "Armored Crossbows",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Mounted line. / Roll 3 battle dice. Apply hits to the Mounted line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Mounted line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "mounted",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Mounted line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "mounted",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-mercenary-archers",
+   "name": "Mercenary Archers",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Shake 3 units in any line. / Roll 3 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Shake 3 units in any line",
+       "effects": [
+        {
+         "do": "shakeUnits",
+         "side": "enemy",
+         "line": "choose",
+         "where": "here",
+         "amount": 3
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Infantry line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-battle-mages",
+   "name": "Battle Mages",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 2 battle dice. Apply hits to the Mounted line. If the Alliance commander is ready, remove any Dragon Army unit that takes a hit.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "commander": "alliance",
+      "is": "ready"
+     },
+     "then": [
+      {
+       "do": "roll",
+       "side": "enemy",
+       "line": "mounted",
+       "where": "here",
+       "dice": 2,
+       "destroy": true
+      }
+     ],
+     "else": [
+      {
+       "do": "roll",
+       "side": "enemy",
+       "line": "mounted",
+       "where": "here",
+       "dice": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-militia-archers",
+   "name": "Militia Archers",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 1 hit to the Missile line. / Apply hits to the Missile line equal to the difference in combat strength. / Shake the Dragon Army commander.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 1 hit to the Missile line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "amount": 1
+        }
+       ]
+      },
+      {
+       "label": "Apply hits equal to the difference",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "amount": "strengthDifference"
+        }
+       ]
+      },
+      {
+       "label": "Shake the Dragon Army commander",
+       "effects": [
+        {
+         "do": "commander",
+         "side": "enemy",
+         "set": "shaken",
+         "where": "here"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-darken-the-skies",
+   "name": "Darken the Skies",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 2 battle dice. Apply hits to any line. Roll 1 extra battle die for each hero on this battle tile.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "enemy",
+     "line": "choose",
+     "where": "here",
+     "dice": {
+      "of": "heroesHere",
+      "plus": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": "a-veteran-bowmaster",
+   "name": "Veteran Bowmaster",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Look at the next 3 Missile unit cards. Reveal 1 of them, and discard the other 2.",
+   "effects": [
+    {
+     "do": "pickCard",
+     "from": 3
+    }
+   ]
+  },
+  {
+   "id": "a-mercenary-great-bows",
+   "name": "Mercenary Great Bows",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Shake the Dragon Army commander. Remove all tactic tokens from Dragon Army lines. Reveal another Missile unit card.",
+   "effects": [
+    {
+     "do": "commander",
+     "side": "enemy",
+     "set": "shaken",
+     "where": "here"
+    },
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "all",
+     "where": "here",
+     "token": "tactic",
+     "amount": -20
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "a-fire-arrows",
+   "name": "Fire Arrows",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to any line. If a barricade would absorb a hit, instead remove it and Shake the unit it defended.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "enemy",
+     "line": "choose",
+     "where": "here",
+     "dice": 3,
+     "pierce": true
+    }
+   ]
+  },
+  {
+   "id": "a-elite-crossbows",
+   "name": "Elite Crossbows",
+   "side": "alliance",
+   "line": "missile",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Add 2 battle dice to the effect of this fight's final unit card, if possible. Reveal another Missile unit card.",
+   "effects": [
+    {
+     "do": "fightRule",
+     "rule": "moreDice",
+     "amount": 2
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "a-mounted-squires",
+   "name": "Mounted Squires",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Mounted line. / Roll 3 battle dice. Apply hits to the Mounted line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Mounted line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "mounted",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Mounted line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "mounted",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-light-horse-archers",
+   "name": "Light Horse Archers",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Missile line. / Roll 3 battle dice. Apply hits to the Missile line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Missile line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Missile line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-mercenary-light-cavalry",
+   "name": "Mercenary Light Cavalry",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Infantry line. / Roll 3 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Infantry line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Roll 3 battle dice against the Infantry line",
+       "effects": [
+        {
+         "do": "roll",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "dice": 3
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-flanking-charge",
+   "name": "Flanking Charge",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Infantry line. / Apply hits to the Infantry line equal to twice the difference in combat strength. / Shake the Dragon Army commander.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Infantry line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Apply hits equal to twice the difference",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "infantry",
+         "where": "here",
+         "amount": {
+          "of": "strengthDifference",
+          "times": 2
+         }
+        }
+       ]
+      },
+      {
+       "label": "Shake the Dragon Army commander",
+       "effects": [
+        {
+         "do": "commander",
+         "side": "enemy",
+         "set": "shaken",
+         "where": "here"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-flank-the-archers",
+   "name": "Flank the Archers",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Choose one: Apply 2 hits to the Missile line. / Apply hits to the Missile line equal to twice the difference in combat strength.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Apply 2 hits to the Missile line",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "label": "Apply hits equal to twice the difference",
+       "effects": [
+        {
+         "do": "hit",
+         "side": "enemy",
+         "line": "missile",
+         "where": "here",
+         "amount": {
+          "of": "strengthDifference",
+          "times": 2
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-banner-guard-rally",
+   "name": "Banner Guard Rally",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Apply 2 hits to any line. Refresh 2 Alliance units.",
+   "effects": [
+    {
+     "do": "hit",
+     "side": "enemy",
+     "line": "choose",
+     "where": "here",
+     "amount": 2
+    },
+    {
+     "do": "refreshUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "a-mounted-soldiers",
+   "name": "Mounted Soldiers",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll battle dice equal to the number of Alliance Mounted units. Ignore double hits unless the Alliance commander is ready. Apply hits to the Missile line.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "commander": "alliance",
+      "is": "ready"
+     },
+     "then": [
+      {
+       "do": "roll",
+       "side": "enemy",
+       "line": "missile",
+       "where": "here",
+       "dice": "attackers"
+      }
+     ],
+     "else": [
+      {
+       "do": "roll",
+       "side": "enemy",
+       "line": "missile",
+       "where": "here",
+       "dice": "attackers",
+       "noDoubles": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-solamnic-knights",
+   "name": "Solamnic Knights",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Remove any Dragon Army units that take a hit during this fight. Reveal another Mounted unit card.",
+   "effects": [
+    {
+     "do": "fightRule",
+     "rule": "destroy",
+     "side": "enemy"
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "a-field-sappers",
+   "name": "Field Sappers",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Add 1 barricade token to 2 Alliance units. Apply 2 hits to any line.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "any",
+     "where": "here",
+     "token": "barricade",
+     "amount": 2
+    },
+    {
+     "do": "hit",
+     "side": "enemy",
+     "line": "choose",
+     "where": "here",
+     "amount": 2
+    }
+   ]
+  },
+  {
+   "id": "a-skirmishing-troops",
+   "name": "Skirmishing Troops",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "legendary",
+   "count": 1,
+   "text": "You may remove 1 Alliance unit from this flank. If you do, remove 1 vile champion from any tile. Reveal another Mounted card.",
+   "effects": [
+    {
+     "do": "choose",
+     "prompt": "Choose one",
+     "options": [
+      {
+       "label": "Remove 1 Alliance unit to remove a champion",
+       "effects": [
+        {
+         "do": "removeUnits",
+         "side": "alliance",
+         "line": "any",
+         "where": "here",
+         "amount": 1
+        },
+        {
+         "do": "defeatChampion",
+         "anywhere": true
+        }
+       ]
+      },
+      {
+       "label": "Don't",
+       "effects": []
+      }
+     ]
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "a-disruptive-charge",
+   "name": "Disruptive Charge",
+   "side": "alliance",
+   "line": "mounted",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Shake the Dragon Army commander. Roll 2 battle dice. Apply hits to any line.",
+   "effects": [
+    {
+     "do": "commander",
+     "side": "enemy",
+     "set": "shaken",
+     "where": "here"
+    },
+    {
+     "do": "roll",
+     "side": "enemy",
+     "line": "choose",
+     "where": "here",
+     "dice": 2
+    }
+   ]
+  },
+  {
+   "id": "d-goblin-glaives",
+   "name": "Goblin Glaives",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Mounted line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "mounted",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-mercenary-halberdiers",
+   "name": "Mercenary Halberdiers",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 4 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "dice": 4
+    }
+   ]
+  },
+  {
+   "id": "d-baaz-fury",
+   "name": "Baaz Fury",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Shake all units in the Alliance Infantry line.",
+   "effects": [
+    {
+     "do": "shakeUnits",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "amount": 20
+    }
+   ]
+  },
+  {
+   "id": "d-goblin-swarm",
+   "name": "Goblin Swarm",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-mercenary-greatswords",
+   "name": "Mercenary Greatswords",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Shake the Alliance commander. If they are already shaken, apply 3 hits to the line with the fewest units.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "commander": "alliance",
+      "is": "ready"
+     },
+     "then": [
+      {
+       "do": "commander",
+       "side": "alliance",
+       "set": "shaken",
+       "where": "here"
+      }
+     ],
+     "else": [
+      {
+       "do": "hit",
+       "side": "alliance",
+       "line": "fewest",
+       "where": "here",
+       "amount": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "d-goblin-spear-throwers",
+   "name": "Goblin Spear Throwers",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Missile line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "missile",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-hobgoblin-heavy-spears",
+   "name": "Hobgoblin Heavy Spears",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Each Woe result during this fight also counts as a hit. Reveal another Infantry unit card.",
+   "effects": [
+    {
+     "do": "fightRule",
+     "rule": "woeHits"
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-hobgoblin-swords",
+   "name": "Hobgoblin Swords",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll battle dice equal to the number of Dragon Army Infantry units. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "dice": "attackers"
+    }
+   ]
+  },
+  {
+   "id": "d-bozak-spellcasters",
+   "name": "Bozak Spellcasters",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll battle dice equal to the number of Dragon Army Infantry units. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "dice": "attackers"
+    }
+   ]
+  },
+  {
+   "id": "d-sivak-infiltrators",
+   "name": "Sivak Infiltrators",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Shake 3 units in the Alliance Infantry line. Reveal another Infantry unit card.",
+   "effects": [
+    {
+     "do": "shakeUnits",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "amount": 3
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-frenzied-ogre",
+   "name": "Frenzied Ogre",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Roll 5 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "dice": 5
+    }
+   ]
+  },
+  {
+   "id": "d-earth-magic",
+   "name": "Earth Magic",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Add 3 barricades to units on the Dragon Army Infantry line. Reveal another Infantry unit card.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "infantry",
+     "where": "here",
+     "token": "barricade",
+     "amount": 3
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-dragon-battle-roar",
+   "name": "Dragon Battle Roar",
+   "side": "enemy",
+   "line": "infantry",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Refresh all Dragon Army units. Reveal another Infantry unit card.",
+   "effects": [
+    {
+     "do": "refreshUnits",
+     "side": "enemy",
+     "line": "all",
+     "where": "here",
+     "amount": 20
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-gnomish-ballista",
+   "name": "Gnomish Ballista",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Missile line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "missile",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-brigand-archers",
+   "name": "Brigand Archers",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll battle dice equal to the number of Dragon Army Missile units. Apply hits to the Missile line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "missile",
+     "where": "here",
+     "dice": "attackers"
+    }
+   ]
+  },
+  {
+   "id": "d-goblin-fire-arrows",
+   "name": "Goblin Fire Arrows",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Apply 3 hits to the Mounted line. Shake the Alliance commander.",
+   "effects": [
+    {
+     "do": "hit",
+     "side": "alliance",
+     "line": "mounted",
+     "where": "here",
+     "amount": 3
+    },
+    {
+     "do": "commander",
+     "side": "alliance",
+     "set": "shaken",
+     "where": "here"
+    }
+   ]
+  },
+  {
+   "id": "d-brigand-skirmishers",
+   "name": "Brigand Skirmishers",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 4 battle dice. Apply hits to the Missile line. Each Woe result during this fight removes a Dragon Army Missile unit.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "missile",
+     "where": "here",
+     "dice": 4,
+     "woe": "removes"
+    }
+   ]
+  },
+  {
+   "id": "d-mercenary-arbalests",
+   "name": "Mercenary Arbalests",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Shake all units in the Alliance Missile line.",
+   "effects": [
+    {
+     "do": "shakeUnits",
+     "side": "alliance",
+     "line": "missile",
+     "where": "here",
+     "amount": 20
+    }
+   ]
+  },
+  {
+   "id": "d-mercenary-pike-and-bow",
+   "name": "Mercenary Pike and Bow",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Each Woe result during this fight also counts as a hit. Reveal another Missile unit card.",
+   "effects": [
+    {
+     "do": "fightRule",
+     "rule": "woeHits"
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-hobgoblin-heavy-bows",
+   "name": "Hobgoblin Heavy Bows",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-goblin-slingers",
+   "name": "Goblin Slingers",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Missile line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "missile",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-draconian-bolters",
+   "name": "Draconian Bolters",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Mounted line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "mounted",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-unholy-strength",
+   "name": "Unholy Strength",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "veteran",
+   "count": 1,
+   "text": "If no Dragon Army units are shaken, add 2 tactic tokens to the Mounted line. Otherwise, Refresh all units in 1 Dragon Army line with the most shaken units. Reveal another Missile unit card.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "shaken": "enemy"
+     },
+     "then": [
+      {
+       "do": "refreshUnits",
+       "side": "enemy",
+       "line": "mostShaken",
+       "where": "here",
+       "amount": 20
+      }
+     ],
+     "else": [
+      {
+       "do": "token",
+       "side": "enemy",
+       "line": "mounted",
+       "where": "here",
+       "token": "tactic",
+       "amount": 2
+      }
+     ]
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-ettin-rock-storm",
+   "name": "Ettin Rock Storm",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Roll 3 battle dice. Remove a number of Alliance units equal to the number of hits.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "any",
+     "where": "here",
+     "dice": 3,
+     "as": "removal"
+    }
+   ]
+  },
+  {
+   "id": "d-aurak-war-master",
+   "name": "Aurak War Master",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Shake the Alliance commander. If they are already shaken, apply 4 hits to the Alliance line with the most units.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "commander": "alliance",
+      "is": "ready"
+     },
+     "then": [
+      {
+       "do": "commander",
+       "side": "alliance",
+       "set": "shaken",
+       "where": "here"
+      }
+     ],
+     "else": [
+      {
+       "do": "hit",
+       "side": "alliance",
+       "line": "most",
+       "where": "here",
+       "amount": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "d-undead-artillery",
+   "name": "Undead Artillery",
+   "side": "enemy",
+   "line": "missile",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Alliance line with the most units.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "most",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-hobgoblin-pike-mass",
+   "name": "Hobgoblin Pike Mass",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Mounted line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "mounted",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-mercenary-lancers",
+   "name": "Mercenary Lancers",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Mounted line. Remove any Alliance unit that takes a hit.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "mounted",
+     "where": "here",
+     "dice": 3,
+     "destroy": true
+    }
+   ]
+  },
+  {
+   "id": "d-baaz-shieldbreakers",
+   "name": "Baaz Shieldbreakers",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Each Woe result during this fight also counts as a hit. Reveal another Mounted unit card.",
+   "effects": [
+    {
+     "do": "fightRule",
+     "rule": "woeHits"
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-mercenary-horse-archers",
+   "name": "Mercenary Horse Archers",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Missile line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "missile",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-goblin-chariots",
+   "name": "Goblin Chariots",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-heavy-knight-wedge",
+   "name": "Heavy Knight Wedge",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Shake all units in the Alliance Mounted line.",
+   "effects": [
+    {
+     "do": "shakeUnits",
+     "side": "alliance",
+     "line": "mounted",
+     "where": "here",
+     "amount": 20
+    }
+   ]
+  },
+  {
+   "id": "d-goblin-wolf-riders",
+   "name": "Goblin Wolf Riders",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Infantry line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "infantry",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-dragonnel-riders",
+   "name": "Dragonnel Riders",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Roll 3 battle dice. Apply hits to the Mounted line.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "mounted",
+     "where": "here",
+     "dice": 3
+    }
+   ]
+  },
+  {
+   "id": "d-fell-sorcerers",
+   "name": "Fell Sorcerers",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "recruit",
+   "count": 1,
+   "text": "Shake the Alliance commander. If they are already shaken, roll 4 battle dice and apply hits to the Mounted line.",
+   "effects": [
+    {
+     "do": "if",
+     "when": {
+      "commander": "alliance",
+      "is": "ready"
+     },
+     "then": [
+      {
+       "do": "commander",
+       "side": "alliance",
+       "set": "shaken",
+       "where": "here"
+      }
+     ],
+     "else": [
+      {
+       "do": "roll",
+       "side": "alliance",
+       "line": "mounted",
+       "where": "here",
+       "dice": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "d-curse-of-takhisis",
+   "name": "Curse of Takhisis",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Remove any Alliance units that take a hit during this fight. Reveal another Mounted unit card.",
+   "effects": [
+    {
+     "do": "fightRule",
+     "rule": "destroy",
+     "side": "alliance"
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-fire-riders",
+   "name": "Fire Riders",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "veteran",
+   "count": 1,
+   "text": "Add 1 fire token to 2 Alliance lines. Reveal another Mounted unit card.",
+   "effects": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose2",
+     "where": "here",
+     "token": "fire",
+     "amount": 1
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-unholy-draining",
+   "name": "Unholy Draining",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Remove all shaken Alliance units. Reveal another Mounted unit card.",
+   "effects": [
+    {
+     "do": "removeUnits",
+     "side": "alliance",
+     "line": "all",
+     "where": "here",
+     "amount": "shaken"
+    },
+    {
+     "do": "nextCard"
+    }
+   ]
+  },
+  {
+   "id": "d-towering-lancers",
+   "name": "Towering Lancers",
+   "side": "enemy",
+   "line": "mounted",
+   "tier": "legendary",
+   "count": 1,
+   "text": "Roll 6 battle dice. Apply hits to the Alliance line with the most units.",
+   "effects": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "most",
+     "where": "here",
+     "dice": 6
+    }
+   ]
+  }
+ ],
+ "events": [
+  {
+   "id": "key-moment",
+   "index": "1",
+   "name": "Key Moment",
+   "text": "Read the entry for the next key moment. Then, after the battle, shuffle the event discard pile (including this card), and add it to the bottom of the event deck.",
+   "now": [],
+   "battle": "skirmish",
+   "keyMoment": true
+  },
+  {
+   "id": "maneuvers",
+   "index": "2",
+   "name": "Maneuvers",
+   "text": "If the Dragon Army commander on the active flank is ready, activate their commander power. Otherwise, Refresh that commander.",
+   "now": [
+    {
+     "do": "if",
+     "when": {
+      "commander": "enemy",
+      "is": "ready"
+     },
+     "then": [
+      {
+       "do": "commandPower",
+       "side": "enemy",
+       "where": "active"
+      }
+     ],
+     "else": [
+      {
+       "do": "commander",
+       "side": "enemy",
+       "set": "ready",
+       "where": "active"
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "maneuvers-2",
+   "index": "3",
+   "name": "Maneuvers",
+   "text": "If the Dragon Army commander on the active flank is ready, activate their commander power. Otherwise, Refresh that commander.",
+   "now": [
+    {
+     "do": "if",
+     "when": {
+      "commander": "enemy",
+      "is": "ready"
+     },
+     "then": [
+      {
+       "do": "commandPower",
+       "side": "enemy",
+       "where": "active"
+      }
+     ],
+     "else": [
+      {
+       "do": "commander",
+       "side": "enemy",
+       "set": "ready",
+       "where": "active"
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "center-flank",
+   "index": "4",
+   "name": "Center Flank",
+   "text": "The center flank becomes the active flank.",
+   "now": [
+    {
+     "do": "activeFlank",
+     "where": {
+      "flank": "center"
+     }
+    }
+   ],
+   "battle": "all-out"
+  },
+  {
+   "id": "left-flank",
+   "index": "5",
+   "name": "Left Flank",
+   "text": "The left flank becomes the active flank.",
+   "now": [
+    {
+     "do": "activeFlank",
+     "where": {
+      "flank": "left"
+     }
+    }
+   ],
+   "battle": "all-out"
+  },
+  {
+   "id": "right-flank",
+   "index": "6",
+   "name": "Right Flank",
+   "text": "The right flank becomes the active flank.",
+   "now": [
+    {
+     "do": "activeFlank",
+     "where": {
+      "flank": "right"
+     }
+    }
+   ],
+   "battle": "all-out"
+  },
+  {
+   "id": "far-left-flank",
+   "index": "7",
+   "name": "Far Left Flank",
+   "text": "The far left flank becomes the active flank.",
+   "now": [
+    {
+     "do": "activeFlank",
+     "where": {
+      "flank": "far-left"
+     }
+    }
+   ],
+   "battle": "all-out"
+  },
+  {
+   "id": "far-right-flank",
+   "index": "8",
+   "name": "Far Right Flank",
+   "text": "The far right flank becomes the active flank.",
+   "now": [
+    {
+     "do": "activeFlank",
+     "where": {
+      "flank": "far-right"
+     }
+    }
+   ],
+   "battle": "all-out"
+  },
+  {
+   "id": "drawn-out-battle",
+   "index": "9",
+   "name": "Drawn-Out Battle",
+   "text": "Nothing happens.",
+   "now": [],
+   "battle": "all-out"
+  },
+  {
+   "id": "here-is-where-we-win",
+   "index": "10",
+   "name": "Here Is Where We Win",
+   "text": "Add 1 Alliance Infantry unit and 1 Alliance Missile unit to any flank. Refresh that flank's Alliance commander and activate their commander power. Remove this card from play.",
+   "now": [
+    {
+     "do": "at",
+     "where": "choose",
+     "effects": [
+      {
+       "do": "addUnits",
+       "side": "alliance",
+       "line": "infantry",
+       "where": "here",
+       "amount": 1
+      },
+      {
+       "do": "addUnits",
+       "side": "alliance",
+       "line": "missile",
+       "where": "here",
+       "amount": 1
+      },
+      {
+       "do": "commander",
+       "side": "alliance",
+       "set": "ready",
+       "where": "here"
+      },
+      {
+       "do": "commandPower",
+       "side": "alliance",
+       "where": "here"
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again",
+   "remove": true
+  },
+  {
+   "id": "reinforcements",
+   "index": "11",
+   "name": "Reinforcements",
+   "text": "Add 1 Alliance Infantry unit, 1 Alliance Missile unit, and 2 Alliance Mounted units to any flank. That flank becomes the active flank. After the battle, remove this card.",
+   "now": [
+    {
+     "do": "at",
+     "where": "choose",
+     "effects": [
+      {
+       "do": "addUnits",
+       "side": "alliance",
+       "line": "infantry",
+       "where": "here",
+       "amount": 1
+      },
+      {
+       "do": "addUnits",
+       "side": "alliance",
+       "line": "missile",
+       "where": "here",
+       "amount": 1
+      },
+      {
+       "do": "addUnits",
+       "side": "alliance",
+       "line": "mounted",
+       "where": "here",
+       "amount": 2
+      },
+      {
+       "do": "activeFlank",
+       "where": "here"
+      }
+     ]
+    }
+   ],
+   "battle": "all-out",
+   "remove": true
+  },
+  {
+   "id": "war-engines",
+   "index": "12",
+   "name": "War Engines",
+   "text": "Activate the powers of all war engines in any order.",
+   "now": [
+    {
+     "do": "warEngines"
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "dragon-army-diversion",
+   "index": "13",
+   "name": "Dragon Army Diversion",
+   "text": "Add 1 Dragon Army Infantry unit to each battle tile neighboring the active flank.",
+   "now": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "infantry",
+     "where": "neighbors",
+     "amount": 1
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "the-attack-shifts",
+   "index": "14",
+   "name": "The Attack Shifts",
+   "text": "Choose a flank that neighbors the active flank. That flank becomes the active flank.",
+   "now": [
+    {
+     "do": "activeFlank",
+     "where": "neighbor"
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "they-are-rallying",
+   "index": "15",
+   "name": "They Are Rallying!",
+   "text": "On the active flank, Refresh a number of Dragon Army units equal to the number of heroes in play.",
+   "now": [
+    {
+     "do": "refreshUnits",
+     "side": "enemy",
+     "line": "any",
+     "where": "active",
+     "amount": "heroes"
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "unrelenting-bows",
+   "index": "16",
+   "name": "Unrelenting Bows",
+   "text": "Add Dragon Army Missile units to the active flank until they equal the number of Alliance Missile units on that flank. If no units were added, ignore this card's \"Battle Phase\" text and reveal another event card.",
+   "now": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "missile",
+     "where": "active",
+     "amount": "shortfall"
+    },
+    {
+     "do": "if",
+     "when": {
+      "not": {
+       "changed": true
+      }
+     },
+     "then": [
+      {
+       "do": "drawAgain"
+      }
+     ]
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "unrelenting-soldiers",
+   "index": "17",
+   "name": "Unrelenting Soldiers",
+   "text": "Add Dragon Army Infantry units to the active flank until they equal the number of Alliance Infantry units on that flank. If no units were added, ignore this card's \"Battle Phase\" text and reveal another event card.",
+   "now": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "infantry",
+     "where": "active",
+     "amount": "shortfall"
+    },
+    {
+     "do": "if",
+     "when": {
+      "not": {
+       "changed": true
+      }
+     },
+     "then": [
+      {
+       "do": "drawAgain"
+      }
+     ]
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "unrelenting-riders",
+   "index": "18",
+   "name": "Unrelenting Riders",
+   "text": "Add Dragon Army Mounted units to the active flank until they equal the number of Alliance Mounted units on that flank. If no units were added, ignore this card's \"Battle Phase\" text and reveal another event card.",
+   "now": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "mounted",
+     "where": "active",
+     "amount": "shortfall"
+    },
+    {
+     "do": "if",
+     "when": {
+      "not": {
+       "changed": true
+      }
+     },
+     "then": [
+      {
+       "do": "drawAgain"
+      }
+     ]
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "villagers-panic",
+   "index": "19",
+   "name": "Villagers Panic",
+   "text": "Move any 2 villagers who are not on the Coast tile 1 tile away from the Coast tile.",
+   "now": [
+    {
+     "do": "special",
+     "id": "villagers-panic"
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "we-will-join-you",
+   "index": "20",
+   "name": "We Will Join You",
+   "text": "Add 2 Alliance Infantry units and 1 Alliance Missile unit to any flank. That flank becomes the active flank. After the battle, remove this card.",
+   "now": [
+    {
+     "do": "at",
+     "where": "choose",
+     "effects": [
+      {
+       "do": "addUnits",
+       "side": "alliance",
+       "line": "infantry",
+       "where": "here",
+       "amount": 2
+      },
+      {
+       "do": "addUnits",
+       "side": "alliance",
+       "line": "missile",
+       "where": "here",
+       "amount": 1
+      },
+      {
+       "do": "activeFlank",
+       "where": "here"
+      }
+     ]
+    }
+   ],
+   "battle": "skirmish",
+   "remove": true
+  },
+  {
+   "id": "elite-tactics",
+   "index": "21",
+   "name": "Elite Tactics",
+   "text": "Add 1 tactic token to each Dragon Army line on the active flank. After the battle, remove this card.",
+   "now": [
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "all",
+     "where": "active",
+     "token": "tactic",
+     "amount": 1
+    }
+   ],
+   "battle": "skirmish",
+   "remove": true
+  },
+  {
+   "id": "grim-omens",
+   "index": "22",
+   "name": "Grim Omens",
+   "text": "If fewer than 4 objective tokens are on the Command Tent or Command Post tile, remove 1 Alliance Missile unit from each flank.",
+   "now": [
+    {
+     "do": "if",
+     "when": {
+      "not": {
+       "flag": "objective-tokens",
+       "gte": 4
+      }
+     },
+     "then": [
+      {
+       "do": "removeUnits",
+       "side": "alliance",
+       "line": "missile",
+       "where": "all",
+       "amount": 1
+      }
+     ]
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "where-are-they-coming-from",
+   "index": "23",
+   "name": "Where Are They Coming From?",
+   "text": "If the Command Tent tile is in play, add 1 Dragon Army Missile unit to each battle tile. If the Command Post tile is in play, instead remove this card and reveal another event card.",
+   "now": [
+    {
+     "do": "if",
+     "when": {
+      "tag": "command-post"
+     },
+     "then": [
+      {
+       "do": "drawAgain",
+       "remove": true
+      }
+     ],
+     "else": [
+      {
+       "do": "if",
+       "when": {
+        "tag": "command-tent"
+       },
+       "then": [
+        {
+         "do": "addUnits",
+         "side": "enemy",
+         "line": "missile",
+         "where": "all",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "forest-patrol",
+   "index": "24",
+   "name": "Forest Patrol",
+   "text": "Add a vile champion to both Woods tiles. After the battle, remove this card.",
+   "now": [
+    {
+     "do": "champion",
+     "tile": {
+      "tag": "woods"
+     },
+     "champion": "random"
+    }
+   ],
+   "battle": "skirmish",
+   "remove": true
+  },
+  {
+   "id": "theyre-encircling-us",
+   "index": "25",
+   "name": "They're Encircling Us!",
+   "text": "Add 1 Dragon Army Infantry unit to both the left and far right flanks.",
+   "now": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "infantry",
+     "where": {
+      "flank": "left"
+     },
+     "amount": 1
+    },
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "infantry",
+     "where": {
+      "flank": "far-right"
+     },
+     "amount": 1
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "rally-the-soldiers",
+   "index": "26",
+   "name": "Rally the Soldiers",
+   "text": "Refresh 1 Alliance unit on each flank.",
+   "now": [
+    {
+     "do": "refreshUnits",
+     "side": "alliance",
+     "line": "any",
+     "where": "all",
+     "amount": 1
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "fire",
+   "index": "27",
+   "name": "Fire!",
+   "text": "Add 2 fire tokens in total to an Alliance line or lines on the active flank.",
+   "now": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "any",
+     "where": "active",
+     "token": "fire",
+     "amount": 2
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "the-city-rises",
+   "index": "28",
+   "name": "The City Rises",
+   "text": "Roll 4 battle dice. Apply hits to Alliance units on the active flank. Apply Woe to Dragon Army units on the active flank.",
+   "now": [
+    {
+     "do": "roll",
+     "side": "alliance",
+     "line": "any",
+     "where": "active",
+     "dice": 4,
+     "woe": "enemy"
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "delayed-blast-fireball",
+   "index": "29",
+   "name": "Delayed Blast Fireball",
+   "text": "Roll 5 battle dice. Apply hits to Dragon Army units on the active flank. Apply Woe to Alliance units on the active flank. Remove this card.",
+   "now": [
+    {
+     "do": "roll",
+     "side": "enemy",
+     "line": "any",
+     "where": "active",
+     "dice": 5,
+     "woe": "alliance"
+    }
+   ],
+   "battle": "draw-again",
+   "remove": true
+  },
+  {
+   "id": "unstoppable-war-engines",
+   "index": "30",
+   "name": "Unstoppable War Engines",
+   "text": "Activate all war engines in any order.",
+   "now": [
+    {
+     "do": "warEngines"
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "hold-the-line",
+   "index": "31",
+   "name": "Hold the Line!",
+   "text": "Add 2 Dragon Army units to each line on the active flank. Do not activate commander powers during this battle. At the end of this turn, the scenario ends.",
+   "now": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "all",
+     "where": "active",
+     "amount": 2
+    }
+   ],
+   "battle": "all-out",
+   "noCommanders": true,
+   "after": [
+    {
+     "do": "end"
+    }
+   ]
+  },
+  {
+   "id": "sorcery",
+   "index": "32",
+   "name": "Sorcery!",
+   "text": "Roll 3 battle dice. Ignore any Woe results. Add objective tokens equal to the number of hits to enchanted Alliance commanders and enchanted vile champions in any combination.",
+   "now": [
+    {
+     "do": "rollCheck",
+     "dice": 3,
+     "results": [
+      {
+       "min": 1,
+       "effects": [
+        {
+         "do": "flag",
+         "flag": "enchantment",
+         "add": "hits"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "stubborn-defense",
+   "index": "33",
+   "name": "Stubborn Defense",
+   "text": "Add 1 barricade token to 1 Dragon Army Infantry unit on both the far left and far right flanks.",
+   "now": [
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "infantry",
+     "where": {
+      "flank": "far-left"
+     },
+     "token": "barricade",
+     "amount": 1
+    },
+    {
+     "do": "token",
+     "side": "enemy",
+     "line": "infantry",
+     "where": {
+      "flank": "far-right"
+     },
+     "token": "barricade",
+     "amount": 1
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "death-dragon",
+   "index": "34",
+   "name": "Death Dragon",
+   "text": "Move 1 Death Dragon vile champion to an adventure tile adjacent to the active flank. Roll the skirmish die. On the active flank, Shake the Alliance units on the line matching the result. If no Death Dragons are in play, instead add 1 Death Dragon to an adventure tile adjacent to the active flank.",
+   "now": [
+    {
+     "do": "if",
+     "when": {
+      "champion": "death-dragon"
+     },
+     "then": [
+      {
+       "do": "moveChampion",
+       "champion": "death-dragon",
+       "tile": "nearActive"
+      },
+      {
+       "do": "shakeUnits",
+       "side": "alliance",
+       "line": "skirmish",
+       "where": "active",
+       "amount": 20
+      }
+     ],
+     "else": [
+      {
+       "do": "champion",
+       "champion": "death-dragon",
+       "tile": "nearActive"
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "red-dragons",
+   "index": "35",
+   "name": "Red Dragons",
+   "text": "For each Red Dragon vile champion in play, roll the skirmish die. Add a fire token to the Alliance line that matches your roll on each battle tile adjacent to that Red Dragon. If no fire tokens were placed, add a Red Dragon to any adventure tile adjacent to any flank.",
+   "now": [
+    {
+     "do": "at",
+     "where": {
+      "champion": "red-dragon"
+     },
+     "effects": [
+      {
+       "do": "rollLine"
+      },
+      {
+       "do": "token",
+       "side": "alliance",
+       "line": "same",
+       "where": "neighbors",
+       "token": "fire",
+       "amount": 1
+      }
+     ]
+    },
+    {
+     "do": "if",
+     "when": {
+      "not": {
+       "changed": true
+      }
+     },
+     "then": [
+      {
+       "do": "champion",
+       "champion": "red-dragon",
+       "tile": "nearAny"
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "necrotic-mist",
+   "index": "36",
+   "name": "Necrotic Mist",
+   "text": "On each flank, remove 1 Alliance unit, then add 1 Dragon Army unit of the same type.",
+   "now": [
+    {
+     "do": "at",
+     "where": "all",
+     "effects": [
+      {
+       "do": "removeUnits",
+       "side": "alliance",
+       "line": "choose",
+       "where": "here",
+       "amount": 1
+      },
+      {
+       "do": "addUnits",
+       "side": "enemy",
+       "line": "same",
+       "where": "here",
+       "amount": 1
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "chaos-and-confusion",
+   "index": "37",
+   "name": "Chaos and Confusion",
+   "text": "Shake all Alliance commanders.",
+   "now": [
+    {
+     "do": "commander",
+     "side": "alliance",
+     "set": "shaken",
+     "where": "all"
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "barrow-spirits-fight-back",
+   "index": "38",
+   "name": "Barrow Spirits Fight Back",
+   "text": "On each flank, apply hits to Dragon Army units equal to the number of objective tokens on the Command Tent or Command Post tile.",
+   "now": [
+    {
+     "do": "hit",
+     "side": "enemy",
+     "line": "any",
+     "where": "all",
+     "amount": {
+      "flag": "objective-tokens"
+     }
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "flying-citadel",
+   "index": "39",
+   "name": "Flying Citadel",
+   "text": "For each battle tile in the active defensive zone, roll the skirmish die and add 1 fire token to the Alliance line matching the result.",
+   "now": [
+    {
+     "do": "at",
+     "where": {
+      "tag": "defensive-zone"
+     },
+     "effects": [
+      {
+       "do": "token",
+       "side": "alliance",
+       "line": "skirmish",
+       "where": "here",
+       "token": "fire",
+       "amount": 1
+      }
+     ]
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "your-reputation-precedes-you",
+   "index": "40",
+   "name": "Your Reputation Precedes You",
+   "text": "Add 1 Dragon Army unit to each line on the active flank. Refresh all Dragon Army commanders.",
+   "now": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "all",
+     "where": "active",
+     "amount": 1
+    },
+    {
+     "do": "commander",
+     "side": "enemy",
+     "set": "ready",
+     "where": "all"
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "dragons-overhead",
+   "index": "41",
+   "name": "Dragons Overhead",
+   "text": "Each hero takes 2 stress.",
+   "now": [
+    {
+     "do": "stress",
+     "who": "all",
+     "amount": 2
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "they-have-rallied",
+   "index": "42",
+   "name": "They Have Rallied!",
+   "text": "Refresh all Dragon Army units on the active flank. If no units were Refreshed, add 1 tactic token to each Dragon Army line.",
+   "now": [
+    {
+     "do": "refreshUnits",
+     "side": "enemy",
+     "line": "all",
+     "where": "active",
+     "amount": 20
+    },
+    {
+     "do": "if",
+     "when": {
+      "not": {
+       "changed": true
+      }
+     },
+     "then": [
+      {
+       "do": "token",
+       "side": "enemy",
+       "line": "all",
+       "where": "active",
+       "token": "tactic",
+       "amount": 1
+      }
+     ]
+    }
+   ],
+   "battle": "skirmish"
+  },
+  {
+   "id": "dragon-fire",
+   "index": "43",
+   "name": "Dragon Fire",
+   "text": "Add 1 fire token to an Alliance line on the active flank and 1 fire token to an Alliance line on a neighboring flank.",
+   "now": [
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "active",
+     "token": "fire",
+     "amount": 1
+    },
+    {
+     "do": "token",
+     "side": "alliance",
+     "line": "choose",
+     "where": "neighbor",
+     "token": "fire",
+     "amount": 1
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "skirmishers",
+   "index": "44",
+   "name": "Skirmishers",
+   "text": "Roll the skirmish die. Add 2 units to the Dragon Army line matching the result on a flank neighboring the active flank. If the active flank is the River Crossing, ignore this card's \"Battle Phase\" text, remove this card, and reveal another event card. Skirmish on the neighboring tile where units were added.",
+   "now": [
+    {
+     "do": "addUnits",
+     "side": "enemy",
+     "line": "skirmish",
+     "where": "neighbor",
+     "amount": 2
+    },
+    {
+     "do": "if",
+     "when": {
+      "activeTag": "river-crossing"
+     },
+     "then": [
+      {
+       "do": "drawAgain",
+       "remove": true
+      }
+     ]
+    }
+   ],
+   "battle": "skirmish",
+   "battleAt": "same"
+  },
+  {
+   "id": "they-know-our-weakness",
+   "index": "45",
+   "name": "They Know Our Weakness",
+   "text": "The flank with the fewest Alliance units on it becomes the active flank. Do not activate commander powers at the start of this battle.",
+   "now": [
+    {
+     "do": "activeFlank",
+     "where": "fewestAllies"
+    }
+   ],
+   "battle": "all-out",
+   "noCommanders": true
+  },
+  {
+   "id": "the-flying-citadel-crumbles",
+   "index": "46",
+   "name": "The Flying Citadel Crumbles",
+   "text": "Remove 2 units from each Alliance and Dragon Army line on the tile adjacent to the Flying Citadel. Then, 1 hero on that tile may discard 1 ability card to do one of the following: Remove 1 unit from each Dragon Army line. / Prevent 2 Alliance units from being removed.",
+   "now": [
+    {
+     "do": "at",
+     "where": {
+      "tag": "flying-citadel"
+     },
+     "effects": [
+      {
+       "do": "at",
+       "where": "neighbors",
+       "effects": [
+        {
+         "do": "removeUnits",
+         "side": "alliance",
+         "line": "all",
+         "where": "here",
+         "amount": 2
+        },
+        {
+         "do": "removeUnits",
+         "side": "enemy",
+         "line": "all",
+         "where": "here",
+         "amount": 2
+        },
+        {
+         "do": "asHero",
+         "effects": [
+          {
+           "do": "discardFor",
+           "most": 1,
+           "effects": [
+            {
+             "do": "choose",
+             "prompt": "Choose one",
+             "options": [
+              {
+               "label": "Remove 1 unit from each Dragon Army line",
+               "effects": [
+                {
+                 "do": "removeUnits",
+                 "side": "enemy",
+                 "line": "all",
+                 "where": "here",
+                 "amount": 1
+                }
+               ]
+              },
+              {
+               "label": "Bring back 2 Alliance units",
+               "effects": [
+                {
+                 "do": "addUnits",
+                 "side": "alliance",
+                 "line": "any",
+                 "where": "here",
+                 "amount": 2
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "our-coalition-must-hold",
+   "index": "47",
+   "name": "Our Coalition Must Hold",
+   "text": "On each battle tile, if the Dragon Army commander is ready, add 1 unit to the Dragon Army line with the fewest units. If the commander is shaken, Refresh them.",
+   "now": [
+    {
+     "do": "at",
+     "where": "all",
+     "effects": [
+      {
+       "do": "if",
+       "when": {
+        "commander": "enemy",
+        "is": "ready"
+       },
+       "then": [
+        {
+         "do": "addUnits",
+         "side": "enemy",
+         "line": "fewest",
+         "where": "here",
+         "amount": 1
+        }
+       ],
+       "else": [
+        {
+         "do": "if",
+         "when": {
+          "commander": "enemy",
+          "is": "shaken"
+         },
+         "then": [
+          {
+           "do": "commander",
+           "side": "enemy",
+           "set": "ready",
+           "where": "here"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again"
+  },
+  {
+   "id": "follow-me",
+   "index": "48",
+   "name": "Follow Me!",
+   "text": "Nothing happens. A hero on the active flank may set the skirmish die to any face instead of rolling.",
+   "now": [],
+   "battle": "skirmish",
+   "pickFace": true
+  },
+  {
+   "id": "drive-them-from-the-field",
+   "index": "49",
+   "name": "Drive Them from the Field!",
+   "text": "Choose a flank that has a hero on it. That flank becomes the active flank.",
+   "now": [
+    {
+     "do": "activeFlank",
+     "where": "withHero"
+    }
+   ],
+   "battle": "all-out"
+  },
+  {
+   "id": "dragonnels-circle-by",
+   "index": "50",
+   "name": "Dragonnels Circle By",
+   "text": "Nothing happens. At the battle phase, if a hero is at the rendezvous point and no vile champions are on that tile, the scenario immediately ends in a win. Otherwise, all-out battle.",
+   "now": [],
+   "battle": "all-out",
+   "before": [
+    {
+     "do": "if",
+     "when": {
+      "heroAtTag": "rendezvous"
+     },
+     "then": [
+      {
+       "do": "end",
+       "result": "win",
+       "text": "The dragonnels carry you from the rendezvous point."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "they-will-not-surrender",
+   "index": "51",
+   "name": "They Will Not Surrender",
+   "text": "If both Dragon Army commanders are ready, activate the commander power of 1 of those commanders. Otherwise, Refresh both Dragon Army commanders.",
+   "now": [
+    {
+     "do": "if",
+     "when": {
+      "commandersReady": "enemy"
+     },
+     "then": [
+      {
+       "do": "commandPower",
+       "side": "enemy",
+       "where": "choose"
+      }
+     ],
+     "else": [
+      {
+       "do": "commander",
+       "side": "enemy",
+       "set": "ready",
+       "where": "all"
+      }
+     ]
+    }
+   ],
+   "battle": "draw-again"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "practice",
+   "name": "Practice Battle",
+   "tier": "recruit",
+   "intro": "A made-up map for trying the real cards. It isn't one of the scenarios from the book.",
+   "goal": "Escort three groups of villagers from the Crossroads, or hold more flanks than the Dragon Army when the fighting ends.",
+   "start": "camp",
+   "activeFlank": "ford",
+   "tiles": [
+    {
+     "id": "west-bank",
+     "name": "West Bank",
+     "kind": "battle",
+     "flank": "left",
+     "x": 0,
+     "y": 0.28,
+     "rotate": -22,
+     "terrain": "field",
+     "battle": {
+      "alliance": {
+       "infantry": {
+        "ready": 4
+       },
+       "missile": {
+        "ready": 3
+       },
+       "mounted": {
+        "ready": 2
+       }
+      },
+      "enemy": {
+       "infantry": {
+        "ready": 4
+       },
+       "missile": {
+        "ready": 3
+       },
+       "mounted": {
+        "ready": 3
+       }
+      },
+      "commanders": [
+       "darrett-highwater",
+       "dram-nosebiter"
+      ],
+      "neighbors": [
+       "ford"
+      ]
+     }
+    },
+    {
+     "id": "ford",
+     "name": "The Ford",
+     "kind": "battle",
+     "flank": "center",
+     "x": 0.936,
+     "y": 0,
+     "rotate": 0,
+     "terrain": "water",
+     "battle": {
+      "alliance": {
+       "infantry": {
+        "ready": 4
+       },
+       "missile": {
+        "ready": 3
+       },
+       "mounted": {
+        "ready": 2
+       }
+      },
+      "enemy": {
+       "infantry": {
+        "ready": 4
+       },
+       "missile": {
+        "ready": 3
+       },
+       "mounted": {
+        "ready": 3
+       }
+      },
+      "commanders": [
+       "willem-the-guard",
+       "fewmaster-roake"
+      ],
+      "neighbors": [
+       "west-bank",
+       "east-ridge"
+      ]
+     }
+    },
+    {
+     "id": "east-ridge",
+     "name": "East Ridge",
+     "kind": "battle",
+     "flank": "right",
+     "x": 1.872,
+     "y": 0.28,
+     "rotate": 22,
+     "terrain": "rock",
+     "battle": {
+      "alliance": {
+       "infantry": {
+        "ready": 4
+       },
+       "missile": {
+        "ready": 3
+       },
+       "mounted": {
+        "ready": 2
+       }
+      },
+      "enemy": {
+       "infantry": {
+        "ready": 4
+       },
+       "missile": {
+        "ready": 3
+       },
+       "mounted": {
+        "ready": 3
+       }
+      },
+      "commanders": [
+       "marshal-vendri",
+       "xemira"
+      ],
+      "neighbors": [
+       "ford"
+      ]
+     }
+    },
+    {
+     "id": "mill",
+     "name": "Old Mill",
+     "kind": "adventure",
+     "x": 0.433,
+     "y": 0.951,
+     "rotate": -14.9,
+     "terrain": "road",
+     "warEngine": "war-drums",
+     "power": {
+      "name": "Raise the Militia",
+      "text": "Add 2 allied Infantry units to any flank.",
+      "ability": "cha",
+      "cost": 3,
+      "effects": [
+       {
+        "do": "addUnits",
+        "side": "alliance",
+        "line": "infantry",
+        "amount": 2,
+        "where": "choose"
+       }
+      ]
+     }
+    },
+    {
+     "id": "crossroads",
+     "name": "Crossroads",
+     "kind": "adventure",
+     "x": 0.936,
+     "y": 0.848,
+     "rotate": 0,
+     "terrain": "road",
+     "objectives": [
+      {
+       "id": "escort",
+       "name": "Escort Villagers",
+       "text": "Move a group of villagers to safety. Three groups win the scenario.",
+       "ability": "wis",
+       "kind": "examine",
+       "difficulty": 4,
+       "repeatable": true,
+       "effects": [
+        {
+         "do": "flag",
+         "flag": "evacuated",
+         "add": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "shrine",
+     "name": "Hill Shrine",
+     "kind": "adventure",
+     "x": 1.439,
+     "y": 0.951,
+     "rotate": 14.9,
+     "terrain": "ruin",
+     "champion": "hill-giant",
+     "power": {
+      "name": "Quiet Prayer",
+      "text": "Recover 2 stress and return 1 card.",
+      "ability": "wis",
+      "cost": 2,
+      "effects": [
+       {
+        "do": "stress",
+        "who": "self",
+        "amount": -2
+       },
+       {
+        "do": "returnCards",
+        "who": "self",
+        "amount": 1
+       }
+      ]
+     }
+    },
+    {
+     "id": "tomb",
+     "name": "Sunken Tomb",
+     "kind": "adventure",
+     "x": 0.436,
+     "y": 1.538,
+     "rotate": -18.2,
+     "terrain": "ruin",
+     "wilderness": true,
+     "objectives": [
+      {
+       "id": "open-tomb",
+       "name": "Open the Vault",
+       "text": "Draw 2 equipment cards.",
+       "ability": "int",
+       "kind": "conflict",
+       "difficulty": 2,
+       "effects": [
+        {
+         "do": "drawEquipment",
+         "who": "self",
+         "amount": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "camp",
+     "name": "Command Camp",
+     "kind": "adventure",
+     "x": 0.936,
+     "y": 1.413,
+     "rotate": 0,
+     "terrain": "field",
+     "power": {
+      "name": "Call Reserves",
+      "text": "Refresh 3 allied units in a line on any flank.",
+      "ability": "str",
+      "cost": 3,
+      "effects": [
+       {
+        "do": "refreshUnits",
+        "side": "alliance",
+        "line": "choose",
+        "amount": 3,
+        "where": "choose"
+       }
+      ]
+     },
+     "tags": [
+      "command-tent"
+     ]
+    },
+    {
+     "id": "woods",
+     "name": "Tangled Woods",
+     "kind": "adventure",
+     "x": 1.436,
+     "y": 1.538,
+     "rotate": 18.2,
+     "terrain": "forest",
+     "wilderness": true,
+     "tags": [
+      "woods"
+     ]
+    }
+   ],
+   "paths": [
+    {
+     "a": "camp",
+     "b": "crossroads",
+     "road": true
+    },
+    {
+     "a": "crossroads",
+     "b": "ford",
+     "road": true
+    },
+    {
+     "a": "crossroads",
+     "b": "mill",
+     "road": true
+    },
+    {
+     "a": "mill",
+     "b": "west-bank",
+     "road": true
+    },
+    {
+     "a": "crossroads",
+     "b": "shrine"
+    },
+    {
+     "a": "shrine",
+     "b": "east-ridge",
+     "road": true
+    },
+    {
+     "a": "camp",
+     "b": "tomb"
+    },
+    {
+     "a": "tomb",
+     "b": "mill"
+    },
+    {
+     "a": "camp",
+     "b": "woods"
+    },
+    {
+     "a": "woods",
+     "b": "shrine"
+    }
+   ],
+   "reputation": "saviors-of-vogler",
+   "events": [
+    {
+     "event": "key-moment",
+     "count": 1
+    },
+    {
+     "event": "maneuvers",
+     "count": 1
+    },
+    {
+     "event": "maneuvers-2",
+     "count": 1
+    },
+    {
+     "event": "center-flank",
+     "count": 1
+    },
+    {
+     "event": "left-flank",
+     "count": 1
+    },
+    {
+     "event": "right-flank",
+     "count": 1
+    },
+    {
+     "event": "drawn-out-battle",
+     "count": 1
+    },
+    {
+     "event": "here-is-where-we-win",
+     "count": 1
+    },
+    {
+     "event": "reinforcements",
+     "count": 1
+    },
+    {
+     "event": "war-engines",
+     "count": 1
+    },
+    {
+     "event": "dragon-army-diversion",
+     "count": 1
+    },
+    {
+     "event": "the-attack-shifts",
+     "count": 1
+    },
+    {
+     "event": "they-are-rallying",
+     "count": 1
+    },
+    {
+     "event": "unrelenting-bows",
+     "count": 1
+    },
+    {
+     "event": "unrelenting-soldiers",
+     "count": 1
+    },
+    {
+     "event": "unrelenting-riders",
+     "count": 1
+    },
+    {
+     "event": "we-will-join-you",
+     "count": 1
+    },
+    {
+     "event": "fire",
+     "count": 1
+    }
+   ],
+   "keyMoments": [
+    {
+     "text": "Enemy riders arrive. Add 1 Dragon Army Mounted unit to the active flank.",
+     "effects": [
+      {
+       "do": "addUnits",
+       "side": "enemy",
+       "line": "mounted",
+       "where": "active",
+       "amount": 1
+      }
+     ]
+    },
+    {
+     "text": "A champion comes to the Crossroads.",
+     "effects": [
+      {
+       "do": "champion",
+       "tile": "crossroads",
+       "champion": "random"
+      }
+     ]
+    },
+    {
+     "text": "The main host commits. Every hero takes 1 stress.",
+     "effects": [
+      {
+       "do": "stress",
+       "who": "all",
+       "amount": 1
+      }
+     ]
+    },
+    {
+     "text": "Night falls and the fighting stops.",
+     "effects": []
+    }
+   ],
+   "triggers": [
+    {
+     "when": {
+      "flag": "evacuated",
+      "gte": 3
+     },
+     "effects": [
+      {
+       "do": "end",
+       "result": "win",
+       "text": "The villagers are safe."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -4,7 +4,7 @@ import { LINES, SIDES } from "./types";
 import type { Prompt, Action, Amount, Beat, ChampionSpot, Face, Option, CardInst, Ctx, Effect, GameState, Hero, HitTarget, Line, LineRef, LineState, Pack, PublicState, Result, RuleSet, ScenarioDef, Side, Task, TileState, UnitSetup, Where, Who } from "./types";
 import { pick, shuffle, type Rng } from "./rng";
 import * as lines from "./lines";
-import { ENEMY, FACE_NAME, LINE_NAME, MAX_KEY_MOMENT, adjacent, attackerOf, battleStrength, blocked, byId, canRespite, cap, capacity, cardDef, championsOf, classAt, classOf, commandersOn, currentHero, flankAt, flanksBeside, handOf, leaveStress, need, playable, reachable, reduced, rests, restsUsed, rulesFor, scenarioOf, startTiles, stops, tagged, tally, test, tileDef, tileOf, tokenOf, unitDeck, units, within } from "./rules";
+import { ENEMY, FACE_NAME, LINE_NAME, MAX_KEY_MOMENT, adjacent, attackerOf, battleStrength, blocked, byId, canRespite, cap, capacity, cardDef, championsOf, classOf, commandersOn, currentHero, flankAt, flanksBeside, handOf, leaveStress, need, playable, reachable, reduced, rests, restsUsed, rulesFor, scenarioOf, startTiles, startingHand, stops, tagged, tally, test, tileDef, tileOf, tokenOf, unitDeck, units, within } from "./rules";
 
 export interface HeroSetup { id: string; name: string; classId: string }
 
@@ -24,14 +24,14 @@ export function createGame(pack: Pack, scenarioId: string, heroes: HeroSetup[], 
   const none = () => ({ infantry: [], missile: [], mounted: [] });
 
   const starts = startTiles(sc), choose = starts.length > 1 ? heroes : [];
-  const honor = [...new Set([...(sc.honor ?? []), ...campaign.honor])].filter((id) => pack.honor?.some((c) => c.id === id));
+  const honor = [...(sc.honor ?? []), ...campaign.honor].filter((id) => pack.honor?.some((c) => c.id === id));
   const help = campaign.lost ? LOSS_BONUS : 0, first = { hero: heroes[0].id };
 
   const state: GameState = {
     scenario: sc.id, rules,
     heroes: heroes.map((h) => ({
       ...h, tile: starts[0], stress: 0, discard: [], equipment: [], usedPowers: [],
-      hand: classAt(pack, sc.tier, h.classId).hand.map((card) => ({ uid: `c${nextUid++}`, card })),
+      hand: startingHand(pack, sc, h.classId).map((card) => ({ uid: `c${nextUid++}`, card })),
     })),
     tiles: initialTiles(sc, rules),
     activeFlank: sc.activeFlank, keyMoment: 0, flags: {}, fired: [], round: 1,
@@ -46,7 +46,7 @@ export function createGame(pack: Pack, scenarioId: string, heroes: HeroSetup[], 
     secret: {
       rng, nextUid,
       events: shuffle(rng, sc.events.flatMap((e) => Array<string>(e.count).fill(e.event))), eventDiscard: [],
-      equipment: shuffle(rng, pack.equipment.map((c) => c.id)),
+      equipment: shuffle(rng, pack.equipment.map((c) => c.id).filter((id) => !sc.withoutEquipment?.includes(id))),
       units: { alliance: decks("alliance"), enemy: decks("enemy") },
       unitDiscard: { alliance: none(), enemy: none() },
     },
@@ -94,7 +94,7 @@ export function addHero(pack: Pack, state: GameState, hero: HeroSetup): GameStat
   need(s.heroes.length < s.rules.maxHeroes, `This scenario allows at most ${s.rules.maxHeroes} heroes.`);
   s.heroes.push({
     ...hero, tile: startTiles(sc)[0], stress: 0, discard: [], equipment: [], usedPowers: [],
-    hand: classAt(pack, sc.tier, hero.classId).hand.map((card) => ({ uid: `c${s.secret.nextUid++}`, card })),
+    hand: startingHand(pack, sc, hero.classId).map((card) => ({ uid: `c${s.secret.nextUid++}`, card })),
   });
   delete s.back; // the saved state doesn't know this hero
   delete s.secret.back;

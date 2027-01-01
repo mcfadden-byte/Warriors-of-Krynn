@@ -19,3 +19,10 @@ export function powerButton(p: Pack, s: PublicState, x: Hero, id: string, onclic
     h("span", {}, h("strong", {}, w.name), h("span", { class: "small" }, `${w.text} Uses a ${w.ability.toUpperCase()} card.`)));
 }
 export const selected = (uid: string) => ui.cards.has(uid);
+
+/** A number with buttons to change it, such as how many copies of a card a team has. */
+export const counter = (key: string, name: string, title: string, n: number, set: (n: number) => void, most = 9, changed = false) =>
+  h("div", { class: `counter${n ? " some" : ""}${changed ? " changed" : ""}`, title }, name && h("span", { class: "counter-name" }, name),
+    h("span", { class: "row tight" }, btn("-", () => set(n - 1), { disabled: n < 1, "aria-label": `Fewer ${name || title}`, "data-key": `${key}-less` }), h("strong", {}, String(n)), btn("+", () => set(n + 1), { disabled: n >= most, "aria-label": `More ${name || title}`, "data-key": `${key}-more` })));
+/** A list of ids where one of them appears exactly n times. */
+export const setCount = (ids: string[], id: string, n: number) => [...ids.filter((x) => x !== id), ...Array<string>(n).fill(id)];

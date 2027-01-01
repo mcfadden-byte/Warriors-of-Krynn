@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import demo from "../packs/demo.json";
 import { addHero, createGame, publicView, reduce } from "../src/engine/engine";
-import { attackerOf, blankTier, byId, classAt, reachable, test as condition, tileOf, unitDeck, units } from "../src/engine/rules";
+import { attackerOf, byId, classAt, reachable, test as condition, tileOf, unitDeck, units } from "../src/engine/rules";
 import { LINES, type HonorDef, type PowerDef } from "../src/engine/types";
 import type { Action, Effect, Face, GameState, Line, Pack, Side, UnitCardDef } from "../src/engine/types";
 import { upgrade } from "../src/engine/migrate";
 import { addCards } from "../src/engine/merge";
+import { builtIn, withCards } from "../src/engine/library";
 import { validatePack } from "../src/engine/validate";
 
 const base = demo as unknown as Pack;
@@ -739,6 +740,30 @@ describe("adding cards from another pack", () => {
     const placed = mine.scenarios[0].tiles.flatMap((t) => t.battle?.commanders ?? []);
     expect(p.commanders.map((c) => c.id)).toEqual(expect.arrayContaining(["new-commander", ...placed]));
     expect(classAt(p, "legendary", "fighter").powers.map((w) => w.id)).toContain("last-stand");
-    expect([p.sideNames?.enemy, blankTier(mine, "legendary"), blankTier(p, "legendary")]).toEqual(["Dragon Army", true, false]);
+    expect([p.sideNames?.enemy, classAt(mine, "legendary", "fighter").powers.length]).toEqual(["Dragon Army", 3]);
+  });
+});
+
+describe("the built-in cards", () => {
+  it("replace the old demo's placeholders once and leave later edits alone", () => {
+    const old = structuredClone(base), p = withCards(old);
+    expect([validatePack(builtIn()), validatePack(p)]).toEqual([[], []]);
+    expect(p.scenarios).toEqual(old.scenarios);
+    expect(["recruit", "veteran", "legendary"].map((t) => classAt(p, t as "recruit", "wizard").powers.length)).toEqual([3, 5, 7]);
+    p.champions.find((c) => c.id === "hill-giant")!.difficulty = 9;
+    expect(withCards(p)).toBe(p);
+  });
+  it("follow the scenario's own numbers of cards", () => {
+    const p = builtIn(), sc = p.scenarios[0], medal = p.honor![0].id;
+    sc.tier = "veteran"; sc.honor = [medal, medal]; sc.withoutEquipment = [p.equipment[0].id];
+    sc.hands = { fighter: { strength: 2, constitution: -1 } };
+    expect(validatePack(p)).toEqual([]);
+    const s = createGame(p, sc.id, party, [1, 2, 3, 4], { honor: [medal] }), n = (hand: string[], c: string) => hand.filter((x) => x === c).length;
+    const was = classAt(p, "veteran", "fighter").hand, now = s.heroes[0].hand.map((c) => c.card);
+    expect([n(now, "strength") - n(was, "strength"), n(now, "constitution") - n(was, "constitution")]).toEqual([2, -1]);
+    expect(s.honor?.map((c) => c.card)).toEqual([medal, medal, medal]);
+    expect(s.secret.equipment.length).toBe(p.equipment.length - 1);
+    sc.withoutEquipment = ["nothing"]; sc.hands = { nobody: {} };
+    expect(validatePack(p).length).toBe(2);
   });
 });

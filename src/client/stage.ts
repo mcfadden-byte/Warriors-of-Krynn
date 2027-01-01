@@ -142,7 +142,7 @@ export function draw(v: View | null = view) {
 /** What the team takes into the next battle. The host picks the medal for a win. */
 function reward(v: View) {
   const { p, s, lobby } = v, o = s.over!, got = o.reputation && p.honor?.find((c) => c.id === o.reputation);
-  const medals = (p.honor ?? []).filter((c) => c.kind === "medal" && !lobby.campaign.honor.includes(c.id));
+  const medals = (p.honor ?? []).filter((c) => c.kind === "medal");
   return [
     got && h("p", {}, `Your team earns the honor card ${got.name}.`),
     o.result === "loss" && h("p", {}, "In the next battle, your team starts with 2 equipment cards and 2 tactic tokens."),

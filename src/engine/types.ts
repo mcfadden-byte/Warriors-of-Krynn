@@ -224,7 +224,9 @@ export interface ScenarioDef {
   keyMoments: { text: string; effects: Effect[] }[];
   special?: { id: string; text: string; effects: Effect[] }[]; // what "special" cards do in this scenario
   triggers?: { when: Cond; effects: Effect[] }[]; // each fires once, as soon as its condition is true
-  honor?: string[]; // honor cards in play from the start, on top of any the team has earned
+  honor?: string[]; // honor cards in play from the start, on top of any the team has earned. An id can repeat
+  hands?: Record<string, Record<string, number>>; // class id -> ability card id -> how many more (or fewer) than its tier gives
+  withoutEquipment?: string[]; // equipment cards left out of this scenario
   reputation?: string; // the honor card for a win or a hold
   outcomes?: { when: Cond; result: Result; text: string }[]; // first match when every flank is controlled
 }

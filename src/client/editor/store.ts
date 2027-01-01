@@ -1,15 +1,15 @@
 // The pack being edited, with undo, autosave and problem checking.
-import demo from "../../../packs/demo.json";
 import type { Pack, ScenarioDef } from "../../engine/types";
 import { PACK_KEY } from "../keys";
+import { builtIn, withCards } from "../../engine/library";
 import { upgrade } from "../../engine/migrate";
 import { validatePack } from "../../engine/validate";
 
-export const TABS = ["Scenario", "Map", "Goals", "Key moments", "Events", "Unit cards", "Commanders", "Champions", "War engines", "Classes", "Cards"] as const;
+export const TABS = ["Scenario", "Map", "Goals", "Key moments", "Events", "Unit cards", "Commanders", "Champions", "War engines", "Classes", "Ability cards", "Honor cards", "Equipment"] as const;
 export type Tab = (typeof TABS)[number];
 
 export const store = {
-  pack: demo as unknown as Pack,
+  pack: builtIn(),
   scenario: 0, tab: "Map" as Tab, showProblems: false,
   sel: {} as Record<string, number>, // selected entry per list
   tile: null as string | null,
@@ -48,19 +48,16 @@ export const canUndo = () => undo.length > 0, canRedo = () => redo.length > 0;
 export const goBack = () => { const x = undo.pop(); if (x) { redo.push(last); restore(x); } };
 export const goForward = () => { const x = redo.pop(); if (x) { undo.push(last); restore(x); } };
 /** Swaps in another pack. It can be undone. */
-export function replacePack(p: Pack, sameScenarios = false) { undo.push(last); redo.length = 0; if (!sameScenarios) { store.scenario = 0; store.tile = null; } store.sel = {}; restore(JSON.stringify(p)); }
-/** Whether the demo's stand-in unit cards are still in the pack. */
-export const hasPlaceholders = () => store.pack.unitCards.some((c) => (demo as unknown as Pack).unitCards.some((d) => d.id === c.id));
+export function replacePack(p: Pack) { undo.push(last); redo.length = 0; store.scenario = 0; store.tile = null; store.sel = {}; restore(JSON.stringify(p)); }
 export function load() {
-  last = JSON.stringify(demo);
+  last = JSON.stringify(builtIn());
   try {
     const saved = localStorage.getItem(PACK_KEY), p = saved && upgrade(JSON.parse(saved));
-    if (p && Array.isArray(p.scenarios) && p.scenarios.length) last = JSON.stringify(p);
-  } catch { /* unreadable: start from the demo */ }
+    if (p && Array.isArray(p.scenarios) && p.scenarios.length) last = JSON.stringify(withCards(p));
+  } catch { /* unreadable: start from the built-in cards */ }
   store.pack = JSON.parse(last);
   store.problems = validatePack(store.pack);
 }
-export const demoPack = () => structuredClone(demo) as unknown as Pack;
 
 export const slug = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 40);
 export function newId(name: string, taken: { id: string }[]): string {

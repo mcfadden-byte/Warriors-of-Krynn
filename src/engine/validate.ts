@@ -31,6 +31,8 @@ const obj = (shape: Record<string, Check>): Check => (v, at, c) => {
     else check(v[name], at ? `${at}.${name}` : name, c);
   }
 };
+/** An object whose keys are ids. */
+const record = (kind: string, item: Check): Check => (v, at, c) => { if (!isObj(v)) return err(c, at, "must be an object"); for (const [k, x] of Object.entries(v)) { ref(kind)(k, at, c); item(x, `${at}.${k}`, c); } };
 const later = (f: () => Check): Check => (v, at, c) => (at.length > 600 ? err(c, at.slice(0, 80), "is nested too deeply") : f()(v, at, c));
 
 const ability = one(ABILITIES), side = one(SIDES), line = one(LINES), lineRef = one(LINE_REFS);
@@ -118,7 +120,8 @@ const scenario = obj({
   paths: list(obj({ a: tile, b: tile, "road?": bool, "enemySide?": bool }), 0, 300),
   events: list(obj({ event: ref("event"), count: int(1, 20) }), 1),
   keyMoments: list(obj({ text: str, effects }), 0, MAX_KEY_MOMENT),
-  "honor?": list(ref("honor card"), 0, 100), "reputation?": ref("honor card"),
+  "honor?": list(ref("honor card"), 0, 200), "reputation?": ref("honor card"),
+  "hands?": record("class", record("ability card", int(-20, 20))), "withoutEquipment?": list(ref("equipment")),
   "special?": list(obj({ id, text: str, effects })),
   "triggers?": list(obj({ when: cond, effects })), "outcomes?": list(obj({ when: cond, result, text: str })),
 });
@@ -149,7 +152,7 @@ export function validatePack(input: unknown): string[] {
   };
   const global: Record<string, Set<string>> = {
     "ability card": ids("abilityCards", p.abilityCards), champion: ids("champions", p.champions),
-    commander: ids("commanders", p.commanders), event: ids("events", p.events), scenario: ids("scenarios", p.scenarios), "war engine": ids("warEngines", p.warEngines ?? []), "honor card": ids("honor", p.honor ?? []),
+    commander: ids("commanders", p.commanders), event: ids("events", p.events), scenario: ids("scenarios", p.scenarios), "war engine": ids("warEngines", p.warEngines ?? []), "honor card": ids("honor", p.honor ?? []), class: new Set(p.classes.map((x) => x.id)), equipment: new Set(p.equipment.map((x) => x.id)),
   };
   ids("classes", p.classes); ids("unitCards", p.unitCards);
   ids("abilityCards + equipment + honor", [...p.abilityCards, ...p.equipment, ...(p.honor ?? [])]);
@@ -195,7 +198,7 @@ export function validatePack(input: unknown): string[] {
     ids(`${at}.special`, s.special ?? []);
     for (const sd of SIDES) for (const l of LINES) if (!unitDeck(p, s, sd, l).length) err(c, at, `there are no ${cap(sd)} ${LINE_NAME[l]} unit cards for this scenario's tier`);
     if (s.events.every((e) => p.events.find((x) => x.id === e.event)?.battle === "draw-again")) err(c, at, "every event in the deck reveals another, so drawing would never end");
-    if (r.minHeroes > r.maxHeroes) err(c, at, "minHeroes is larger than maxHeroes");
+    if (r.minHeroes > r.maxHeroes) err(c, at, "the fewest heroes is larger than the most heroes");
     if (!s.tiles.some((t) => t.id === s.activeFlank)) return;
     for (const t of s.tiles) {
       const here = `${at} tile "${t.id}"`;

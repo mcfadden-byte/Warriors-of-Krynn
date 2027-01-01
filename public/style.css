@@ -131,3 +131,6 @@ summary { cursor: pointer; font: 600 1.15rem var(--serif); } summary.plain { fon
 .check { display: flex; gap: 8px; align-items: flex-start; } .check input { min-height: 0; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; } .check .hint { display: block; }
 .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .note { border-left: 3px solid var(--accent); padding: 6px 10px; margin: 0; font-size: .9rem; }
+.counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 6px 22px; }
+.counter { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .counter button { min-height: 32px; min-width: 32px; padding: 2px 8px; } .counter strong { min-width: 1.3em; text-align: center; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.counter.some strong { color: var(--text); font-weight: 600; } .counter.changed strong { color: var(--accent); }

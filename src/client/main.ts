@@ -1,9 +1,9 @@
 import type { Pack, PublicState } from "../engine/types";
-import { ENEMY, MAX_KEY_MOMENT, blankTier, byId, cap, tally, words, classAt, cardDef, currentHero, reachable, rulesFor, tileDef, tileOf } from "../engine/rules";
+import { ENEMY, MAX_KEY_MOMENT, byId, cap, tally, words, classAt, cardDef, currentHero, reachable, rulesFor, startingHand, tileDef, tileOf } from "../engine/rules";
 import { MAX_PACK_BYTES, type ClientMessage, type Lobby, type ServerMessage } from "../protocol";
 import { board } from "./board";
 import { PACK_KEY, PLAY_KEY } from "./keys";
-import { btn } from "./cards";
+import { btn, counter, setCount } from "./cards";
 import { h } from "./dom";
 import { allyRow, heroPanel, honorPanel, isActing } from "./heroes";
 import { draw, hasScene, isVisual, play, playing, resetStage, stageNodes } from "./stage";
@@ -149,7 +149,6 @@ function lobbyView(p: Pack, l: Lobby) {
     h("h1", {}, "Muster"),
     h("div", { class: "panel row" }, h("span", { class: "code" }, l.code), btn("Copy invite link", () => navigator.clipboard.writeText(location.href).then(() => toast("Link copied."), () => toast(location.href, 15000)))),
     h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), sc.goal && h("p", {}, `Goal: ${sc.goal}`), h("p", { class: "small muted" }, `${cap(sc.tier ?? "recruit")} tier. Pack: ${p.name}`),
-      blankTier(p, sc.tier) && h("p", { class: "note" }, `This pack has no ${cap(sc.tier!)} powers, so heroes only get their Recruit ones. To fix that, use "Add cards" in the scenario editor.`),
       host && p.scenarios.length > 1 && selectBox("scenario", "Scenario", p.scenarios, l.scenario, (id) => send({ t: "scenario", id })),
       host && h("label", { class: "stack small" }, "Load a custom pack (JSON)", h("input", { type: "file", accept: ".json,application/json", onchange: upload })),
       host && h("div", { class: "row" }, store.get(PACK_KEY) && btn("Use my pack from the editor", useEdited), h("a", { href: "/editor" }, "Open the scenario editor"))),
@@ -159,7 +158,7 @@ function lobbyView(p: Pack, l: Lobby) {
       l.seats.length < rules.maxHeroes && heroForm(p)),
     h("div", { class: "panel stack" }, h("h2", {}, "Players"), roles(p, l)),
     !!p.honor?.length && h("div", { class: "panel stack" }, h("h2", {}, "What your team has earned"), h("p", { class: "small muted" }, "Results in this room are added here. The host can change them, for example to pick up a campaign from another day."),
-      host ? h("details", { open: ui.honorOpen, ontoggle: (e: Event) => { ui.honorOpen = (e.target as HTMLDetailsElement).open; } }, h("summary", { class: "plain" }, `Honor cards (${l.campaign.honor.length})`), h("div", { class: "checks" }, p.honor.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", "data-key": `honor-${c.id}`, checked: l.campaign.honor.includes(c.id), onchange: () => earned({ honor: l.campaign.honor.includes(c.id) ? l.campaign.honor.filter((x) => x !== c.id) : [...l.campaign.honor, c.id] }) }), h("span", {}, `${c.name} (${c.ability.toUpperCase()})`)))))
+      host ? h("details", { open: ui.honorOpen, ontoggle: (e: Event) => { ui.honorOpen = (e.target as HTMLDetailsElement).open; } }, h("summary", { class: "plain" }, `Honor cards (${l.campaign.honor.length})`), h("div", { class: "counts" }, p.honor.map((c) => counter(`honor-${c.id}`, `${c.name} (${c.ability.toUpperCase()})`, c.text, l.campaign.honor.filter((x) => x === c.id).length, (n) => earned({ honor: setCount(l.campaign.honor, c.id, n) })))))
         : h("p", {}, l.campaign.honor.map((id) => p.honor!.find((c) => c.id === id)?.name).join(", ") || "No honor cards yet."),
       host ? h("label", { class: "check" }, h("input", { type: "checkbox", "data-key": "lost", checked: l.campaign.lost, onchange: () => earned({ lost: !l.campaign.lost }) }), h("span", {}, "Lost the last battle: start with 2 equipment cards and 2 extra tactic tokens")) : l.campaign.lost && h("p", {}, "After the last loss, you start with 2 equipment cards and 2 extra tactic tokens.")),
     host ? btn("Start the battle", () => send({ t: "start" }), { class: "main", disabled: l.seats.length < rules.minHeroes || l.seats.length > rules.maxHeroes }) : h("p", { class: "muted" }, "Waiting for the host to start."));
@@ -167,12 +166,12 @@ function lobbyView(p: Pack, l: Lobby) {
 /** Picks a class and adds a hero, in the lobby or during a game. */
 function heroForm(p: Pack) {
   if (!p.classes.some((c) => c.id === ui.classId)) ui.classId = p.classes[0].id;
-  const picked = classAt(p, byId(p.scenarios, lobby!.scenario).tier, ui.classId);
+  const sc = byId(p.scenarios, lobby!.scenario), picked = classAt(p, sc.tier, ui.classId), hand = startingHand(p, sc, ui.classId);
   return h("div", { class: "stack" },
     h("div", { class: "row" }, field("heroName", "Hero name (optional)", 24), selectBox("classId", "Class", p.classes, ui.classId, (id) => { ui.classId = id; render(); }),
       btn("Add hero", () => { send({ t: "addHero", name: ui.heroName, classId: ui.classId }); ui.heroName = ""; })),
     h("details", { class: "small", open: ui.classOpen, ontoggle: (e: Event) => { ui.classOpen = (e.target as HTMLDetailsElement).open; } }, h("summary", { class: "plain" }, `About the ${picked.name}`),
-      h("p", {}, `Mastered ${picked.mastered.map((a) => a.toUpperCase()).join(" and ")}. Starts with ${picked.hand.map((c) => cardDef(p, c).name).join(", ")}.`),
+      h("p", {}, `Mastered ${picked.mastered.map((a) => a.toUpperCase()).join(", ")}. Starts with ${[...new Set(hand)].map((c) => `${hand.filter((x) => x === c).length} ${cardDef(p, c).name}`).join(", ")}.`),
       picked.powers.map((w) => h("p", { class: "muted" }, `${w.name} (${w.ability.toUpperCase()}): ${w.text}`))));
 }
 /** Who plays each hero and the enemy. Heroes you hold, or all of them if you host, can be handed over. */
