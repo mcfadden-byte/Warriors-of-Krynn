@@ -5,6 +5,8 @@ import { attackerOf, byId, classAt, reachable, test as condition, tileOf, unitDe
 import { LINES, type HonorDef, type PowerDef } from "../src/engine/types";
 import type { Action, Effect, Face, GameState, Line, Pack, Side, UnitCardDef } from "../src/engine/types";
 import { upgrade } from "../src/engine/migrate";
+import { withSideNames } from "../src/engine/localize";
+import { entries, search } from "../src/client/encyclopedia";
 import { paint, suggest } from "../src/engine/lines";
 import { addCards } from "../src/engine/merge";
 import { builtIn, withCards } from "../src/engine/library";
@@ -97,13 +99,14 @@ describe("conflicts and encounters", () => {
     const again = structuredClone(t); tileOf(again, "ford").commanders[0].ready = false; again.heroes[2].tile = "ford"; again.turn.actions = 4;
     expect(tileOf(reduce(p, again, "c", { type: "encounter", target: "commander", id: tileOf(again, "ford").commanders[0].id, cards: [] }), "ford").commanders[0].ready).toBe(true); // a different one is fine
   });
-  it("rejects the wrong ability and uses each power once", () => {
+  it("rejects the wrong ability and lets a power be used again with another card", () => {
     const s = acting(p, (g) => { g.heroes[0].tile = "ford"; });
     expect(() => reduce(p, s, "f", { type: "usePower", power: "cleave", uid: uid(s, "f", "dexterity") })).toThrow(/can't be used right now/);
     const w = acting(p, (g) => { g.turn.index = 1; });
     const t = run(p, w, ["w", { type: "usePower", power: "blink", uid: uid(w, "w", "intelligence") }], ["w", { type: "choose", option: 0 }]);
-    expect(t.heroes[1].usedPowers).toEqual(["blink"]);
-    expect(() => reduce(p, t, "w", { type: "usePower", power: "blink", uid: uid(t, "w", "intelligence") })).toThrow(/already been used/);
+    const u = run(p, t, ["w", { type: "usePower", power: "blink", uid: uid(t, "w", "intelligence") }], ["w", { type: "choose", option: 0 }]);
+    expect(u.heroes[1].discard.map((c) => c.card)).toEqual(["intelligence", "intelligence"]);
+    expect(u.heroes[1].hand.some((c) => c.card === "intelligence")).toBe(false); // so it can't be used a third time
   });
 });
 
@@ -348,6 +351,12 @@ describe("unit cards", () => {
 describe("tokens", () => {
   const withTokens = (g: GameState) => { for (const x of ["alliance", "enemy"] as Side[]) for (const l of ["infantry", "missile"] as Line[]) line(g, "ford", x, l).tactic = 1; };
   const tokens = (s: GameState) => (["alliance", "enemy"] as Side[]).map((x) => [line(s, "ford", x, "infantry").tactic, line(s, "ford", x, "missile").tactic]);
+  it("keeps tactic tokens through every card of a battle, then spends them", () => {
+    const p = allied([{ do: "choose", prompt: "Wait", options: [{ label: "Yes", effects: [] }, { label: "No", effects: [] }] }]);
+    const mid = run(p, stronger(p, withTokens), ...endTurn);
+    expect([mid.prompt?.kind, tokens(mid)]).toEqual(["choose", [[1, 1], [1, 1]]]);
+    expect(tokens(reduce(p, mid, mid.prompt!.heroes[0], { type: "choose", option: 0 }))).toEqual([[0, 1], [0, 1]]);
+  });
   it("removes tactic tokens only from the lines that fought", () => {
     const p = allied([]);
     expect(tokens(run(p, stronger(p, withTokens), ...endTurn))).toEqual([[0, 1], [0, 1]]);
@@ -475,7 +484,7 @@ describe("tiers, starting tiles and goals", () => {
     let s = createGame(p, "three-crossings", party.map((h) => ({ ...h, classId: c.id })), [1, 2, 3, 4]);
     s.turn.phase = "action"; s.turn.actions = 4;
     s = reduce(p, s, "f", { type: "usePower", power: "vet-power", uid: uid(s, "f", "constitution") });
-    expect(s.heroes[0].usedPowers).toEqual(["vet-power"]);
+    expect(s.heroes[0].discard.map((c) => c.card)).toEqual(["constitution"]);
   });
   it("lets each player pick from several starting tiles, including late arrivals", () => {
     const p = structuredClone(base); p.rules = { startingTactics: 0 }; p.scenarios[0].start = ["camp", "woods"];
@@ -806,5 +815,26 @@ describe("placing units", () => {
     expect(l.slots).toEqual(["", "", "", "s", "R", "r"]);
     paint(s.rules, l, 0, "fire"); paint(s.rules, l, 5, "ready"); paint(s.rules, l, 3, "barricade");
     expect(l).toMatchObject({ slots: ["f", "f", "f", "S", "R", ""], fire: 1, ready: 1, shaken: 1, barricade: 2 });
+  });
+});
+
+describe("names and rules", () => {
+  it("puts the sides' own names into card texts, and nowhere else", () => {
+    const p = builtIn();
+    expect(withSideNames(p)).toBe(p);
+    p.sideNames = { alliance: "Dragon Army", enemy: "Orcs" };
+    p.commanders[0].text = "Shake a Dragon Army unit. Add an Alliance unit. Alliances and the dragon army stay.";
+    const q = withSideNames(p);
+    expect(q.commanders[0].text).toBe("Shake an Orcs unit. Add a Dragon Army unit. Alliances and the dragon army stay.");
+    expect(JSON.stringify(q.unitCards)).not.toMatch(/Alliance/);
+    expect([q.scenarios[0].id, q.events.map((e) => e.id), q.events.map((e) => e.name)]).toEqual([p.scenarios[0].id, p.events.map((e) => e.id), p.events.map((e) => e.name)]);
+    expect(p.commanders[0].text).toContain("Alliance unit"); // the saved pack is untouched
+    expect(validatePack(q)).toEqual([]);
+  });
+  it("finds rules by title, text and related words", () => {
+    const list = entries(builtIn(), start(base).rules), top = (q: string) => search(list, q)[0]?.title;
+    expect([top("tactic"), top("respite"), top("vile monster"), top("who attacks")]).toEqual(["Tactic tokens", "Resting", "Champions", "Who attacks"]);
+    expect(search(list, "zzz")).toEqual([]);
+    expect(list.every((x) => x.title && x.text && !/undefined|NaN/.test(x.text))).toBe(true);
   });
 });

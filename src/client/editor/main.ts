@@ -10,6 +10,7 @@ import { upgrade } from "../../engine/migrate";
 import { builtIn, withCards } from "../../engine/library";
 import { validatePack } from "../../engine/validate";
 import { counter, setCount } from "../cards";
+import { openRules } from "../encyclopedia";
 import { PLAY_KEY } from "../keys";
 import { TABS, canRedo, canUndo, commit, goBack, goForward, load, newId, onChange, render, replacePack, scenario, store, toast, type Tab } from "./store";
 
@@ -311,7 +312,7 @@ function draw() {
       h("div", { class: "row" }, select(store.scenario, p.scenarios.map((s, i) => [i, s.name] as const), (i) => { store.scenario = i as number; store.tile = null; render(); }, "Scenario"), btn("New", () => addScenario(false)), btn("Duplicate", () => addScenario(true)),
         btn("Delete", deleteScenario)),
       h("div", { class: "row right" }, undoButton("Undo", goBack, canUndo), undoButton("Redo", goForward, canRedo), ready, fix,
-        h("label", { class: "file" }, "Open file", h("input", { type: "file", accept: ".json,application/json", onchange: importPack })), btn("Save file", exportPack), btn("Start over", () => { replacePack(builtIn()); toast("Back to the original cards and practice battle. Undo brings your work back."); }, { title: "Go back to the original cards and practice battle" }), btn("Test play", play, { class: "main" }))),
+        h("label", { class: "file" }, "Open file", h("input", { type: "file", accept: ".json,application/json", onchange: importPack })), btn("Save file", exportPack), btn("Start over", () => { replacePack(builtIn()); toast("Back to the original cards and practice battle. Undo brings your work back."); }, { title: "Go back to the original cards and practice battle" }), btn("Rules", () => openRules(store.pack, rulesFor(store.pack, scenario())), { title: "Search the rules and cards" }), btn("Test play", play, { class: "main" }))),
     h("nav", { class: "tabs", "aria-label": "Parts of the pack" }, TABS.map((t) => btn(t, () => { store.tab = t; render(); }, { class: t === store.tab ? "on" : "", "aria-current": t === store.tab ? "page" : undefined }))),
     store.showProblems && store.problems.length > 0 && problemList(),
     h("main", {}, VIEWS[store.tab]())));

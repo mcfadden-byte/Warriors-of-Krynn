@@ -6,7 +6,9 @@ import { PACK_KEY, PLAY_KEY } from "./keys";
 import { btn } from "./cards";
 import { h } from "./dom";
 import { allyRow, heroPanel, honorPanel, isActing } from "./heroes";
-import { draw, hasScene, isVisual, play, playing, resetStage, stageNodes, waiting } from "./stage";
+import { addLines, draw, isVisual, play, playing, resetStage, stageNodes, waiting } from "./stage";
+import { openRules } from "./encyclopedia";
+import { zoomer } from "./zoom";
 import { clearSelection, enemyName, ui, type View } from "./view";
 
 const app = document.getElementById("app")!, toastEl = document.getElementById("toast")!;
@@ -22,6 +24,8 @@ let pack: Pack | null = null, lobby: Lobby | null = null, state: PublicState | n
 ui.name = store.get("name") ?? "";
 let seen = -1; // number of the last event played, or -1 before the first sync
 let changed = new Set<string>(); // tiles to flash after playback
+let acted = false; // this player just used a card, power or encounter
+const mapHost = h("div", { class: "scroll" }), zoom = zoomer(mapHost), mapArea = h("div", { class: "board-wrap" }, mapHost, zoom.controls);
 
 const code = () => location.hash.slice(1).toUpperCase();
 const send = (m: ClientMessage) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); else toast("Not connected. Reconnecting."); };
@@ -52,7 +56,7 @@ function connect() {
 /** Shows a new state. Events since the last one play over the old board first, and then the board updates. */
 function receive(next: PublicState | null) {
   const beats = next?.beats ?? [], last = beats[beats.length - 1]?.n ?? 0, fresh = beats.filter((b) => b.n > seen).map((b) => b.beat);
-  const replay = !!next && !!state && seen >= 0 && last >= seen && !document.hidden && (playing() || (fresh.length > 0 && hasScene()) || fresh.some(isVisual));
+  const replay = !!next && !!state && seen >= 0 && last >= seen && !document.hidden && (playing() || fresh.some(isVisual)); // plain results alone just appear
   const settle = () => {
     const before = state;
     changed = new Set(before && next ? next.tiles.filter((t) => JSON.stringify(t) !== JSON.stringify(before.tiles.find((o) => o.id === t.id))).map((t) => t.id) : []);
@@ -63,8 +67,9 @@ function receive(next: PublicState | null) {
   };
   if (!next) { resetStage(); sendPending(); }
   seen = next ? last : -1;
-  if (!replay) { if (playing()) resetStage(); return settle(); }
-  play(fresh, settle);
+  if (!replay) { if (playing()) resetStage(); else addLines(fresh); return settle(); }
+  play(fresh, settle, next, acted);
+  acted = false;
   render();
 }
 /** "Test play" in the editor leaves its pack in this browser. The first lobby hosted here picks it up. */
@@ -146,7 +151,7 @@ function lobbyView(p: Pack, l: Lobby) {
     try { send({ t: "pack", pack: JSON.parse(await file.text()) }); } catch (x) { toast(`That file isn't valid JSON: ${(x as Error).message}`, 9000); }
   };
   return h("div", { class: "lobby" },
-    h("h1", {}, "Battle lobby"),
+    h("div", { class: "row between" }, h("h1", {}, "Battle lobby"), btn("Rules", () => openRules(p, rules), { title: "Search the rules and cards" })),
     h("div", { class: "panel row" }, h("span", {}, "Room code"), h("span", { class: "code" }, l.code), btn("Copy invite link", () => navigator.clipboard.writeText(location.href).then(() => toast("Link copied."), () => toast(location.href, 15000)))),
     h("div", { class: "panel stack" }, h("h2", {}, sc.name), h("p", {}, sc.intro), sc.goal && h("p", {}, `Goal: ${sc.goal}`), h("p", { class: "small muted" }, `${cap(sc.tier ?? "recruit")} tier. Cards: ${p.name}`),
       host && p.scenarios.length > 1 && selectBox("scenario", "Scenario", p.scenarios, l.scenario, (id) => send({ t: "scenario", id })),
@@ -202,7 +207,7 @@ function selectBox(key: string, label: string, xs: { id: string; name: string }[
 function game(p: Pack, s: PublicState) {
   const seats = new Set(lobby!.seats.filter((x) => x.player === you).map((x) => x.id)), mine = s.heroes.filter((x) => seats.has(x.id));
   const cur = currentHero(s), foe = lobby!.players.find((x) => x.id === lobby!.enemy && x.online);
-  const v: View = { p, s, lobby: lobby!, you, mine, enemy: foe ? foe.id === you : seats.has(cur.id), busy: playing(), send, render, act: (hero, action) => { if (!playing()) send({ t: "act", hero, action }); } };
+  const v: View = { p, s, lobby: lobby!, you, mine, enemy: foe ? foe.id === you : seats.has(cur.id), busy: playing(), send, render, act: (hero, action) => { if (playing()) return; acted = ["playCard", "usePower", "encounter"].includes(action.type); send({ t: "act", hero, action }); } };
   const acting = isActing(v, cur), q = v.busy ? null : s.prompt;
   const reach = acting && s.turn.phase === "action" && s.turn.actions > 0 ? new Set(reachable(p, s, cur.tile).keys()) : new Set<string>();
   // When a question is about tiles, the board answers it too.
@@ -219,9 +224,12 @@ function game(p: Pack, s: PublicState) {
   const status = s.over ? "The scenario is over." : v.busy ? "" : q ? waiting(v).replace(/\.$/, "") : `${cur.name}: ${{ event: "Draw an event card", action: `Take actions (${s.turn.actions} left)`, respite: "Take a respite", battle: "Battle" }[s.turn.phase]}`;
   const panels = [...mine].sort((a, b) => Number(b === cur) - Number(a === cur)); // the acting hero comes first
   draw(v);
+  const drawn = board(p, s, ui.tile, reach, click, changed);
+  mapHost.replaceChildren(drawn);
+  zoom.update(`${lobby!.code}/${s.scenario}`, drawn.firstElementChild!.getAttribute("viewBox")!);
   return h("div", { class: "game" },
-    h("div", { class: "top" }, h("div", {}, h("h1", {}, sc.name), h("p", { class: "muted" }, `Round ${s.round}. ${status}`)), keyMoments(p, s)),
-    h("div", { class: "table" }, h("div", { class: "scroll" }, board(p, s, ui.tile, reach, click, changed)), stageNodes()),
+    h("div", { class: "top" }, h("div", {}, h("h1", {}, sc.name), h("p", { class: "muted" }, `Round ${s.round}. ${status}`)), h("div", { class: "row" }, btn("Rules", () => openRules(p, s.rules), { title: "Search the rules and cards" }), keyMoments(p, s))),
+    h("div", { class: "table" }, mapArea, stageNodes()),
     h("div", { class: "side" },
       requests(p, lobby!),
       ui.tile && tileInfo(p, s, ui.tile),

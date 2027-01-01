@@ -25,7 +25,7 @@ export interface RuleSet {
   championLeaveStress: number;
   battleDie: Face[];
   skirmishDie: { line: Line; commander: boolean }[];
-  tacticTokens: "persist" | "spent"; // spent = removed as soon as that line's combat strength is counted
+  tacticTokens: "persist" | "spent"; // spent = lines that fought lose them when the battle ends
   advanceUnits: number; // units of each line that move on with the flank token when their side takes a flank
   startingTactics: number; // tokens the group places on allied lines during setup
 }
@@ -251,7 +251,7 @@ export interface TileState {
 export interface Hero {
   id: string; name: string; classId: string; tile: string; stress: number;
   hand: CardInst[]; discard: CardInst[]; // discard = used cards, which resting can bring back. Cards lost to stress are gone
-  equipment: CardInst[]; usedPowers: string[];
+  equipment: CardInst[];
 }
 /** by = whose card or power this is. Events have no owner, so whoever a choice favors makes it. */
 export interface Ctx { by?: "enemy" | "event"; hero?: string; tile?: string; n?: number; aimed?: boolean; fight?: { side: Side; line: Line; difference: number }; source?: Source; step?: string } // source = the card behind this effect; step = what to call it in a question
@@ -270,6 +270,7 @@ export type Task =
   | { t: "engine"; tile: string }
   | { t: "draw"; hero: string }
   | { t: "burn"; target: HitTarget; block: number }
+  | { t: "spendTactics" }
   | { t: "units"; target: HitTarget; ready: number; shaken: number; hero?: string } // new units, whose side picks their spaces
   | { t: "gain"; hero: string; card: string }
   | { t: "roll"; n: number; label: string; tile: string; use: RollUse }
@@ -320,7 +321,7 @@ export interface PublicState {
   memo?: { line?: Line; tile?: string; hits?: number; changed: number }; // what the current card has done so far
   turn: { index: number; phase: Phase; actions: number; encounters?: string[]; event: string | null; silent?: boolean; noLeaveStress?: boolean; stopped?: boolean; remote?: boolean; again?: boolean; remove?: boolean; battleTile?: string };
   battle: {
-    kind: "skirmish" | "all-out"; tile?: string; lines: Line[]; commanders: boolean; keep: Side[]; ignoreShaken?: HitTarget[]; discount?: (HitTarget & { n: number })[];
+    kind: "skirmish" | "all-out"; tile?: string; lines: Line[]; commanders: boolean; keep: Side[]; counted?: { side: Side; line: Line; n: number }[]; ignoreShaken?: HitTarget[]; discount?: (HitTarget & { n: number })[];
     ties?: boolean; attack?: boolean; raise?: string; // raise = the tile that gains units
     fight?: { side: Side; line: Line; difference: number; woeHits?: boolean; noWoe?: boolean; moreDice?: number; destroy?: Side[]; retarget?: Line | "any"; cancelled?: boolean; again?: number };
     card: { id: string; difference: number } | null } | null;

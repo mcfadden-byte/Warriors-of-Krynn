@@ -25,31 +25,50 @@ export const hasScene = () => scene !== null;
 export const isVisual = (b: Beat) => b.kind !== "line";
 
 // ---------- Playback ----------
-/** Plays beats in order, then calls `then`. Beats added during playback join the end. */
-export function play(beats: Beat[], then: () => void) {
+let next: PublicState | null = null, quick = false;
+/** Plays beats in order, then calls `then`. Beats added during playback join the end. `mine` = this player just caused the first card, and has read it. */
+export function play(beats: Beat[], then: () => void, to: PublicState, mine = false) {
   queue.push(...beats);
   const running = playing();
-  done = then;
-  if (!running) step();
+  done = then; next = to;
+  if (running) return;
+  quick = mine;
+  ui.boardFirst = false; // otherwise the cards play unseen
+  step();
 }
+/** Adds plain results to the card on screen without stopping to play them. */
+export function addLines(beats: Beat[]) { for (const b of beats) if (b.kind === "line" && scene) scene.lines = [...scene.lines, b.text].slice(-5); }
+/** Whether dice still matter to what is being asked. */
+const rollMatters = (s: PublicState) => !!s.roll && (s.roll.open || !!s.battle || s.prompt?.kind === "absorb");
+const sameCard = (s: PublicState) => !s.source || (!!scene?.top && say(s.source) === say(scene.top));
 function step() {
   clearTimeout(timer);
   const b = queue.shift();
   if (!b) return finish();
+  let chars = 0;
   if (b.kind === "line") {
+    const lines = [b.text];
+    while (queue[0]?.kind === "line") lines.push((queue.shift() as Extract<Beat, { kind: "line" }>).text); // results of one card appear together
     if (!scene) return step(); // a plain result with nothing to attach to is only in the log
-    scene.lines = [...scene.lines, b.text].slice(-5);
-  } else if (b.kind === "dice") {
-    const keep = scene?.top?.kind === "card" && ["unit", "commander", "power", "ability", "event"].includes(scene.top.deck);
-    scene = { top: keep ? scene!.top : null, dice: b, lines: b.note && scene ? scene.lines : [] };
-  } else if (b.kind === "card" && (b.deck === "ability" || b.deck === "power" || b.deck === "equipment") && scene?.dice) {
-    scene.lines = [...scene.lines, `${b.sub}: ${b.title}. ${b.text}`].slice(-5); // responses stay with the dice they change
-  } else scene = { top: b, dice: null, lines: [] };
-  live.textContent = say(b);
+    scene.lines = [...scene.lines, ...lines].slice(-5);
+    chars = lines.join("").length;
+    live.textContent = lines.join(" ");
+  } else {
+    if (b.kind === "dice") {
+      const keep = scene?.top?.kind === "card" && ["unit", "commander", "power", "ability", "event"].includes(scene.top.deck);
+      scene = { top: keep ? scene!.top : null, dice: b, lines: b.note && scene ? scene.lines : [] };
+    } else if (b.kind === "card" && (b.deck === "ability" || b.deck === "power" || b.deck === "equipment") && scene?.dice) {
+      scene.lines = [...scene.lines, `${b.sub}: ${b.title}. ${b.text}`].slice(-5); // responses stay with the dice they change
+    } else scene = { top: b, dice: null, lines: [] };
+    live.textContent = say(b);
+  }
+  // If the next question keeps this on screen, there is nothing to wait for.
+  if (!queue.length && next?.prompt && !next.over && (scene!.dice ? rollMatters(next) : sameCard(next))) { finish(); if (!calm.matches) animate(b); return; }
   draw();
   if (!calm.matches) animate(b);
-  const reading = Math.min(5200, 1300 + 32 * say(b).length);
-  timer = window.setTimeout(step, PACE * (b.kind === "line" ? Math.min(2600, 900 + 22 * b.text.length) : b.kind === "dice" ? 2100 : reading));
+  const pace = quick ? 1 : PACE, own = quick && b.kind === "card" && ["ability", "power", "equipment", "tile"].includes(b.deck);
+  if (b.kind === "dice" || (b.kind !== "line" && !own)) quick = false; // something new, so give it time
+  timer = window.setTimeout(step, own ? 900 : b.kind === "dice" ? PACE * 2100 : b.kind === "line" ? pace * Math.min(2600, 900 + 14 * chars) : PACE * Math.min(5200, 1300 + 32 * say(b).length));
 }
 function finish() {
   clearTimeout(timer);
@@ -113,9 +132,9 @@ function diceView(d: Dice, v: View | null) {
 function fromState(v: View): Scene | null {
   const s: PublicState = v.s, r = s.roll, k = s.battle?.card;
   const c = k && byId(v.p.unitCards, k.id);
-  if (s.source) return { top: s.source, dice: r && (r.open || s.prompt?.kind === "absorb") ? { kind: "dice", label: r.label, faces: r.faces, bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}) } : null, lines: [] };
+  if (s.source) return { top: s.source, dice: r && rollMatters(s) ? { kind: "dice", label: r.label, faces: r.faces, bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}) } : null, lines: [] };
   const top: Scene["top"] = c ? { kind: "card", deck: "unit", title: c.name ?? `${sideName(v.p, c.side)} ${LINE_NAME[c.line]} attack`, text: c.text, sub: `Strength difference: ${k.difference}`, side: c.side } : null;
-  const dice: Dice | null = r ? { kind: "dice", label: r.label, faces: r.faces, bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}) } : null;
+  const dice: Dice | null = r && rollMatters(s) ? { kind: "dice", label: r.label, faces: r.faces, bonus: r.bonus, ...(r.use.kind === "conflict" ? { needs: r.use.difficulty } : {}) } : null;
   return top || dice ? { top, dice, lines: [] } : null;
 }
 
@@ -124,7 +143,7 @@ export function draw(v: View | null = view) {
   if (!v) return;
   const s = v.s, q = playing() ? null : s.prompt, over = playing() ? null : s.over;
   if (!q && !playing()) scene = null; // nothing left to explain, so uncover the board
-  if (q && !scene) scene = fromState(v);
+  if (q && (!scene || (scene.dice && !rollMatters(s)))) scene = fromState(v);
   // Ask under the card that caused the question, not under a response or a drawn card shown since.
   if (q && scene && !scene.dice && s.source && say(s.source) !== (scene.top && say(scene.top))) scene = { top: s.source, dice: null, lines: [] };
   if (q?.kind === "dice" && scene?.dice && s.roll) scene.dice = { ...scene.dice, faces: s.roll.faces, bonus: s.roll.bonus };

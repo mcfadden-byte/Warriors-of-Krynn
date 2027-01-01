@@ -35,8 +35,7 @@ export function heroPanel(v: View, x: Hero): HTMLElement {
       h("div", {}, h("h3", {}, "Cards"), h("div", { class: "row" }, x.hand.map((k) => card(k.uid, k.card, "hand")), x.equipment.map((k) => card(k.uid, k.card, "equipment")), !x.hand.length && !x.equipment.length && h("span", { class: "small muted" }, "None in hand"))),
       x.discard.length > 0 && h("div", {}, h("h3", {}, "Used"), h("div", { class: "row" }, x.discard.map((k) => card(k.uid, k.card, "discard")))),
       h("div", {}, h("h3", {}, "Powers"), h("div", { class: "row" }, c.powers.map((w) => {
-        const used = x.usedPowers.includes(w.id);
-        return h("button", { class: `power ${abilityClass(w.ability)}${used ? " used" : ""}${detail?.id === w.id ? " on" : ""}`, "data-key": `${x.id}-${w.id}`, title: `${w.name}: ${w.text}`, "aria-label": `${w.name}${used ? ", already used" : ""}. ${w.text}`, onclick: () => { if (detail?.id === w.id) ui.detail = null; else look("power", w.id); v.render(); } },
+        return h("button", { class: `power ${abilityClass(w.ability)}${detail?.id === w.id ? " on" : ""}`, "data-key": `${x.id}-${w.id}`, title: `${w.name}: ${w.text}`, "aria-label": `${w.name}. ${w.text}`, onclick: () => { if (detail?.id === w.id) ui.detail = null; else look("power", w.id); v.render(); } },
           h("span", { class: "gem" }, icon(w.ability, 26)), h("span", { class: "small" }, w.name));
       })))),
     detail && detailView(v, x, detail, acting && s.turn.phase === "action"),
@@ -51,10 +50,10 @@ const early = (v: View) => !v.busy && !v.s.prompt && !v.s.over && v.s.turn.phase
 function detailView(v: View, x: Hero, d: NonNullable<typeof ui.detail>, canAct: boolean) {
   const { p, s } = v, go = (a: Action) => v.act(x.id, a), cost = (t: string) => (t === "action" ? 1 : 0);
   if (d.kind === "power") {
-    const w = byId(classOf(p, s, x.classId).powers, d.id), used = x.usedPowers.includes(w.id);
+    const w = byId(classOf(p, s, x.classId).powers, d.id);
     const uses = (canAct && (w.timing === "action" || w.timing === "free")) || (w.timing === "turnStart" && early(v)) ? playable(p, s, x, w.timing).powers.filter((k) => k.power === w.id) : [];
     const uid = (uses.find((k) => ui.cards.has(k.uid)) ?? uses[0])?.uid;
-    return h("div", { class: "detail" }, h("p", {}, h("strong", {}, `${w.name}. `), w.text), h("p", { class: "small muted" }, `${WHEN[w.timing]}${w.only ? ONLY[w.only] : ""}. Uses a ${w.ability.toUpperCase()} card. ${used ? "Already used." : "Once per scenario."}`),
+    return h("div", { class: "detail" }, h("p", {}, h("strong", {}, `${w.name}. `), w.text), h("p", { class: "small muted" }, `${WHEN[w.timing]}${w.only ? ONLY[w.only] : ""}. Uses a ${w.ability.toUpperCase()} card each time.`),
       uid && btn(`Use ${w.name}`, () => go({ type: "usePower", power: w.id, uid }), { class: "main", disabled: cost(w.timing) > s.turn.actions }));
   }
   const c = [...handOf(s, x), ...x.equipment, ...x.discard].find((k) => k.uid === d.id);

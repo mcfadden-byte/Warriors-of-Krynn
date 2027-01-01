@@ -1,6 +1,7 @@
 // One Room per game. It owns the only authoritative state: clients send intentions, and the engine decides.
 import { DurableObject } from "cloudflare:workers";
 import { builtIn, oldDemo, withCards } from "../engine/library";
+import { withSideNames } from "../engine/localize";
 import { addHero, createGame, publicView, reduce } from "../engine/engine";
 import { ENEMY, RuleError, byId, currentHero, need, rulesFor } from "../engine/rules";
 import type { Rng } from "../engine/rng";
@@ -93,7 +94,7 @@ export class Room extends DurableObject<Env> {
       m.host ||= p.id;
       ws.serializeAttachment({ player: p.id } satisfies Attachment);
       await this.save();
-      this.send(ws, { t: "pack", pack: this.pack });
+      this.send(ws, { t: "pack", pack: this.table() });
       return this.broadcast();
     }
 
@@ -110,14 +111,14 @@ export class Room extends DurableObject<Env> {
         if (msg.hero === ENEMY) need(m.enemy && online.has(m.enemy) ? m.enemy === me : holds(currentHero(this.game).id), "You don't control the enemy.");
         else need(holds(msg.hero), "You don't control that hero.");
         need(msg.action && typeof msg.action === "object", "Malformed action.");
-        this.game = reduce(this.pack, this.game, msg.hero, msg.action);
+        this.game = reduce(this.table(), this.game, msg.hero, msg.action);
         break;
       }
       case "addHero": {
         const cls = byId(this.pack.classes, msg.classId), max = this.game?.rules.maxHeroes ?? rulesFor(this.pack, byId(this.pack.scenarios, m.scenario)).maxHeroes;
         need(m.seats.length < max, `This scenario allows at most ${max} heroes. You can ask to play an existing one.`);
         const s = { id: `h${m.nextId++}`, name: clean(msg.name, unusedName(cls.name, m.seats.map((x) => x.name))), classId: cls.id, player: me };
-        if (this.game) this.game = addHero(this.pack, this.game, { id: s.id, name: s.name, classId: s.classId });
+        if (this.game) this.game = addHero(this.table(), this.game, { id: s.id, name: s.name, classId: s.classId });
         m.seats.push(s);
         break;
       }
@@ -169,9 +170,9 @@ export class Room extends DurableObject<Env> {
             delete this.campaign().cards;
             m.seats = m.seats.filter((x) => this.pack.classes.some((c) => c.id === x.classId));
             await this.ctx.storage.put("pack", this.pack);
-            for (const w of this.ctx.getWebSockets()) this.send(w, { t: "pack", pack: this.pack });
+            for (const w of this.ctx.getWebSockets()) this.send(w, { t: "pack", pack: this.table() });
           } else if (msg.t === "start") {
-            this.game = createGame(this.pack, m.scenario, m.seats.map(({ id, name, classId }) => ({ id, name, classId })), [...crypto.getRandomValues(new Int32Array(4))] as Rng, this.campaign());
+            this.game = createGame(this.table(), m.scenario, m.seats.map(({ id, name, classId }) => ({ id, name, classId })), [...crypto.getRandomValues(new Int32Array(4))] as Rng, this.campaign());
             this.campaign().lost = false;
           } else need(false, "Unknown message.");
         }
@@ -182,6 +183,12 @@ export class Room extends DurableObject<Env> {
     this.broadcast();
   }
 
+  private shown?: { of: Pack; pack: Pack };
+  /** The pack as players read it, with the sides' own names in the card texts. */
+  private table(): Pack {
+    if (this.shown?.of !== this.pack) this.shown = { of: this.pack, pack: withSideNames(this.pack) };
+    return this.shown!.pack;
+  }
   private campaign() { return (this.meta!.campaign ??= { lost: false }); }
   /** When a battle ends, its result goes into the team's record, once. */
   private settle() {

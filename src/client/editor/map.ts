@@ -6,13 +6,15 @@ import { BRUSHES, paint, type Brush } from "../../engine/lines";
 import { counter, lineSpaces } from "../cards";
 import { UNIT_X, UNIT_Y, board, center, corners, type Pt } from "../board";
 import { h, svg, type Child } from "../dom";
+import { zoomer } from "../zoom";
 import { cardText, choices, condition, effectList, sideName } from "./effects";
 import { btn, check, fields, many, num, pick, rowTools, section, select, text, watch, type Obj } from "./fields";
 import { commit, newId, render, scenario, slug, store, toast } from "./store";
 
-type Tool = "move" | "path" | "road";
+type Tool = "move" | "path" | "road" | "view";
 const view = { tool: "move" as Tool, snap: true, from: null as string | null, dragging: false, box: "" };
 const host = h("div", { class: "map-host" });
+const zoom = zoomer(host, (e) => view.tool === "view" || !(e.target as Element).closest("[data-tile], [data-turn]"), true); // other tools drag tiles, so only the space around them moves the view
 const round = (n: number, d = 3) => Number(n.toFixed(d));
 const find = (id: string | null) => scenario().tiles.find((t) => t.id === id);
 
@@ -67,6 +69,7 @@ function drawMap() {
   try {
     const el = board(store.pack, preview(), view.from ?? store.tile, new Set(view.from ? sc.tiles.filter((t) => t.id !== view.from).map((t) => t.id) : []), () => {}, new Set(), { viewBox: view.box, over });
     host.replaceChildren(el);
+    zoom.update(sc.id, view.box);
   } catch (e) { host.replaceChildren(h("p", { class: "panel" }, `The map can't be drawn until a problem is fixed: ${(e as Error).message}`)); }
 }
 function point(e: PointerEvent): Pt {
@@ -87,6 +90,7 @@ function tap(id: string) {
   render();
 }
 host.addEventListener("pointerdown", (e) => {
+  if (view.tool === "view") return;
   const target = e.target as Element, id = target.closest<SVGElement>("[data-tile]")?.dataset.tile, turning = target.hasAttribute("data-turn"), t = find(turning ? store.tile : id ?? null);
   if (!t) { if (view.from) { view.from = null; drawMap(); } else if (store.tile && target.closest("svg")) { store.tile = null; render(); } return; }
   e.preventDefault();
@@ -217,11 +221,11 @@ function inspector(t: TileDef): Child {
 export function mapTab(): Child {
   const t = find(store.tile), tool = (id: Tool, label: string) => btn(label, () => { view.tool = id; view.from = null; render(); }, { class: view.tool === id ? "on" : "", "aria-pressed": String(view.tool === id) });
   watch(drawMap);
-  const help = { move: "Drag tiles to move them. Drag the round handle to turn one, holding Shift for 15 degree steps. With a tile focused, arrow keys move it and [ ] turn it.", path: "Click two tiles to connect them. Click the same pair again to disconnect them.", road: "Click two tiles to join them by road. Heroes can travel any distance along roads in one action." }[view.tool];
+  const help = { move: "Drag tiles to move them. Drag the round handle to turn one, holding Shift for 15 degree steps. With a tile focused, arrow keys move it and [ ] turn it.", path: "Click two tiles to connect them. Click the same pair again to disconnect them.", road: "Click two tiles to join them by road. Heroes can travel any distance along roads in one action.", view: "Zoom in with the buttons on the map, then drag anywhere to look around. With any tool, scrolling also moves a zoomed map." }[view.tool];
   return h("div", { class: "map-tab" },
     h("div", { class: "map-side" },
-      h("div", { class: "toolbar" }, tool("move", "Arrange"), tool("path", "Connect with paths"), tool("road", "Connect with roads"), h("span", { class: "bar" }), btn("Add battle tile", () => addTile("battle")), btn("Add adventure tile", () => addTile("adventure")),
+      h("div", { class: "toolbar" }, tool("move", "Arrange"), tool("path", "Connect with paths"), tool("road", "Connect with roads"), tool("view", "Move view"), h("span", { class: "bar" }), btn("Add battle tile", () => addTile("battle")), btn("Add adventure tile", () => addTile("adventure")),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: view.snap, "data-key": "snap", onchange: (e: Event) => { view.snap = (e.target as HTMLInputElement).checked; } }), h("span", {}, "Snap edges together"))),
-      h("p", { class: "hint" }, help), host),
+      h("p", { class: "hint" }, help), h("div", { class: "board-wrap" }, host, zoom.controls)),
     h("div", { class: "inspector panel" }, t ? inspector(t) : h("p", { class: "muted" }, "Select a tile to change its name, units, encounter, champions and more.")));
 }

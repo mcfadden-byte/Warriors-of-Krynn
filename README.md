@@ -41,6 +41,8 @@ The rules follow rulebook pages 8 to 11 and the printed cards. These points aren
 
 | Rule | Current behavior | Change it in |
 | --- | --- | --- |
+| Tactic tokens | Stay until the battle ends, then lines that fought lose the ones they fought with. Page 10 removes them as soon as strength is counted | `spendTactics` in `engine.ts` |
+| Class powers | No limit on uses. Each use takes a matching ability card | `playable()` |
 | Battle die | Woe, blank, three single hits, one double hit, read from photos of two corners | Pack: `battleDie` |
 | Cards lost to stress | Gone for the rest of the battle. Cards played or paid as a cost can come back by resting | `answer()`, `restore()` |
 | Units removed by an effect | Shaken ones first | `lines.ts` |

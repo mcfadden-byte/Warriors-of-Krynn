@@ -171,7 +171,7 @@ export function playable(p: Pack, s: PublicState, h: Hero, timing: Timing): { ca
   const hand = handOf(s, h);
   const cards = [...hand, ...h.equipment].filter((c) => fits(cardDef(p, c.card))).map((c) => c.uid);
   const powers = classOf(p, s, h.classId).powers
-    .filter((w) => fits(w) && !h.usedPowers.includes(w.id))
+    .filter((w) => fits(w))
     .flatMap((w) => hand.filter((c) => cardDef(p, c.card).ability === w.ability).map((c) => ({ power: w.id, uid: c.uid })));
   return { cards, powers };
 }

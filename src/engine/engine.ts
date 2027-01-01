@@ -33,7 +33,7 @@ export function createGame(pack: Pack, scenarioId: string, heroes: HeroSetup[], 
   const state: GameState = {
     scenario: sc.id, rules,
     heroes: heroes.map((h) => ({
-      ...h, tile: starts[0], stress: 0, discard: [], equipment: [], usedPowers: [],
+      ...h, tile: starts[0], stress: 0, discard: [], equipment: [],
       hand: startingHand(pack, sc, h.classId).map((card) => ({ uid: `c${nextUid++}`, card })),
     })),
     tiles: initialTiles(sc, rules),
@@ -96,7 +96,7 @@ export function addHero(pack: Pack, state: GameState, hero: HeroSetup): GameStat
   need(!s.over, "The scenario is over.");
   need(s.heroes.length < s.rules.maxHeroes, `This scenario allows at most ${s.rules.maxHeroes} heroes.`);
   s.heroes.push({
-    ...hero, tile: startTiles(sc)[0], stress: 0, discard: [], equipment: [], usedPowers: [],
+    ...hero, tile: startTiles(sc)[0], stress: 0, discard: [], equipment: [],
     hand: startingHand(pack, sc, hero.classId).map((card) => ({ uid: `c${s.secret.nextUid++}`, card })),
   });
   delete s.back; // the saved state doesn't know this hero
@@ -176,7 +176,7 @@ class Engine {
   act(heroId: string, a: Action) {
     const s = this.s;
     need(!s.over, "The scenario is over.");
-    if (!s.prompt) delete s.source; // a new action explains itself
+    if (!s.prompt) { delete s.source; s.roll = null; } // a new action explains itself, and earlier dice are finished
     if (heroId === ENEMY) {
       const q = s.prompt;
       need((q?.kind === "choose" || q?.kind === "units") && q.heroes.includes(ENEMY), "The enemy has nothing to decide right now.");
@@ -311,11 +311,9 @@ class Engine {
 
   private usePower(h: Hero, id: string, uid: string, timings: string[], extra: Partial<Ctx> = {}) {
     const w = byId(classOf(this.p, this.s, h.classId).powers, id);
-    need(!h.usedPowers.includes(id), `${w.name} has already been used this scenario.`);
     need(timings.includes(w.timing) && playable(this.p, this.s, h, w.timing).powers.some((x) => x.power === id && x.uid === uid), `${w.name} can't be used right now.`);
     if (w.timing === "action") this.spend(1);
     this.discardMatching(h, [uid], w.ability);
-    h.usedPowers.push(id);
     this.show({ kind: "card", deck: "power", title: w.name, text: w.text, sub: `Used by ${h.name}`, ability: w.ability }, sentence(`${h.name} uses ${w.name}`));
     this.begin();
     this.push(...this.effects(w.effects, { hero: h.id, tile: h.tile, ...extra }));
@@ -534,6 +532,12 @@ class Engine {
         return this.push(...this.effects(def.effects, { ...(def.side === "enemy" ? { by: "enemy" as const } : {}), tile }));
       }
       case "fight": return this.fight(t.line);
+      case "spendTactics": {
+        // Lines that fought lose the tokens they fought with. Any added since then are for a later battle.
+        const b = s.battle, at = b && tileOf(s, this.battleTile()).lines;
+        if (at && s.rules.tacticTokens === "spent") for (const x of b.counted ?? []) if (!b.keep.includes(x.side)) at[x.side][x.line].tactic = Math.max(0, at[x.side][x.line].tactic - x.n);
+        return;
+      }
       case "reveal": return this.reveal(t.card);
       case "resolve": return this.resolve(t.card);
       case "control": return this.control();
@@ -664,6 +668,7 @@ class Engine {
       { t: "window", timing: "battleStart", tile },
       ...(b.commanders ? (["enemy", "alliance"] as Side[]).map((side): Task => ({ t: "commanders", side })) : []),
       ...b.lines.map((line): Task => ({ t: "fight", line })),
+      { t: "spendTactics" },
     );
   }
 
@@ -674,7 +679,7 @@ class Engine {
     if (!side) return;
     const own = tile.lines, a = battleStrength(s, tile, "alliance", line), b = battleStrength(s, tile, "enemy", line);
     s.battle!.fight = { side, line, difference: Math.abs(a - b) };
-    if (s.rules.tacticTokens === "spent") for (const x of SIDES) if (!s.battle!.keep.includes(x)) own[x][line].tactic = 0;
+    for (const x of SIDES) if (own[x][line].tactic) (s.battle!.counted ??= []).push({ side: x, line, n: own[x][line].tactic }); // they stay until the battle ends
     this.log(`${LINE_NAME[line]}: ${this.side("alliance")} ${a}, ${this.side("enemy")} ${b}. ${this.side(side)} attacks.`);
     this.push({ t: "reveal" });
   }
